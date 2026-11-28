@@ -60,6 +60,7 @@ export type DrugInspectionItemSnapshot = {
   requiredQuantity: number;
   sourceQuantityText: string;
   checked: boolean;
+  resultStatus: string;
   itemOrder: number;
 };
 
@@ -395,7 +396,7 @@ export async function getDrugInspection(
   const [resultsRes, memberRes] = await Promise.all([
     client
       .from("drug_box_checklist_results")
-      .select("checklist_item_id, section_name_snapshot, item_label_snapshot, required_quantity_snapshot, source_quantity_text_snapshot, is_checked, item_order")
+      .select("checklist_item_id, section_name_snapshot, item_label_snapshot, required_quantity_snapshot, source_quantity_text_snapshot, is_checked, result_status, item_order")
       .eq("department_id", departmentId)
       .eq("inspection_id", inspectionId)
       .order("item_order", { ascending: true }),
@@ -411,6 +412,7 @@ export async function getDrugInspection(
     requiredQuantity: typeof r.required_quantity_snapshot === "number" ? r.required_quantity_snapshot : 1,
     sourceQuantityText: typeof r.source_quantity_text_snapshot === "string" ? r.source_quantity_text_snapshot : "",
     checked: r.is_checked === true,
+    resultStatus: typeof r.result_status === "string" ? r.result_status : (r.is_checked === true ? "checked" : "missing"),
     itemOrder: typeof r.item_order === "number" ? r.item_order : index,
   }));
 

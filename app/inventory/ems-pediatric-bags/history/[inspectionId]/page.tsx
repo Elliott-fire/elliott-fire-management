@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import DeletePediatricInspectionButton from "@/components/inventory/DeletePediatricInspectionButton";
+import EmsContainerReplacementPanel from "@/components/inventory/EmsContainerReplacementPanel";
 import EmsInventorySwitch from "@/components/inventory/EmsInventorySwitch";
 import { getCurrentMember } from "@/lib/current-member";
 import { createSupabaseServerClient } from "@/lib/supabase-server";

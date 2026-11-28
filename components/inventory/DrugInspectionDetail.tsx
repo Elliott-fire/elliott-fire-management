@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import type { DrugInspectionRecord } from "@/lib/drug-boxes/data";
+import EmsContainerReplacementPanel from "@/components/inventory/EmsContainerReplacementPanel";
 
 function formatDateTime(value: string) {
   const parsed = new Date(value);
@@ -99,7 +100,7 @@ export default function DrugInspectionDetail({ inspection }: { inspection: DrugI
                     : "border-white/10 bg-white/[0.03] text-neutral-300"
                 }`}
               >
-                {item.checked ? "PASS" : "EXPIRED"}
+                {item.resultStatus === "expired" ? "EXPIRED" : item.resultStatus === "missing" ? "MISSING" : item.checked ? "PASS" : "NOT PRESENT"}
               </span>
             </div>
           ))}

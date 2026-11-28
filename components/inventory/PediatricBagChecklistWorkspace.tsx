@@ -13,6 +13,7 @@ import type {
   PediatricTemplateItemRow,
 } from "@/lib/pediatric-bags/data";
 import { evaluatePediatricCompletion } from "@/lib/readiness/pediatric-bag-completion";
+import EmsContainerReplacementPanel from "@/components/inventory/EmsContainerReplacementPanel";
 
 type PediatricBagChecklistWorkspaceProps = {
   departmentId: string;
@@ -54,6 +55,7 @@ export default function PediatricBagChecklistWorkspace({
   const [completionMessage, setCompletionMessage] = useState<string | null>(null);
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [sessionError, setSessionError] = useState<string | null>(null);
+  const [replacementInspectionId, setReplacementInspectionId] = useState<string | null>(null);
 
   // Create/get the in-progress check session on mount so personnel can be added
   // before completion and so completion reuses the same session.
