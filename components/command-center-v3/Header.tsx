@@ -151,6 +151,25 @@ export default function Header({ translucent = false }: HeaderProps) {
     };
   }, [loadAlerts]);
 
+  useEffect(() => {
+    const memberId = typeof member?.id === "string" ? member.id : "";
+    if (!memberId) return;
+    const channel = supabase
+      .channel(`member-notifications-${memberId}`)
+      .on("postgres_changes", {
+        event: "INSERT",
+        schema: "public",
+        table: "notifications",
+        filter: `member_id=eq.${memberId}`,
+      }, () => {
+        void loadAlerts();
+      })
+      .subscribe();
+    return () => {
+      void supabase.removeChannel(channel);
+    };
+  }, [member?.id, loadAlerts]);
+
   async function markNotificationRead(notificationId: string) {
     const readAt = new Date().toISOString();
 
