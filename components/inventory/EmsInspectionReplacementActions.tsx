@@ -5,7 +5,8 @@ import { supabase } from "@/lib/supabase";
 
 type ReplacementAction = {
   id: string;
-  item_label: string;\n  assignment_id: string | null;
+  item_label: string;
+  assignment_id: string | null;
   original_expiration_date: string | null;
   status: "outstanding" | "replaced";
   replacement_expiration_date: string | null;
