@@ -181,7 +181,7 @@ begin
 
   return query select v_action.id, v_replacement.replacement_id, v_replacement.new_batch_id, v_now;
 end;
-$$;
+$function$;
 
 revoke all on function public.record_ems_container_inspection_replacement(uuid, date) from public, anon;
 grant execute on function public.record_ems_container_inspection_replacement(uuid, date) to authenticated;
