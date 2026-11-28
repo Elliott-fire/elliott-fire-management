@@ -19,7 +19,7 @@ type Props = {
 
 type Status = "checked" | "expired" | "missing";
 type Progress = Record<string, Status>;
-type OutstandingReplacement = { id: string; inspection_id: string; item_label: string };
+type OutstandingReplacement = { id: string; inspection_id: string; item_label: string; created_at: string; container_type: string };
 
 const bagArtwork: Record<string, string> = {
   A: "/branding/images/Pediatric%20Bag%20A%20Emergency%20Emblem.png",
@@ -47,7 +47,7 @@ export default function MobilePediatricBagCheck({
   async function loadOutstandingReplacements() {
     const { data, error } = await supabase
       .from("ems_container_replacement_actions")
-      .select("id, inspection_id, item_label")
+      .select("id, inspection_id, item_label, created_at, container_type")
       .eq("department_id", departmentId)
       .neq("status", "replaced")
       .not("inspection_id", "is", null)
@@ -230,7 +230,11 @@ export default function MobilePediatricBagCheck({
                   {outstandingReplacements.map((action) => (
                     <button key={action.id} type="button" onClick={() => setReplacementInspectionId(action.inspection_id)}
                       className="min-h-12 w-full rounded-xl border border-amber-400/25 bg-black/25 px-3 py-3 text-left text-sm font-bold text-white">
-                      {action.item_label} <span className="block pt-1 text-xs font-semibold text-amber-200">Open replacement follow-up →</span>
+                      {action.item_label}
+                      <span className="block pt-1 text-xs font-medium text-white/55">
+                        {action.container_type === "drug_box" ? "Drug Box" : "Pediatric Bag"} · Inspection {new Date(action.created_at).toLocaleDateString()}
+                      </span>
+                      <span className="block pt-1 text-xs font-semibold text-amber-200">Open replacement follow-up →</span>
                     </button>
                   ))}
                 </div>
