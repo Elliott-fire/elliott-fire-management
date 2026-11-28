@@ -41,9 +41,9 @@ grant select on public.ems_container_replacement_actions to authenticated;
 create or replace function public.create_ems_container_replacement_action()
 returns trigger
 language plpgsql
-security invoker
+security definer
 set search_path = public, pg_temp
-as $$
+as $
 declare
   v_container_type text;
   v_container_id uuid;
