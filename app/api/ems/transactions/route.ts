@@ -184,7 +184,7 @@ export async function POST(request: Request) {
     }
 
     for (const item of normalizedItems) {
-      if (item.expiration_date && !/^\\d{4}-\\d{2}-\\d{2}$/.test(item.expiration_date)) {
+      if (item.expiration_date && !/^\d{4}-\d{2}-\d{2}$/.test(item.expiration_date)) {
         return jsonResponse({ ok: false, error: "Enter a valid expiration date." }, 400);
       }
     }
