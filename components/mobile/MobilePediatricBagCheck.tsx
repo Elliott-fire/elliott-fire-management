@@ -200,11 +200,11 @@ export default function MobilePediatricBagCheck({
                             className="flex min-h-11 items-center justify-center gap-2 rounded-lg border border-emerald-500/40 bg-emerald-500/10 text-xs font-black text-emerald-200 disabled:opacity-50">
                             <Check className="h-4 w-4" /> PASS
                           </button>
-                          <button type="button" disabled={!sessionId || !!sessionError || savingItemId === item.id} onClick={() => void setItemStatus(item, "expired")}
+                          <button type="button" disabled={!sessionId || !!sessionError || savingItemId !== null} onClick={() => void setItemStatus(item, "expired")}
                             className="flex min-h-11 items-center justify-center gap-1 rounded-lg border border-red-500/40 bg-red-500/10 text-[11px] font-black text-red-200 disabled:opacity-50">
                             <Clock3 className="h-4 w-4" /> EXPIRED
                           </button>
-                          <button type="button" disabled={!sessionId || !!sessionError || savingItemId === item.id} onClick={() => void setItemStatus(item, "missing")}
+                          <button type="button" disabled={!sessionId || !!sessionError || savingItemId !== null} onClick={() => void setItemStatus(item, "missing")}
                             className="flex min-h-11 items-center justify-center rounded-lg border border-amber-500/40 bg-amber-500/10 text-[11px] font-black text-amber-200 disabled:opacity-50">
                             MISSING
                           </button>
