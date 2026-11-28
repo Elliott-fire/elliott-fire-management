@@ -60,7 +60,7 @@ export default async function EmsExpirationsPage() {
       if (!row.expiration_date) return [];
       return [{ id: row.id, name: supply?.item_name ?? "EMS supply", detail: "EMS Supply Locker", expirationDate: row.expiration_date, quantity: Number(row.quantity_remaining), source: "EMS Supplies" }];
     });
-    const latestBagInspections = new Map<string, (typeof bags.data)[number]>();
+    const latestBagInspections = new Map<string, NonNullable<typeof bags.data>[number]>();
     for (const inspection of bags.data ?? []) {
       if (inspection.pediatric_bag_id && !latestBagInspections.has(inspection.pediatric_bag_id)) latestBagInspections.set(inspection.pediatric_bag_id, inspection);
     }
@@ -69,7 +69,7 @@ export default async function EmsExpirationsPage() {
       const results = Array.isArray(inspection.results) ? inspection.results : [];
       return results.map((result) => ({ ...result, id: inspection.id, container_name: bag?.bag_label ?? "Pediatric Bag" }));
     }), "Pediatric Bag");
-    const latestDrugBoxInspections = new Map<string, (typeof boxes.data)[number]>();
+    const latestDrugBoxInspections = new Map<string, NonNullable<typeof boxes.data>[number]>();
     for (const inspection of boxes.data ?? []) {
       if (inspection.drug_box_id && !latestDrugBoxInspections.has(inspection.drug_box_id)) latestDrugBoxInspections.set(inspection.drug_box_id, inspection);
     }
