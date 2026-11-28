@@ -29,7 +29,7 @@ function formatTypedDate(value: string) {
 }
 
 function parseExpirationDate(value: string) {
-  const match = /^(\\d{2})\\/(\\d{2})\\/(\\d{4})$/.exec(value.trim());
+  const match = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(value.trim());
   if (!match) return null;
   const month = Number(match[1]);
   const day = Number(match[2]);
