@@ -48,6 +48,7 @@ declare
   v_container_type text;
   v_container_id uuid;
   v_assignment jsonb;
+  v_has_assignment boolean := false;
 begin
   if new.result_status <> 'expired' then
     return new;
@@ -68,6 +69,7 @@ begin
     from jsonb_array_elements(coalesce(new.expiration_snapshot, '[]'::jsonb))
   loop
     if nullif(v_assignment->>'assignment_id', '') is not null then
+      v_has_assignment := true;
       insert into public.ems_container_replacement_actions (
         department_id, container_type, container_id, inspection_id, result_id,
         assignment_id, original_batch_id, item_label, original_expiration_date
@@ -81,6 +83,16 @@ begin
       on conflict (result_id, assignment_id) do nothing;
     end if;
   end loop;
+
+  if not v_has_assignment then
+    insert into public.ems_container_replacement_actions (
+      department_id, container_type, container_id, inspection_id, result_id,
+      assignment_id, original_batch_id, item_label, original_expiration_date
+    ) values (
+      new.department_id, v_container_type, v_container_id, new.inspection_id, new.id,
+      null, null, new.item_label_snapshot, null
+    );
+  end if;
 
   return new;
 end;
