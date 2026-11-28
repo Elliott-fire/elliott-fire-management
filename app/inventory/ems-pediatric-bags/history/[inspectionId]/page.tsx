@@ -151,6 +151,12 @@ export default async function PediatricHistoryDetailPage({ params }: PediatricHi
               ))}
             </div>
           </section>
+
+          <EmsContainerReplacementPanel
+            inspectionId={result.inspection.id}
+            title={`Pediatric Bag ${result.inspection.bagLabel} — Replacement Follow-up`}
+            onDone={() => {}}
+          />
         </>
       )}
     </div>
