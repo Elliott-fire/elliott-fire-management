@@ -1,5 +1,5 @@
 -- Pediatric bag checks: support explicit MISSING status in the completion gate.
--- MISSING is stored as the existing 'deficiency' status. It counts as an
+-- MISSING is stored as the existing 'missing' status. It counts as an
 -- addressed checklist item, but forces the inspection to needs_attention.
 
 create or replace function public.complete_pediatric_bag_check(
@@ -154,7 +154,7 @@ begin
     and i.is_active = true
     and i.is_required = true
     and i.required_quantity is not null
-    and p.status in ('checked', 'expired', 'deficiency');
+    and p.status in ('checked', 'expired', 'missing');
 
   if v_completed_required_count < v_required_count then
     raise exception 'Complete all required checklist items before submitting this pediatric bag check.';
@@ -191,7 +191,7 @@ begin
     raise exception 'Cannot complete as Ready for Service: % checklist item(s) are marked as expired. Document them and complete as Items Expired instead.', v_expired_count;
   end if;
 
-  -- MISSING items are recorded as deficiencies. They count as addressed for
+  -- MISSING items are recorded as missing. They count as addressed for
   -- submission, but the inspection can never be marked Ready for Service.
   select count(*)
   into v_missing_count
@@ -203,7 +203,7 @@ begin
     and p.pediatric_bag_id = v_bag_id
     and p.member_id = v_requester_id
     and i.is_active = true
-    and p.status = 'deficiency';
+    and p.status = 'missing';
 
   if p_final_status = 'ready' and v_missing_count > 0 then
     raise exception 'Cannot complete as Ready for Service: % checklist item(s) are marked missing.', v_missing_count;
