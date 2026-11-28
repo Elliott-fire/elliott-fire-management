@@ -132,7 +132,9 @@ export async function GET(request: Request) {
       processed: sum.processed + counts.processed, accepted: sum.accepted + counts.accepted,
       failed: sum.failed + counts.failed,
     }), { processed: 0, accepted: 0, failed: 0 });
-    result.accepted += expirationAlertsAccepted;\n    result.failed += expirationAlertsFailed;\n    if (scanFailed || queues.errors.length || expirationAlertsFailed) {
+    result.accepted += expirationAlertsAccepted;
+    result.failed += expirationAlertsFailed;
+    if (scanFailed || queues.errors.length || expirationAlertsFailed) {
       return Response.json({
         ...result, error: "Some notification queues failed; retained delivery state requires review.",
       }, { status: 500, headers: { "Cache-Control": "no-store" } });
