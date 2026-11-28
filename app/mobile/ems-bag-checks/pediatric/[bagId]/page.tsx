@@ -39,6 +39,7 @@ export default async function MobilePediatricBagCheckPage({ params }: { params: 
           inspectorName={member.name}
           currentMemberId={member.id}
           availableMembers={availableMembers}
+          backHref="/mobile/ems-bag-checks"
           items={result.items}
           progressRows={result.progress}
         />
