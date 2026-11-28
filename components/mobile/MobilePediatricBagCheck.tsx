@@ -124,7 +124,7 @@ export default function MobilePediatricBagCheck({
   }
 
   return (
-    <main className="min-h-screen bg-[#080808] px-4 py-5 pb-10 text-white">
+    <main className={selectedBag ? "fixed inset-0 z-50 overflow-y-auto bg-[#080808] px-4 py-5 pb-10 text-white" : "min-h-screen bg-[#080808] px-4 py-5 pb-10 text-white"} role={selectedBag ? "dialog" : undefined} aria-modal={selectedBag ? true : undefined} aria-label={selectedBag ? `${selectedBag.displayName} inspection` : undefined}>
       <div className="mx-auto max-w-xl space-y-5">
         {selectedBag ? (
           <button type="button" onClick={() => setSelectedBagId(null)} className="inline-flex min-h-11 items-center gap-2 text-sm font-bold text-white/60">
