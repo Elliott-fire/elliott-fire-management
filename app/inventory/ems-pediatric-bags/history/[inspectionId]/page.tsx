@@ -9,6 +9,7 @@ import { getPediatricInspectionDetail } from "@/lib/pediatric-bags/data";
 
 interface PediatricHistoryDetailProps {
   params: Promise<{ inspectionId: string }>;
+  searchParams: Promise<{ replacementPrompt?: string }>;
 }
 
 function formatDateTime(value: string | null) {
@@ -41,8 +42,9 @@ function itemStatusLabel(status: string) {
   return status;
 }
 
-export default async function PediatricHistoryDetailPage({ params }: PediatricHistoryDetailProps) {
+export default async function PediatricHistoryDetailPage({ params, searchParams }: PediatricHistoryDetailProps) {
   const { inspectionId } = await params;
+  const query = await searchParams;
   const supabase = await createSupabaseServerClient();
   const currentMember = await getCurrentMember(supabase);
 
