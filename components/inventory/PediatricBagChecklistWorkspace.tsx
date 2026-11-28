@@ -24,6 +24,7 @@ type PediatricBagChecklistWorkspaceProps = {
   items: PediatricTemplateItemRow[];
   progressRows: PediatricProgressRow[];
   availableMembers: PediatricParticipant[];
+  backHref?: string;
 };
 
 // Each inventory item is a single fully-clickable card. Clicking marks the item
@@ -39,6 +40,7 @@ export default function PediatricBagChecklistWorkspace({
   items,
   progressRows: _progressRows,
   availableMembers,
+  backHref = "/inventory/ems-pediatric-bags",
 }: PediatricBagChecklistWorkspaceProps) {
   const router = useRouter();
   // A new inspection always starts with every item unchecked. The persisted
@@ -245,7 +247,7 @@ export default function PediatricBagChecklistWorkspace({
         </div>
 
         <Link
-          href="/inventory/ems-pediatric-bags"
+          href={backHref}
           className="rounded-xl border border-white/10 bg-white/[0.04] px-4 py-2 text-sm font-semibold text-zinc-100 transition hover:bg-white/[0.08]"
         >
           Back to Pediatric Bags
