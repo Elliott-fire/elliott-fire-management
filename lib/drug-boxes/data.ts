@@ -395,7 +395,7 @@ export async function getDrugInspection(
   const [resultsRes, memberRes] = await Promise.all([
     client
       .from("drug_box_checklist_results")
-      .select("checklist_item_id, section_name_snapshot, item_label_snapshot, required_quantity_snapshot, source_quantity_text_snapshot, is_checked, item_order")
+      .select("checklist_item_id, section_name_snapshot, item_label_snapshot, required_quantity_snapshot, source_quantity_text_snapshot, is_checked, result_status, item_order")
       .eq("department_id", departmentId)
       .eq("inspection_id", inspectionId)
       .order("item_order", { ascending: true }),
