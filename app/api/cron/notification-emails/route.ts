@@ -40,6 +40,57 @@ export async function GET(request: Request) {
         if (!data?.id) return { error: "resend_missing_message_id", retryable: true };
         return { id: data.id };
     };
+    let expirationAlertsAccepted = 0;
+    let expirationAlertsFailed = 0;
+    try {
+      const { error: scanError } = await client.rpc("scan_ems_supply_expiration_alerts", { p_limit: 500 });
+      if (scanError) throw new Error(scanError.message);
+      const { data: pendingAlerts, error: pendingError } = await client
+        .from("ems_supply_expiration_alerts")
+        .select("id, recipient_email, supply_name, department_name, expiration_date, milestone")
+        .eq("status", "pending")
+        .order("created_at", { ascending: true })
+        .limit(50);
+      if (pendingError) throw new Error(pendingError.message);
+      for (const alert of pendingAlerts ?? []) {
+        const subject = alert.milestone === 30
+          ? `Redline HQ - EMS supply expires in 30 days: ${alert.supply_name}`
+          : `Redline HQ - EMS supply expired: ${alert.supply_name}`;
+        const details = alert.milestone === 30
+          ? `The following EMS supply expires in 30 days.`
+          : `The following EMS supply has reached its expiration date.`;
+        const email = {
+          from: sender,
+          to: alert.recipient_email,
+          subject,
+          text: `${details}\\nDepartment: ${alert.department_name}\\nSupply: ${alert.supply_name}\\nExpiration date: ${alert.expiration_date}\\n\\nOpen Redline HQ: https://redlinefirehq.com/inventory/ems-expirations`,
+          html: `<h1>${subject.replace(/[&<>"]/g, "")}</h1><p>${details}</p><p>Department: ${alert.department_name}</p><p>Supply: ${alert.supply_name}</p><p>Expiration date: ${alert.expiration_date}</p><p><a href="https://redlinefirehq.com/inventory/ems-expirations">Open Redline HQ</a></p>`,
+        };
+        const { data: sent, error: sendError } = await resend.emails.send(email, {
+          idempotencyKey: `ems-supply-expiration-${alert.id}`,
+        });
+        if (sendError || !sent?.id) {
+          expirationAlertsFailed += 1;
+          await client.from("ems_supply_expiration_alerts").update({
+            attempts: 1,
+            last_error: sendError?.name ?? "resend_missing_message_id",
+          }).eq("id", alert.id).eq("status", "pending");
+          continue;
+        }
+        const { error: markError } = await client.from("ems_supply_expiration_alerts").update({
+          status: "sent", sent_at: new Date().toISOString(), last_error: null,
+        }).eq("id", alert.id).eq("status", "pending");
+        if (markError) {
+          expirationAlertsFailed += 1;
+          console.error("EMS expiration alert status update failed", alert.id, markError.message);
+        } else {
+          expirationAlertsAccepted += 1;
+        }
+      }
+    } catch (error) {
+      expirationAlertsFailed += 1;
+      console.error("EMS supply expiration alerts failed", error instanceof Error ? error.message : "Unknown error");
+    }
     let scanFailed = false;
     try {
       await scanCertificationEmails(client);
@@ -68,7 +119,7 @@ export async function GET(request: Request) {
       processed: sum.processed + counts.processed, accepted: sum.accepted + counts.accepted,
       failed: sum.failed + counts.failed,
     }), { processed: 0, accepted: 0, failed: 0 });
-    if (scanFailed || queues.errors.length) {
+    result.accepted += expirationAlertsAccepted;\n    result.failed += expirationAlertsFailed;\n    if (scanFailed || queues.errors.length || expirationAlertsFailed) {
       return Response.json({
         ...result, error: "Some notification queues failed; retained delivery state requires review.",
       }, { status: 500, headers: { "Cache-Control": "no-store" } });
