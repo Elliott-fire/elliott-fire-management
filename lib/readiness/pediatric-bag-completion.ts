@@ -139,7 +139,7 @@ export function evaluatePediatricCompletion(input: {
       return {
         allowed: false,
         reason:
-          `Cannot complete as Ready for Service: ${expired} expired and ${missing} missing checklist item(s). ` +
+          `Cannot complete as Ready for Service: ${expired} marked as expired and ${missing} marked as missing checklist item(s). ` +
           "Document them and complete as Needs Review instead.",
       };
     }
