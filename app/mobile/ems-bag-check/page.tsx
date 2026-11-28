@@ -31,7 +31,7 @@ export default async function MobileEmsBagCheckPage() {
 
   const bags = await Promise.all(bagsResult.bags.map(async (bag) => {
     const result = await getPediatricBagChecklist(supabase, bag.id, currentMember.departmentId, currentMember.id);
-    return { id: bag.id, bagLabel: bag.bagLabel, displayName: bag.displayName, items: result.status === "ok" ? result.items : [], progress: result.status === "ok" ? result.progress : [] };
+    return { id: bag.id, bagLabel: bag.bagLabel, displayName: bag.displayName, items: result.status === "ok" ? result.items : [] };
   }));
 
   return <MobilePediatricBagCheck departmentId={currentMember.departmentId} currentMemberId={currentMember.id}
