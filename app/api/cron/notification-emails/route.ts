@@ -84,9 +84,11 @@ export async function GET(request: Request) {
         });
         if (sendError || !sent?.id) {
           expirationAlertsFailed += 1;
+          const nextAttempts = Number(alert.attempts ?? 0) + 1;
           await client.from("ems_supply_expiration_alerts").update({
-            attempts: Number(alert.attempts ?? 0) + 1,
-            last_error: sendError?.name ?? "resend_missing_message_id",
+            attempts: nextAttempts,
+            status: nextAttempts >= 8 ? "skipped" : "pending",
+            last_error: nextAttempts >= 8 ? "retry_limit_reached" : (sendError?.name ?? "resend_missing_message_id"),
           }).eq("id", alert.id).eq("status", "pending");
           continue;
         }
