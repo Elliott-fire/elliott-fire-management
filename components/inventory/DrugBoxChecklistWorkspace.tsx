@@ -111,7 +111,13 @@ export default function DrugBoxChecklistWorkspace({ box }: DrugBoxChecklistWorks
         return;
       }
 
-      router.push("/inventory/ems-drug-box");
+      const saved = (await response.json().catch(() => null)) as { inspectionId?: unknown } | null;
+      if (typeof saved?.inspectionId !== "string") {
+        setError("The inspection was saved, but Redline could not open its replacement follow-up record.");
+        setSaving(false);
+        return;
+      }
+      router.push(`/inventory/ems-drug-box/history/${saved.inspectionId}?replacementPrompt=1`);
       router.refresh();
     } catch {
       setError("Unable to save this drug box inspection.");
