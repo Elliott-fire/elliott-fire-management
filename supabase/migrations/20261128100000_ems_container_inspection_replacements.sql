@@ -43,7 +43,7 @@ returns trigger
 language plpgsql
 security definer
 set search_path = public, pg_temp
-as $
+as $function$
 declare
   v_container_type text;
   v_container_id uuid;
