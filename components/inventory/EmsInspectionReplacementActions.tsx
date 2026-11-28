@@ -5,7 +5,7 @@ import { supabase } from "@/lib/supabase";
 
 type ReplacementAction = {
   id: string;
-  item_label: string;
+  item_label: string;\n  assignment_id: string | null;
   original_expiration_date: string | null;
   status: "outstanding" | "replaced";
   replacement_expiration_date: string | null;
@@ -33,7 +33,7 @@ export default function EmsInspectionReplacementActions({ inspectionId, completi
     setLoading(true);
     const { data, error: loadError } = await supabase
       .from("ems_container_replacement_actions")
-      .select("id,item_label,original_expiration_date,status,replacement_expiration_date,replaced_at")
+      .select("id,item_label,assignment_id,original_expiration_date,status,replacement_expiration_date,replaced_at")
       .eq("inspection_id", inspectionId)
       .order("created_at", { ascending: true });
     if (loadError) {
