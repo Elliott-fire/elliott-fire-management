@@ -46,7 +46,7 @@ export default function EmsContainerReplacementPanel({
 
   useEffect(() => { void load(); }, [load]);
 
-  async function saveReplacementDate(action: ReplacementAction) {
+  async function postponeAndClose() {\n    setSavingId("postpone");\n    setError(null);\n    const { error: rpcError } = await supabase.rpc("postpone_ems_container_replacement_actions", {\n      p_inspection_id: inspectionId,\n    });\n    if (rpcError) {\n      setError(rpcError.message || "Unable to keep these replacement items outstanding.");\n      setSavingId(null);\n      return;\n    }\n    onDone();\n  }\n\n  async function saveReplacementDate(action: ReplacementAction) {
     const expirationDate = dates[action.id];
     if (!expirationDate) {
       setError("Enter the expiration date on the replacement item.");
@@ -84,7 +84,7 @@ export default function EmsContainerReplacementPanel({
       ) : null}
       <div className="mt-4 space-y-3">
         {outstanding.map((action) => (
-          <div key={action.id} className="rounded-xl border border-white/10 bg-black/20 p-4">
+          <div key={action.id} className="min-w-0 overflow-hidden rounded-xl border border-white/10 bg-black/20 p-4">
             <p className="font-bold">{action.item_label}</p>
             <p className="mt-1 text-xs text-red-200">
               {action.original_expiration_date
@@ -98,7 +98,7 @@ export default function EmsContainerReplacementPanel({
                 min={new Date().toISOString().slice(0, 10)}
                 value={dates[action.id] ?? ""}
                 onChange={(event) => setDates((current) => ({ ...current, [action.id]: event.target.value }))}
-                className="mt-2 min-h-12 w-full rounded-lg border border-white/15 bg-[#111] px-3 text-base text-white"
+                className="mt-2 block min-h-12 w-full min-w-0 max-w-full box-border appearance-none rounded-lg border border-white/15 bg-[#111] px-3 text-base text-white"
               />
             </label>
             <button
@@ -113,8 +113,8 @@ export default function EmsContainerReplacementPanel({
         ))}
       </div>
       {error ? <p role="alert" className="mt-3 rounded-lg bg-red-950/50 p-3 text-sm text-red-200">{error}</p> : null}
-      <button type="button" onClick={onDone} className="mt-5 min-h-12 w-full rounded-xl border border-white/15 bg-white/[0.04] px-4 text-sm font-bold text-white">
-        {outstanding.length > 0 ? "Do This Later — Keep Outstanding" : "Done"}
+      <button type="button" disabled={savingId !== null} onClick={() => void postponeAndClose()} className="mt-5 min-h-12 w-full rounded-xl border border-white/15 bg-white/[0.04] px-4 text-sm font-bold text-white disabled:opacity-50">
+        {savingId === "postpone" ? "Saving…" : outstanding.length > 0 ? "Do This Later — Keep Outstanding" : "Done"}
       </button>
     </section>
   );
