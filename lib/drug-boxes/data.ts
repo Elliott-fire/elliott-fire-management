@@ -60,6 +60,7 @@ export type DrugInspectionItemSnapshot = {
   requiredQuantity: number;
   sourceQuantityText: string;
   checked: boolean;
+  resultStatus: string;
   itemOrder: number;
 };
 
@@ -411,6 +412,7 @@ export async function getDrugInspection(
     requiredQuantity: typeof r.required_quantity_snapshot === "number" ? r.required_quantity_snapshot : 1,
     sourceQuantityText: typeof r.source_quantity_text_snapshot === "string" ? r.source_quantity_text_snapshot : "",
     checked: r.is_checked === true,
+    resultStatus: typeof r.result_status === "string" ? r.result_status : (r.is_checked === true ? "checked" : "missing"),
     itemOrder: typeof r.item_order === "number" ? r.item_order : index,
   }));
 
