@@ -10,6 +10,24 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
+function escapeHtml(value: unknown): string {
+  return String(value ?? "").replace(/[&<>"']/g, (character) => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
+  })[character] ?? character);
+}
+
+function chicagoDate(): string {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Chicago", year: "numeric", month: "2-digit", day: "2-digit",
+  }).format(new Date());
+}
+
+function addDays(date: string, days: number): string {
+  const value = new Date(`${date}T00:00:00.000Z`);
+  value.setUTCDate(value.getUTCDate() + days);
+  return value.toISOString().slice(0, 10);
+}
+
 export async function GET(request: Request) {
   const secret = process.env.CRON_SECRET;
   if (!secret || secret.length < 16) {
@@ -59,7 +77,11 @@ export async function GET(request: Request) {
           client.from("department_notification_recipients").select("member_id, active, member:members!inner(active, email, department_id)").eq("department_id", alert.department_id).eq("member_id", alert.member_id).eq("notification_type", "ems_supply_low_stock").eq("active", true).maybeSingle(),
         ]);
         const member = Array.isArray(recipient?.member) ? recipient.member[0] : recipient?.member;
-        if (department?.ems_expiration_tracking_enabled !== true || !stock || Number(stock.quantity_remaining) <= 0
+        const today = chicagoDate();
+        const milestoneIsCurrent = alert.milestone === 30
+          ? alert.expiration_date === addDays(today, 30)
+          : alert.milestone === 0 && alert.expiration_date <= today;
+        if (!milestoneIsCurrent || department?.ems_expiration_tracking_enabled !== true || !stock || Number(stock.quantity_remaining) <= 0
           || stock.expiration_date !== alert.expiration_date || !recipient || member?.active !== true
           || member?.department_id !== alert.department_id || member?.email !== alert.recipient_email) {
           await client.from("ems_supply_expiration_alerts").update({ status: "skipped", last_error: "alert_no_longer_eligible" })
@@ -77,7 +99,7 @@ export async function GET(request: Request) {
           to: alert.recipient_email,
           subject,
           text: `${details}\nDepartment: ${alert.department_name}\nSupply: ${alert.supply_name}\nExpiration date: ${alert.expiration_date}\n\nOpen Redline HQ: https://redlinefirehq.com/inventory/ems-expirations`,
-          html: `<h1>${subject.replace(/[&<>"]/g, "")}</h1><p>${details}</p><p>Department: ${alert.department_name}</p><p>Supply: ${alert.supply_name}</p><p>Expiration date: ${alert.expiration_date}</p><p><a href="https://redlinefirehq.com/inventory/ems-expirations">Open Redline HQ</a></p>`,
+          html: `<h1>${escapeHtml(subject)}</h1><p>${escapeHtml(details)}</p><p>Department: ${escapeHtml(alert.department_name)}</p><p>Supply: ${escapeHtml(alert.supply_name)}</p><p>Expiration date: ${escapeHtml(alert.expiration_date)}</p><p><a href="https://redlinefirehq.com/inventory/ems-expirations">Open Redline HQ</a></p>`,
         };
         const { data: sent, error: sendError } = await resend.emails.send(email, {
           idempotencyKey: `ems-supply-expiration-${alert.id}`,
