@@ -26,7 +26,8 @@ export default function EmsInspectionReplacementActions({ inspectionId, completi
   const [loading, setLoading] = useState(true);
   const [savingId, setSavingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [message, setMessage] = useState<string | null>(null);\n  const [promptOpen, setPromptOpen] = useState(completionPrompt);
+  const [message, setMessage] = useState<string | null>(null);
+  const [promptOpen, setPromptOpen] = useState(completionPrompt);
 
   const loadActions = useCallback(async () => {
     setLoading(true);
@@ -78,7 +79,8 @@ export default function EmsInspectionReplacementActions({ inspectionId, completi
   return (
     <section className="rounded-2xl border border-neutral-800 bg-[#2E2E2E] p-5">
       <h2 className="text-xl font-bold text-white">Expired Items & Replacement Follow-up</h2>
-      <p className="mt-1 text-sm text-neutral-300">This section tracks corrective action separately. The original inspection remains unchanged.</p>\n      {completionPrompt && promptOpen && actions.some((action) => action.status === "outstanding") ? <div className="mt-4 rounded-xl border border-amber-500/40 bg-amber-950/25 p-4"><p className="font-semibold text-amber-100">Inspection saved. What would you like to do with the expired items?</p><p className="mt-1 text-sm text-amber-100/80">Record a replacement now using the date fields below, or leave an item outstanding and finish the inspection. You can return here later to record it.</p><button type="button" onClick={() => setPromptOpen(false)} className="mt-3 rounded-lg border border-white/15 px-3 py-2 text-sm font-semibold text-white hover:bg-white/10">Not replaced yet — finish inspection</button></div> : null}
+      <p className="mt-1 text-sm text-neutral-300">This section tracks corrective action separately. The original inspection remains unchanged.</p>
+      {completionPrompt && promptOpen && actions.some((action) => action.status === "outstanding") ? <div className="mt-4 rounded-xl border border-amber-500/40 bg-amber-950/25 p-4"><p className="font-semibold text-amber-100">Inspection saved. What would you like to do with the expired items?</p><p className="mt-1 text-sm text-amber-100/80">Record a replacement now using the date fields below, or leave an item outstanding and finish the inspection. You can return here later to record it.</p><button type="button" onClick={() => setPromptOpen(false)} className="mt-3 rounded-lg border border-white/15 px-3 py-2 text-sm font-semibold text-white hover:bg-white/10">Not replaced yet — finish inspection</button></div> : null}
       {actions.length === 0 ? <p className="mt-3 text-sm text-neutral-400">No replacement actions were generated for this inspection.</p> : (
         <div className="mt-4 space-y-3">
           {actions.map((action) => (
