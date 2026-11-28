@@ -62,7 +62,12 @@ export function countUnresolvedQuantityItems(items: PediatricTemplateItem[]) {
 
 /** Count items marked EXPIRED. */
 export function countExpiredItems(progress: PediatricProgressEntry[]) {
-  return progress.filter((entry) => entry.item.isActive && (entry.status === "expired" || entry.status === "missing")).length;
+  return progress.filter((entry) => entry.item.isActive && entry.status === "expired").length;
+}
+
+/** Count items marked MISSING. */
+export function countMissingItems(progress: PediatricProgressEntry[]) {
+  return progress.filter((entry) => entry.item.isActive && entry.status === "missing").length;
 }
 
 export function isValidFinalStatus(status: string): status is PediatricFinalStatus {
@@ -129,11 +134,12 @@ export function evaluatePediatricCompletion(input: {
     }
 
     const expired = countExpiredItems(progress);
-    if (expired > 0) {
+    const missing = countMissingItems(progress);
+    if (expired > 0 || missing > 0) {
       return {
         allowed: false,
         reason:
-          `Cannot complete as Ready for Service: ${expired} checklist item(s) are expired or missing. ` +
+          `Cannot complete as Ready for Service: ${expired} expired and ${missing} missing checklist item(s). ` +
           "Document them and complete as Needs Review instead.",
       };
     }
