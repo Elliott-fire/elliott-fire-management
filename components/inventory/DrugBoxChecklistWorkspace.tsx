@@ -126,11 +126,11 @@ export default function DrugBoxChecklistWorkspace({ box }: DrugBoxChecklistWorks
   }
 
   return (
-    <div className="space-y-6">
+    <div className="w-full space-y-4 sm:space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <p className="text-xs font-semibold uppercase tracking-[0.18em] text-red-500">Drug Box Inspection</p>
-          <h1 className="mt-2 text-4xl font-black tracking-tight text-white">Squad {box.squadNumber}</h1>
+          <h1 className="mt-2 text-2xl font-black tracking-tight text-white sm:text-4xl">Squad {box.squadNumber}</h1>
           <p className="mt-2 text-sm text-neutral-300">
             Tap each item you verify; verified items turn green.
           </p>
@@ -146,7 +146,7 @@ export default function DrugBoxChecklistWorkspace({ box }: DrugBoxChecklistWorks
 
       <EmsContainerInspectionContents departmentId={box.departmentId} containerId={box.id} containerType="drug_box" />
 
-      <section className="rounded-2xl border border-neutral-800 bg-[#2E2E2E] p-5">
+      <section className="rounded-2xl border border-neutral-800 bg-[#2E2E2E] p-3 sm:p-5">
         <h2 className="text-xl font-bold text-white">Inspection Details</h2>
         <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <label className="block">
@@ -214,7 +214,7 @@ export default function DrugBoxChecklistWorkspace({ box }: DrugBoxChecklistWorks
               </button>
             ) : null}
           </div>
-          <div className="mt-4 grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-3">
+          <div className="mt-3 grid grid-cols-1 gap-2 sm:mt-4 sm:grid-cols-2 sm:gap-3 lg:grid-cols-3">
             {section.items.map((item) => {
               const status = statusByItem.get(item.id);
               const isPass = status === "pass";
@@ -267,7 +267,7 @@ export default function DrugBoxChecklistWorkspace({ box }: DrugBoxChecklistWorks
         </section>
       ))}
 
-      <section className="rounded-2xl border border-neutral-800 bg-[#2E2E2E] p-6">
+      <section className="rounded-2xl border border-neutral-800 bg-[#2E2E2E] p-4 sm:p-6">
         <h2 className="text-2xl font-bold text-white">Complete This Inspection</h2>
         <p className="mt-3 text-sm text-neutral-300">
           By completing this inspection, you certify that you have verified the contents of this drug box. Items left
