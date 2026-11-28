@@ -22,6 +22,7 @@ type PediatricBagChecklistWorkspaceProps = {
   currentMemberId: string;
   items: PediatricTemplateItemRow[];
   progressRows: PediatricProgressRow[];
+  expiredItems: Array<{ itemLabel: string; expirationDate: string }>;
   availableMembers: PediatricParticipant[];
 };
 
@@ -37,6 +38,7 @@ export default function PediatricBagChecklistWorkspace({
   currentMemberId,
   items,
   progressRows: _progressRows,
+  expiredItems,
   availableMembers,
 }: PediatricBagChecklistWorkspaceProps) {
   const router = useRouter();
@@ -238,6 +240,19 @@ export default function PediatricBagChecklistWorkspace({
           Back to Pediatric Bags
         </Link>
       </div>
+
+      {expiredItems.length > 0 ? (
+        <div role="alert" className="rounded-xl border border-red-500/50 bg-red-950/30 px-4 py-3">
+          <p className="text-sm font-bold text-red-200">Expired supplies found</p>
+          <ul className="mt-2 space-y-1 text-sm text-red-100">
+            {expiredItems.map((entry, index) => (
+              <li key={entry.itemLabel + entry.expirationDate + index}>
+                {entry.itemLabel} — expired {new Date(entry.expirationDate + "T00:00:00").toLocaleDateString()}
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
 
       {unresolvedQuantityCount > 0 ? (
         <div className="rounded-xl border border-orange-500/40 bg-orange-950/20 px-4 py-3">
