@@ -7,6 +7,7 @@ import EmsContainerInspectionContents from "@/components/inventory/EmsContainerI
 
 type DrugBoxChecklistWorkspaceProps = {
   box: DrugBoxRecord;
+  backHref?: string;
 };
 
 /**
@@ -16,7 +17,7 @@ type DrugBoxChecklistWorkspaceProps = {
  * inspection is persisted to Supabase (via the inspections API) as a permanent
  * historical snapshot and the user returns to the Drug Box overview.
  */
-export default function DrugBoxChecklistWorkspace({ box }: DrugBoxChecklistWorkspaceProps) {
+export default function DrugBoxChecklistWorkspace({ box, backHref = "/inventory/ems-drug-box" }: DrugBoxChecklistWorkspaceProps) {
   const router = useRouter();
   const sections = useMemo(() => getDrugTemplateSections(), []);
   // Fresh inspection: nothing is pre-selected. Each item tracks PASS ('pass') or
@@ -137,7 +138,7 @@ export default function DrugBoxChecklistWorkspace({ box }: DrugBoxChecklistWorks
         </div>
         <button
           type="button"
-          onClick={() => router.push("/inventory/ems-drug-box")}
+          onClick={() => router.push(backHref)}
           className="rounded-xl border border-white/10 bg-white/[0.04] px-4 py-2 text-sm font-semibold text-zinc-100 transition hover:bg-white/[0.08]"
         >
           Back to Drug Boxes
