@@ -109,8 +109,22 @@ export default function MobilePediatricBagCheck({
     const missing = selectedBag.items.some((item) => progress[item.id] === "deficiency");
     const unresolved = selectedBag.items.some((item) => item.isRequired && item.requiredQuantity === null);
     const finalStatus = unchecked || expired || missing || unresolved ? "needs_attention" : "ready";
+    const { data: resolvedSessionId, error: sessionError } = await supabase.rpc(
+      "get_or_create_pediatric_bag_check_session",
+      {
+        p_pediatric_bag_id: selectedBag.id,
+        p_existing_session_id: sessionId,
+        p_selected_result: finalStatus,
+      },
+    );
+    if (sessionError || typeof resolvedSessionId !== "string") {
+      setCompleteMessage(sessionError?.message || "Unable to validate this inspection session.");
+      setCompleting(false);
+      return;
+    }
+
     const { error } = await supabase.rpc("complete_pediatric_bag_check", {
-      p_session_id: sessionId,
+      p_session_id: resolvedSessionId,
       p_final_status: finalStatus,
       p_notes: null,
     });
