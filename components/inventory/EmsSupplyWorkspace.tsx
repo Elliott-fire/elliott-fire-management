@@ -32,6 +32,7 @@ export type EmsSupplyItemRow = {
   qr_identifier: string;
   created_at: string;
   updated_at: string;
+  nearest_expiration_date?: string | null;
 };
 
 type RecentActivityRow = {
@@ -67,6 +68,7 @@ type QuantityActionState = {
   quantity: string;
   reason: string;
   notes: string;
+  expirationDate: string;
 };
 
 function formatNumber(value: number | null | undefined) {
@@ -335,6 +337,14 @@ function TransactionActionModal({
             />
           </label>
 
+          {state.mode === "restock" ? (
+            <label className="block">
+              <span className="mb-1.5 block text-xs font-semibold uppercase tracking-[0.14em] text-neutral-300">Expiration Date</span>
+              <input type="date" value={state.expirationDate} onChange={(event) => onChange({ expirationDate: event.target.value })} className="w-full rounded-lg border border-white/10 bg-[#1b1b1b] px-3 py-2 text-sm text-white focus:border-red-500/50 focus:outline-none" />
+              <span className="mt-1 block text-xs text-neutral-500">Enter the date printed on the supplies. Leave blank if the item does not expire.</span>
+            </label>
+          ) : null}
+
           {state.mode === "adjust" ? (
             <label className="block">
               <span className="mb-1.5 block text-xs font-semibold uppercase tracking-[0.14em] text-neutral-300">
@@ -413,6 +423,7 @@ export default function EmsSupplyWorkspace({
     quantity: "",
     reason: "",
     notes: "",
+    expirationDate: "",
   });
   const [isActionSaving, setIsActionSaving] = useState(false);
   const [isCheckoutOpen, setIsCheckoutOpen] = useState(false);
@@ -777,6 +788,7 @@ export default function EmsSupplyWorkspace({
       quantity: "",
       reason: "",
       notes: "",
+      expirationDate: "",
     });
   };
 
@@ -829,6 +841,7 @@ export default function EmsSupplyWorkspace({
               destinationType: "SupplyRoom",
               destinationLabel: "Supply Room",
               notes: actionState.notes,
+              expirationDate: actionState.expirationDate || null,
             };
 
       const response = await fetch("/api/ems/transactions", {
@@ -1148,6 +1161,7 @@ export default function EmsSupplyWorkspace({
                     "Stock Status",
                     "Reorder Threshold",
                     "Location",
+                    "Nearest Expiration",
                     "Action",
                   ].map((label) => (
                     <th
@@ -1164,7 +1178,7 @@ export default function EmsSupplyWorkspace({
               <tbody>
                 {filteredRows.length === 0 ? (
                   <tr>
-                    <td colSpan={7} className="border-b border-white/5 px-4 py-10 text-center">
+                    <td colSpan={8} className="border-b border-white/5 px-4 py-10 text-center">
                       <p className="text-lg font-bold text-white">No Supplies Found</p>
                       <p className="mt-1 text-sm text-neutral-400">
                         No supply items currently match this search or filter.
@@ -1199,6 +1213,9 @@ export default function EmsSupplyWorkspace({
                         </td>
                         <td className="border-b border-white/5 px-4 py-3 text-sm text-neutral-200">
                           {row.location || "-"}
+                        </td>
+                        <td className="border-b border-white/5 px-4 py-3 text-sm text-neutral-200">
+                          {row.nearest_expiration_date ? new Date(`${row.nearest_expiration_date}T00:00:00`).toLocaleDateString() : "—"}
                         </td>
                         <td className="border-b border-white/5 px-4 py-3 text-sm text-neutral-200">
                           <button
