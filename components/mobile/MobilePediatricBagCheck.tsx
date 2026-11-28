@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, Check, Clock3, X, AlertTriangle } from "lucide-react";
+import { ArrowLeft, Check, Clock3, AlertTriangle } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import PediatricParticipantsPanel, { type PediatricParticipant } from "@/components/inventory/PediatricParticipantsPanel";
 import type { PediatricTemplateItemRow } from "@/lib/pediatric-bags/data";
@@ -181,8 +181,12 @@ export default function MobilePediatricBagCheck({
                             <Check className="h-4 w-4" /> PASS
                           </button>
                           <button type="button" disabled={savingItemId === item.id} onClick={() => void setItemStatus(item, "expired")}
-                            className="flex min-h-11 items-center justify-center gap-2 rounded-lg border border-red-500/40 bg-red-500/10 text-xs font-black text-red-200 disabled:opacity-50">
+                            className="flex min-h-11 items-center justify-center gap-1 rounded-lg border border-red-500/40 bg-red-500/10 text-[11px] font-black text-red-200 disabled:opacity-50">
                             <Clock3 className="h-4 w-4" /> EXPIRED
+                          </button>
+                          <button type="button" disabled={savingItemId === item.id} onClick={() => void setItemStatus(item, "deficiency")}
+                            className="flex min-h-11 items-center justify-center gap-1 rounded-lg border border-amber-500/40 bg-amber-500/10 text-[11px] font-black text-amber-200 disabled:opacity-50">
+                            <AlertTriangle className="h-4 w-4" /> MISSING
                           </button>
                         </div>
                       </div>
