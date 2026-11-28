@@ -7,7 +7,7 @@ import { supabase } from "@/lib/supabase";
 import PediatricParticipantsPanel, { type PediatricParticipant } from "@/components/inventory/PediatricParticipantsPanel";
 import type { PediatricTemplateItemRow } from "@/lib/pediatric-bags/data";
 
-type Bag = { id: string; bagLabel: string; displayName: string; items: PediatricTemplateItemRow[] };
+type Bag = { id: string; bagLabel: string; displayName: string; items: PediatricTemplateItemRow[]; progress: Array<{ checklistItemId: string; status: "checked" | "expired" }> };
 type Props = {
   departmentId: string;
   currentMemberId: string;
@@ -47,7 +47,8 @@ export default function MobilePediatricBagCheck({
       return;
     }
     let cancelled = false;
-    setProgress({});
+    const bag = bags.find((item) => item.id === selectedBagId);
+    setProgress(Object.fromEntries((bag?.progress ?? []).map((item) => [item.checklistItemId, item.status])));
     setSaveError(null);
     setCompleteMessage(null);
     async function startSession() {
@@ -65,7 +66,7 @@ export default function MobilePediatricBagCheck({
     }
     void startSession();
     return () => { cancelled = true; };
-  }, [selectedBagId]);
+  }, [selectedBagId, bags]);
 
   const groupedItems = useMemo(() => {
     if (!selectedBag) return [];
@@ -80,7 +81,7 @@ export default function MobilePediatricBagCheck({
   }, [selectedBag]);
 
   async function setItemStatus(item: PediatricTemplateItemRow, status: Status) {
-    if (!selectedBag) return;
+    if (!selectedBag || !sessionId) return;
     setSaveError(null);
     setSavingItemId(item.id);
     const { error } = await supabase.from("pediatric_bag_checklist_progress").upsert({
@@ -181,11 +182,11 @@ export default function MobilePediatricBagCheck({
                         </div>
                         <p className="mt-1 text-xs text-white/45">Qty: {item.requiredQuantity ?? "***"}{item.sourceQuantityText ? ` · Source: ${item.sourceQuantityText}` : ""}</p>
                         <div className="mt-3 grid grid-cols-2 gap-2">
-                          <button type="button" disabled={savingItemId === item.id} onClick={() => void setItemStatus(item, "checked")}
+                          <button type="button" disabled={!sessionId || !!sessionError || savingItemId === item.id} onClick={() => void setItemStatus(item, "checked")}
                             className="flex min-h-11 items-center justify-center gap-2 rounded-lg border border-emerald-500/40 bg-emerald-500/10 text-xs font-black text-emerald-200 disabled:opacity-50">
                             <Check className="h-4 w-4" /> PASS
                           </button>
-                          <button type="button" disabled={savingItemId === item.id} onClick={() => void setItemStatus(item, "expired")}
+                          <button type="button" disabled={!sessionId || !!sessionError || savingItemId === item.id} onClick={() => void setItemStatus(item, "expired")}
                             className="flex min-h-11 items-center justify-center gap-1 rounded-lg border border-red-500/40 bg-red-500/10 text-[11px] font-black text-red-200 disabled:opacity-50">
                             <Clock3 className="h-4 w-4" /> EXPIRED
                           </button>
