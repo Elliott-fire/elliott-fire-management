@@ -21,6 +21,28 @@ function formatDate(value: string | null) {
     : date.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
 }
 
+function formatTypedDate(value: string) {
+  const digits = value.replace(/\\D/g, "").slice(0, 8);
+  if (digits.length <= 2) return digits;
+  if (digits.length <= 4) return digits.slice(0, 2) + "/" + digits.slice(2);
+  return digits.slice(0, 2) + "/" + digits.slice(2, 4) + "/" + digits.slice(4);
+}
+
+function parseExpirationDate(value: string) {
+  const match = /^(\\d{2})\\/(\\d{2})\\/(\\d{4})$/.exec(value.trim());
+  if (!match) return null;
+  const month = Number(match[1]);
+  const day = Number(match[2]);
+  const year = Number(match[3]);
+  const date = new Date(year, month - 1, day);
+  if (date.getFullYear() !== year || date.getMonth() !== month - 1 || date.getDate() !== day) return null;
+  const iso = String(year).padStart(4, "0") + "-" + match[1] + "-" + match[2];
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  if (date < today) return null;
+  return iso;
+}
+
 export default function EmsInspectionReplacementActions({ inspectionId, completionPrompt = false }: { inspectionId: string; completionPrompt?: boolean }) {
   const [actions, setActions] = useState<ReplacementAction[]>([]);
   const [dates, setDates] = useState<Record<string, string>>({});
@@ -52,9 +74,10 @@ export default function EmsInspectionReplacementActions({ inspectionId, completi
   }, [loadActions]);
 
   async function recordReplacement(action: ReplacementAction) {
-    const expirationDate = dates[action.id] ?? "";
+    const typedDate = dates[action.id] ?? "";
+    const expirationDate = parseExpirationDate(typedDate);
     if (!expirationDate) {
-      setError("Enter the new expiration date before recording the replacement.");
+      setError("Enter a valid future date in MM/DD/YYYY format (for example, 11/28/2028).");
       return;
     }
     setSavingId(action.id);
@@ -99,7 +122,7 @@ export default function EmsInspectionReplacementActions({ inspectionId, completi
                 <div className="mt-3 flex flex-wrap items-end gap-3">
                   <label className="min-w-[190px] flex-1">
                     <span className="mb-1 block text-xs font-semibold text-neutral-300">New expiration date</span>
-                    <input type="date" min={new Date().toISOString().slice(0, 10)} value={dates[action.id] ?? ""} onChange={(event) => setDates((current) => ({ ...current, [action.id]: event.target.value }))} className="w-full rounded-lg border border-white/15 bg-[#252525] px-3 py-2 text-sm text-white" />
+                    <input type="text" inputMode="numeric" autoComplete="off" maxLength={10} placeholder="MM/DD/YYYY" value={dates[action.id] ?? ""} onChange={(event) => setDates((current) => ({ ...current, [action.id]: formatTypedDate(event.target.value) }))} aria-label={`New expiration date for ${action.item_label}`} className="w-full rounded-lg border border-white/15 bg-[#252525] px-3 py-2 text-sm text-white placeholder:text-neutral-500" />
                   </label>
                   <button type="button" disabled={savingId === action.id} onClick={() => void recordReplacement(action)} className="rounded-lg bg-red-600 px-4 py-2 text-sm font-bold text-white hover:bg-red-700 disabled:opacity-60">
                     {savingId === action.id ? "Saving…" : "Record Replacement"}
