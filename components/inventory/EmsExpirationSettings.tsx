@@ -39,6 +39,32 @@ export default function EmsExpirationSettings({
     }
   };
 
+  const sendTestAlert = async (milestone: 30 | 0) => {
+    setTesting(milestone);
+    setTestMessage(null);
+    setTestError(false);
+    try {
+      const response = await fetch("/api/ems/expiration-alert-test", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ milestone }),
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        setTestError(true);
+        setTestMessage(typeof payload.error === "string" ? payload.error : "Unable to run this alert test.");
+      } else {
+        setTestMessage(typeof payload.message === "string" ? payload.message : "Test alert completed.");
+        setTestError(payload.emailSent === false);
+      }
+    } catch {
+      setTestError(true);
+      setTestMessage("Unable to run this alert test. Please try again.");
+    } finally {
+      setTesting(null);
+    }
+  };
+
   return (
     <section className="rounded-2xl border border-neutral-800 bg-[#242424] p-5">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
@@ -70,6 +96,25 @@ export default function EmsExpirationSettings({
         )}
       </div>
       {message ? <p role="status" className="mt-3 text-sm text-neutral-300">{message}</p> : null}
+      {canManage && enabled ? (
+        <div className="mt-5 border-t border-white/10 pt-4">
+          <h3 className="text-sm font-semibold text-white">Test Expiration Alerts</h3>
+          <p className="mt-1 text-xs text-neutral-400">
+            Preview testing only. Sends a clearly labeled test email to the responsible EMS supply contact and adds a test notification to that member&apos;s bell. No inventory or expiration dates are changed.
+          </p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <button type="button" disabled={testing !== null} onClick={() => void sendTestAlert(30)}
+              className="rounded-lg border border-white/15 bg-[#1b1b1b] px-3 py-2 text-sm font-semibold text-neutral-200 transition hover:bg-[#303030] disabled:opacity-50">
+              {testing === 30 ? "Sending..." : "Test 30-Day Warning"}
+            </button>
+            <button type="button" disabled={testing !== null} onClick={() => void sendTestAlert(0)}
+              className="rounded-lg border border-red-500/30 bg-red-950/20 px-3 py-2 text-sm font-semibold text-red-200 transition hover:bg-red-950/40 disabled:opacity-50">
+              {testing === 0 ? "Sending..." : "Test Expired Alert"}
+            </button>
+          </div>
+          {testMessage ? <p role="status" className={`mt-3 text-sm ${testError ? "text-amber-300" : "text-emerald-300"}`}>{testMessage}</p> : null}
+        </div>
+      ) : null}
     </section>
   );
 }
