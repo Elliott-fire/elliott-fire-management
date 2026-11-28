@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import DrugBoxChecklistLoader from "@/components/inventory/DrugBoxChecklistLoader";
+import DrugBoxChecklistWorkspace from "@/components/inventory/DrugBoxChecklistWorkspace";
 import { getCurrentMember } from "@/lib/current-member";
 import { createSupabaseServerClient } from "@/lib/supabase-server";
 import { getDrugBox } from "@/lib/drug-boxes/data";
@@ -31,7 +31,7 @@ export default async function MobileDrugBoxCheckPage({ params }: { params: Promi
     <main className="min-h-screen bg-[#080808] px-3 pb-10 pt-3 text-white sm:px-5">
       <div className="mx-auto w-full max-w-3xl">
         <Link href="/mobile/ems-bag-checks" className="mb-3 inline-flex min-h-11 items-center text-sm font-bold text-white/65">← Back to EMS Bag Check</Link>
-        <DrugBoxChecklistLoader box={box} />
+        <DrugBoxChecklistWorkspace box={box} backHref="/mobile/ems-bag-checks" />
       </div>
     </main>
   );
