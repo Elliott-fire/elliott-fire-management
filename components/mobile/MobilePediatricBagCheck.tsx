@@ -182,7 +182,7 @@ export default function MobilePediatricBagCheck({
                         </div>
                         <p className="mt-1 text-xs text-white/45">Qty: {item.requiredQuantity ?? "***"}{item.sourceQuantityText ? ` · Source: ${item.sourceQuantityText}` : ""}</p>
                         <div className="mt-3 grid grid-cols-3 gap-2">
-                          <button type="button" disabled={!sessionId || !!sessionError || savingItemId === item.id} onClick={() => void setItemStatus(item, "checked")}
+                          <button type="button" disabled={!sessionId || !!sessionError || savingItemId !== null} onClick={() => void setItemStatus(item, "checked")}
                             className="flex min-h-11 items-center justify-center gap-2 rounded-lg border border-emerald-500/40 bg-emerald-500/10 text-xs font-black text-emerald-200 disabled:opacity-50">
                             <Check className="h-4 w-4" /> PASS
                           </button>
@@ -205,9 +205,9 @@ export default function MobilePediatricBagCheck({
               currentMemberId={currentMemberId} currentMemberName={inspectorName} initialParticipants={[]}
               availableMembers={availableMembers} /> : null}
             {completeMessage ? <p role="alert" className="rounded-xl border border-red-400/30 bg-red-950/40 p-3 text-sm text-red-200">{completeMessage}</p> : null}
-            <button type="button" disabled={!sessionId || completing || !!sessionError} onClick={() => void completeCheck()}
+            <button type="button" disabled={!sessionId || completing || !!sessionError || savingItemId !== null} onClick={() => void completeCheck()}
               className="flex min-h-14 w-full items-center justify-center rounded-2xl bg-[#ef2b2d] px-4 text-base font-black uppercase tracking-wider text-white disabled:opacity-50">
-              {completing ? "Recording Check…" : "Complete Inspection"}
+              {completing ? "Recording Check…" : savingItemId !== null ? "Saving Item…" : "Complete Inspection"}
             </button>
           </>
         )}
