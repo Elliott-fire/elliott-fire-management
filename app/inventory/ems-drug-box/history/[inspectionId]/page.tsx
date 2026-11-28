@@ -1,4 +1,5 @@
 import Link from "next/link";
+import EmsInspectionReplacementActions from "@/components/inventory/EmsInspectionReplacementActions";
 import { notFound, redirect } from "next/navigation";
 import EmsInventorySwitch from "@/components/inventory/EmsInventorySwitch";
 import DrugInspectionDetailLoader from "@/components/inventory/DrugInspectionDetailLoader";
@@ -37,7 +38,7 @@ export default async function DrugInspectionHistoryPage({ params }: DrugInspecti
       ) : result.status === "not_found" || result.status === "forbidden" ? (
         notFound()
       ) : (
-        <DrugInspectionDetailLoader inspection={result.inspection} />
+        <><DrugInspectionDetailLoader inspection={result.inspection} /><EmsInspectionReplacementActions inspectionId={result.inspection.id} /></>
       )}
     </div>
   );
