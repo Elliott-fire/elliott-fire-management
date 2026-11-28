@@ -31,7 +31,7 @@ export default async function MobileEmsBagChecksPage() {
         <section className="space-y-3">
           <div><h2 className="text-lg font-black">Pediatric Bags</h2><p className="text-xs text-white/45">Select a pediatric bag</p></div>
           {pediatric.status === "ok" && pediatric.bags.length ? pediatric.bags.map((bag) => (
-            <Link key={bag.id} href={`/inventory/ems-pediatric-bags/${bag.id}`} className="flex min-h-[76px] items-center justify-between rounded-2xl border border-white/12 bg-[#171717] px-5 py-4 active:scale-[0.99]">
+            <Link key={bag.id} href={`/mobile/ems-bag-checks/pediatric/${bag.id}`} className="flex min-h-[76px] items-center justify-between rounded-2xl border border-white/12 bg-[#171717] px-5 py-4 active:scale-[0.99]">
               <span><span className="block text-lg font-black">Pediatric Bag {bag.bagLabel}</span><span className="mt-1 block text-xs font-semibold uppercase tracking-wider text-white/40">Start check</span></span>
               <span className="text-2xl text-[#ef2b2d]">›</span>
             </Link>
@@ -41,7 +41,7 @@ export default async function MobileEmsBagChecksPage() {
         <section className="space-y-3 border-t border-white/10 pt-5">
           <div><h2 className="text-lg font-black">Drug Boxes</h2><p className="text-xs text-white/45">Select a squad drug box</p></div>
           {drug.status === "ok" && drug.boxes.length ? drug.boxes.map((box) => (
-            <Link key={box.id} href={`/inventory/ems-drug-box/${box.id}`} className="flex min-h-[76px] items-center justify-between rounded-2xl border border-white/12 bg-[#171717] px-5 py-4 active:scale-[0.99]">
+            <Link key={box.id} href={`/mobile/ems-bag-checks/drug-box/${box.id}`} className="flex min-h-[76px] items-center justify-between rounded-2xl border border-white/12 bg-[#171717] px-5 py-4 active:scale-[0.99]">
               <span><span className="block text-lg font-black">Squad {box.squadNumber} Drug Box</span><span className="mt-1 block text-xs font-semibold uppercase tracking-wider text-white/40">Start check</span></span>
               <span className="text-2xl text-[#ef2b2d]">›</span>
             </Link>
