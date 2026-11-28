@@ -244,7 +244,7 @@ export default function PediatricBagChecklistWorkspace({
         </Link>
       </div>
 
-      <EmsContainerInspectionContents departmentId={departmentId} containerId={bagId} containerType="pediatric_bag" onOverridePass={(templateItemKey) => { const item = items.find((candidate) => candidate.id === templateItemKey); if (item) void saveItemStatus(item.id, "checked"); }} />
+      <EmsContainerInspectionContents departmentId={departmentId} containerId={bagId} containerType="pediatric_bag" />
 
 
       {unresolvedQuantityCount > 0 ? (
