@@ -19,6 +19,7 @@ type Props = {
 
 type Status = "checked" | "expired" | "missing";
 type Progress = Record<string, Status>;
+type OutstandingReplacement = { id: string; inspection_id: string; item_label: string };
 
 const bagArtwork: Record<string, string> = {
   A: "/branding/images/Pediatric%20Bag%20A%20Emergency%20Emblem.png",
@@ -39,8 +40,24 @@ export default function MobilePediatricBagCheck({
   const [completing, setCompleting] = useState(false);
   const [completeMessage, setCompleteMessage] = useState<string | null>(null);
   const [replacementInspectionId, setReplacementInspectionId] = useState<string | null>(null);
+  const [outstandingReplacements, setOutstandingReplacements] = useState<OutstandingReplacement[]>([]);
 
   const selectedBag = bags.find((bag) => bag.id === selectedBagId) ?? null;
+
+  async function loadOutstandingReplacements() {
+    const { data, error } = await supabase
+      .from("ems_container_replacement_actions")
+      .select("id, inspection_id, item_label")
+      .eq("department_id", departmentId)
+      .neq("status", "replaced")
+      .not("inspection_id", "is", null)
+      .order("created_at", { ascending: false });
+    if (!error) setOutstandingReplacements((data ?? []) as OutstandingReplacement[]);
+  }
+
+  useEffect(() => {
+    void loadOutstandingReplacements();
+  }, [departmentId]);
 
   useEffect(() => {
     if (!selectedBagId) {
@@ -180,6 +197,7 @@ export default function MobilePediatricBagCheck({
               setReplacementInspectionId(null);
               setSelectedBagId(null);
               setSessionId(null);
+              void loadOutstandingReplacements();
             }}
           />
         ) : !selectedBag ? (
@@ -204,6 +222,20 @@ export default function MobilePediatricBagCheck({
                 </button>
               ))}
             </div>
+            {outstandingReplacements.length > 0 ? (
+              <section className="rounded-2xl border border-amber-500/40 bg-amber-950/20 p-4">
+                <p className="text-xs font-black uppercase tracking-[0.16em] text-amber-300">Outstanding Replacements</p>
+                <p className="mt-1 text-sm text-white/65">Return to an expired-item follow-up you postponed.</p>
+                <div className="mt-3 space-y-2">
+                  {outstandingReplacements.map((action) => (
+                    <button key={action.id} type="button" onClick={() => setReplacementInspectionId(action.inspection_id)}
+                      className="min-h-12 w-full rounded-xl border border-amber-400/25 bg-black/25 px-3 py-3 text-left text-sm font-bold text-white">
+                      {action.item_label} <span className="block pt-1 text-xs font-semibold text-amber-200">Open replacement follow-up →</span>
+                    </button>
+                  ))}
+                </div>
+              </section>
+            ) : null}
           </>
         ) : (
           <>
