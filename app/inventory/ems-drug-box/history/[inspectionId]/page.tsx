@@ -9,10 +9,12 @@ import { getDrugInspection } from "@/lib/drug-boxes/data";
 
 interface DrugInspectionHistoryPageProps {
   params: Promise<{ inspectionId: string }>;
+  searchParams: Promise<{ replacementPrompt?: string }>;
 }
 
-export default async function DrugInspectionHistoryPage({ params }: DrugInspectionHistoryPageProps) {
+export default async function DrugInspectionHistoryPage({ params, searchParams }: DrugInspectionHistoryPageProps) {
   const { inspectionId } = await params;
+  const query = await searchParams;
   const supabase = await createSupabaseServerClient();
   const currentMember = await getCurrentMember(supabase);
 
@@ -38,7 +40,7 @@ export default async function DrugInspectionHistoryPage({ params }: DrugInspecti
       ) : result.status === "not_found" || result.status === "forbidden" ? (
         notFound()
       ) : (
-        <><DrugInspectionDetailLoader inspection={result.inspection} /><EmsInspectionReplacementActions inspectionId={result.inspection.id} /></>
+        <><DrugInspectionDetailLoader inspection={result.inspection} /><EmsInspectionReplacementActions inspectionId={result.inspection.id} completionPrompt={query.replacementPrompt === "1"} /></>
       )}
     </div>
   );
