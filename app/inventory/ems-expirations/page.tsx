@@ -12,7 +12,7 @@ function snapshotRows(rows: Array<Record<string, unknown>>, source: string): Exp
     return snapshots.flatMap((entry, index) => {
       if (!entry || typeof entry !== "object" || Array.isArray(entry)) return [];
       const value = entry as Record<string, unknown>;
-      if (typeof value.expiration_date !== "string" || !/^\\d{4}-\\d{2}-\\d{2}$/.test(value.expiration_date)) return [];
+      if (typeof value.expiration_date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value.expiration_date)) return [];
       return [{
         id: String(row.id) + "-" + index,
         name: typeof value.supply_name === "string" ? value.supply_name : "EMS item",
