@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { ArrowLeft, Check, Clock3, X } from "lucide-react";
+import Link from "next/link";
+import { ArrowLeft, Check, Clock3, X, AlertTriangle } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import PediatricParticipantsPanel, { type PediatricParticipant } from "@/components/inventory/PediatricParticipantsPanel";
 import type { PediatricTemplateItemRow } from "@/lib/pediatric-bags/data";
@@ -15,7 +16,7 @@ type Props = {
   availableMembers: PediatricParticipant[];
 };
 
-type Status = "checked" | "expired";
+type Status = "checked" | "expired" | "deficiency";
 type Progress = Record<string, Status>;
 
 const bagArtwork: Record<string, string> = {
@@ -104,7 +105,7 @@ export default function MobilePediatricBagCheck({
     setCompleting(true);
     setCompleteMessage(null);
     const unchecked = selectedBag.items.some((item) => !progress[item.id]);
-    const expired = selectedBag.items.some((item) => progress[item.id] === "expired");
+    const expired = selectedBag.items.some((item) => progress[item.id] === "expired" || progress[item.id] === "deficiency");
     const unresolved = selectedBag.items.some((item) => item.isRequired && item.requiredQuantity === null);
     const finalStatus = unchecked || expired || unresolved ? "needs_attention" : "ready";
     const { error } = await supabase.rpc("complete_pediatric_bag_check", {
@@ -171,10 +172,10 @@ export default function MobilePediatricBagCheck({
                       <div key={item.id} className={`rounded-xl border p-3 ${status === "checked" ? "border-emerald-500/50 bg-emerald-950/30" : status === "expired" ? "border-red-500/50 bg-red-950/30" : "border-white/10 bg-[#0d0d0d]"}`}>
                         <div className="flex items-start justify-between gap-2">
                           <p className="text-sm font-bold leading-5">{item.itemLabel}</p>
-                          <span className="shrink-0 text-[10px] font-black uppercase tracking-wider text-white/45">{status === "checked" ? "PASS" : status === "expired" ? "EXPIRED" : "NOT CHECKED"}</span>
+                          <span className="shrink-0 text-[10px] font-black uppercase tracking-wider text-white/45">{status === "checked" ? "PASS" : status === "expired" ? "EXPIRED" : status === "deficiency" ? "MISSING" : "NOT CHECKED"}</span>
                         </div>
                         <p className="mt-1 text-xs text-white/45">Qty: {item.requiredQuantity ?? "***"}{item.sourceQuantityText ? ` · Source: ${item.sourceQuantityText}` : ""}</p>
-                        <div className="mt-3 grid grid-cols-2 gap-2">
+                        <div className="mt-3 grid grid-cols-3 gap-2">
                           <button type="button" disabled={savingItemId === item.id} onClick={() => void setItemStatus(item, "checked")}
                             className="flex min-h-11 items-center justify-center gap-2 rounded-lg border border-emerald-500/40 bg-emerald-500/10 text-xs font-black text-emerald-200 disabled:opacity-50">
                             <Check className="h-4 w-4" /> PASS
