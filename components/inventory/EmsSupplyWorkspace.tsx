@@ -51,6 +51,7 @@ type RecentActivityRow = {
 type EmsSupplyDetailResponse = {
   item: EmsSupplyItemRow;
   recentActivity: RecentActivityRow[];
+  expirationEntries?: Array<{ id: string; expiration_date: string; quantity_remaining: number; quantity_received: number }>;
 };
 
 type WorkspaceProps = {
@@ -409,6 +410,7 @@ export default function EmsSupplyWorkspace({
   const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
   const [selectedItem, setSelectedItem] = useState<EmsSupplyItemRow | null>(null);
   const [recentActivity, setRecentActivity] = useState<RecentActivityRow[]>([]);
+  const [expirationEntries, setExpirationEntries] = useState<Array<{ id: string; expiration_date: string; quantity_remaining: number; quantity_received: number }>>([]);
   const [isDetailLoading, setIsDetailLoading] = useState(false);
   const [detailError, setDetailError] = useState<string | null>(null);
   const [isFormOpen, setIsFormOpen] = useState(false);
@@ -580,6 +582,7 @@ export default function EmsSupplyWorkspace({
     setSelectedItemId(itemId);
     setSelectedItem(null);
     setRecentActivity([]);
+    setExpirationEntries([]);
     setDetailError(null);
 
     try {
@@ -600,6 +603,7 @@ export default function EmsSupplyWorkspace({
 
       setSelectedItem(payload.item);
       setRecentActivity(Array.isArray(payload.recentActivity) ? payload.recentActivity : []);
+      setExpirationEntries(Array.isArray(payload.expirationEntries) ? payload.expirationEntries : []);
       setDetailError(null);
     } catch {
       setToastMessage("Unable to load supply detail.");
@@ -1390,6 +1394,22 @@ export default function EmsSupplyWorkspace({
                     Start Checkout
                   </button>
                 </div>
+
+                {expirationEntries.length > 0 ? (
+                  <section className="mt-6 rounded-2xl border border-neutral-800 bg-[#242424] p-5">
+                    <h3 className="text-lg font-bold text-white">Expiration Dates</h3>
+                    <p className="mt-1 text-xs text-neutral-500">All recorded expiration dates for this supply, including older stock.</p>
+                    <div className="mt-4 space-y-2">
+                      {expirationEntries.map((entry) => {
+                        const expired = entry.expiration_date < new Date().toISOString().slice(0, 10) && entry.quantity_remaining > 0;
+                        return <div key={entry.id} className={`flex flex-wrap items-center justify-between gap-3 rounded-lg border px-3 py-2 ${expired ? "border-red-500/40 bg-red-950/20" : "border-white/10 bg-[#1b1b1b]"}`}>
+                          <div><p className={`text-sm font-semibold ${expired ? "text-red-200" : "text-white"}`}>{new Date(`${entry.expiration_date}T00:00:00`).toLocaleDateString()}</p><p className="text-xs text-neutral-500">Received {formatNumber(entry.quantity_received)} · Remaining {formatNumber(entry.quantity_remaining)}</p></div>
+                          {expired ? <span className="text-xs font-bold uppercase text-red-300">Expired</span> : null}
+                        </div>;
+                      })}
+                    </div>
+                  </section>
+                ) : null}
 
                 <section className="mt-6 rounded-2xl border border-neutral-800 bg-[#242424] p-5">
                   <div className="flex items-center justify-between">
