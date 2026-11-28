@@ -25,6 +25,7 @@ export default function EmsInventorySwitch({ activeView, outOfServiceCount }: Em
             <Link href="/inventory/ems-supplies" className={tabClasses(activeView === "supplies")}>Supplies</Link>
             <Link href="/inventory/ems-equipment" className={tabClasses(activeView === "equipment")}>Equipment</Link>
             <Link href="/inventory/ems-bags" className={tabClasses(bagsActive)}>EMS Bags</Link>
+            <Link href="/inventory/ems-expirations" className={tabClasses(false)}>Expiration Dates</Link>
           </div>
         </div>
         {typeof outOfServiceCount === "number" ? (
