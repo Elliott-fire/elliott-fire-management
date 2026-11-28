@@ -969,6 +969,9 @@ export default function EmsSupplyWorkspace({
       </div>
 
       <EmsInventorySwitch activeView="supplies" />
+      <div className="flex justify-end">
+        <Link href="/inventory/ems-expirations" className="text-xs font-semibold text-neutral-400 underline decoration-neutral-600 underline-offset-4 transition hover:text-white">Manage Expiration Dates</Link>
+      </div>
 
       <section className="rounded-2xl border border-neutral-800 bg-[#2E2E2E] p-5">
         {hasInitialLoadError ? (
