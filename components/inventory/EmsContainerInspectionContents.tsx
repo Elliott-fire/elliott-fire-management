@@ -34,21 +34,28 @@ export default function EmsContainerInspectionContents({ departmentId, container
       const assignments = (assignmentsRes.data ?? []) as Assignment[];
       const batches = new Map(((batchesRes.data ?? []) as BatchRow[]).map((row) => [row.id, row]));
       const supplyNames = new Map(((suppliesRes.data ?? []) as SupplyRow[]).map((row) => [row.id, row.item_name]));
-      const next = assignments.flatMap((assignment) => {
+      // Multiple checklist rows can point to the same physical inventory batch.
+      // Show that batch once in the warning panel and total the assigned quantity.
+      const grouped = new Map<string, { key: string; label: string; supplyName: string; lot: string | null; expiration: string; expired: boolean; quantity: number }>();
+      for (const assignment of assignments) {
         const batch = batches.get(assignment.batch_id);
-        if (!batch?.expiration_date || batch.expiration_date > limit) return [];
-        return [{
-          key: assignment.id,
-          templateItemKey: assignment.template_item_key,
+        if (!batch?.expiration_date || batch.expiration_date > limit) continue;
+        const existing = grouped.get(batch.id);
+        if (existing) {
+          existing.quantity += assignment.quantity_on_hand;
+          continue;
+        }
+        grouped.set(batch.id, {
+          key: batch.id,
           label: assignment.item_label,
           supplyName: supplyNames.get(batch.supply_item_id) ?? assignment.item_label,
           lot: batch.lot_number,
           expiration: batch.expiration_date,
           expired: batch.expiration_date < today,
           quantity: assignment.quantity_on_hand,
-        }];
-      });
-      setWarnings(next);
+        });
+      }
+      setWarnings(Array.from(grouped.values()));
       setLoaded(true);
     }
     void load();
