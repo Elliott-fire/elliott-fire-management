@@ -1,4 +1,5 @@
 import Link from "next/link";
+import EmsInspectionReplacementActions from "@/components/inventory/EmsInspectionReplacementActions";
 import { notFound, redirect } from "next/navigation";
 import DeletePediatricInspectionButton from "@/components/inventory/DeletePediatricInspectionButton";
 import EmsInventorySwitch from "@/components/inventory/EmsInventorySwitch";
