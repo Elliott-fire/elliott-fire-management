@@ -96,7 +96,7 @@ begin
 
   return new;
 end;
-$$;
+$function$;
 
 drop trigger if exists drug_box_replacement_action_after_result on public.drug_box_checklist_results;
 create trigger drug_box_replacement_action_after_result
@@ -116,7 +116,7 @@ returns table (action_id uuid, replacement_id uuid, new_batch_id uuid, replaced_
 language plpgsql
 security definer
 set search_path = public, auth, pg_temp
-as $$
+as $function$
 declare
   v_action public.ems_container_replacement_actions%rowtype;
   v_assignment public.ems_container_item_batches%rowtype;
