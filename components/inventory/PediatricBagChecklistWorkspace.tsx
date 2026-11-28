@@ -205,7 +205,7 @@ export default function PediatricBagChecklistWorkspace({
       return;
     }
 
-    const { error: completeError } = await supabase.rpc("complete_pediatric_bag_check", {
+    const { data: completionData, error: completeError } = await supabase.rpc("complete_pediatric_bag_check", {
       p_session_id: resolvedSessionId,
       p_final_status: derivedStatus,
       p_notes: null,
@@ -221,7 +221,15 @@ export default function PediatricBagChecklistWorkspace({
     // early). Navigate back to the Pediatric Bags view in EMS Supplies so the
     // user lands on the four-bag overview instead of staying on the completed
     // checklist.
-    router.push("/inventory/ems-supplies?view=pediatric-bags");
+    const savedInspectionId = completionData && typeof completionData === "object" && "inspection_id" in completionData
+      ? (completionData as { inspection_id?: unknown }).inspection_id
+      : null;
+    if (typeof savedInspectionId !== "string") {
+      setCompletionMessage("The inspection was saved, but Redline could not open its replacement follow-up record.");
+      setCompleting(false);
+      return;
+    }
+    router.push(`/inventory/ems-pediatric-bags/history/${savedInspectionId}?replacementPrompt=1`);
     router.refresh();
   }
 
