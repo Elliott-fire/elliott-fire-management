@@ -113,7 +113,7 @@ export type PediatricTemplateItemRow = {
   displayOrder: number;
 };
 
-export type PediatricItemStatus = "checked" | "expired";
+export type PediatricItemStatus = "checked" | "expired" | "missing";
 
 export type PediatricProgressRow = {
   checklistItemId: string;
@@ -242,6 +242,28 @@ export async function getPediatricBagChecklist(
   return { status: "ok", bag, items, progress };
 }
 
+/** Return expired supply batches linked to items in a pediatric bag. */
+export async function getPediatricBagExpirationWarnings(client: SupabaseClient, bagId: string, departmentId: string | null): Promise<Array<{ itemLabel: string; expirationDate: string }>> {
+  if (!departmentId) return [];
+  const { data: contents, error: contentsError } = await client.from("ems_supply_container_contents").select("item_label, supply_item_id").eq("department_id", departmentId).eq("container_type", "pediatric_bag").eq("container_id", bagId);
+  if (contentsError || !contents?.length) return [];
+  const labelsBySupply = new Map<string, string[]>();
+  for (const row of contents as Array<{ item_label: string; supply_item_id: string | null }>) {
+    if (!row.supply_item_id) continue;
+    labelsBySupply.set(row.supply_item_id, [...(labelsBySupply.get(row.supply_item_id) ?? []), row.item_label]);
+  }
+  const ids = Array.from(labelsBySupply.keys());
+  if (!ids.length) return [];
+  const today = new Date().toISOString().slice(0, 10);
+  const { data: batches, error: batchError } = await client.from("ems_supply_batches").select("supply_item_id, expiration_date").eq("department_id", departmentId).in("supply_item_id", ids).gt("quantity_remaining", 0).not("expiration_date", "is", null).lt("expiration_date", today);
+  if (batchError || !batches?.length) return [];
+  const warnings: Array<{ itemLabel: string; expirationDate: string }> = [];
+  for (const batch of batches as Array<{ supply_item_id: string; expiration_date: string | null }>) {
+    if (!batch.expiration_date) continue;
+    for (const itemLabel of labelsBySupply.get(batch.supply_item_id) ?? []) warnings.push({ itemLabel, expirationDate: batch.expiration_date });
+  }
+  return warnings;
+}
 /** List active members of the active department for the personnel picker. */
 export async function getDepartmentMemberOptions(
   client: SupabaseClient,
