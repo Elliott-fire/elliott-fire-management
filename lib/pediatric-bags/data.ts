@@ -113,7 +113,7 @@ export type PediatricTemplateItemRow = {
   displayOrder: number;
 };
 
-export type PediatricItemStatus = "checked" | "expired";
+export type PediatricItemStatus = "checked" | "expired" | "missing";
 
 export type PediatricProgressRow = {
   checklistItemId: string;
@@ -242,6 +242,48 @@ export async function getPediatricBagChecklist(
   return { status: "ok", bag, items, progress };
 }
 
+/** Return expired supply batches linked to checklist items in a pediatric bag. */
+export async function getPediatricBagExpirationWarnings(client: SupabaseClient, bagId: string, departmentId: string | null): Promise<Array<{ itemLabel: string; expirationDate: string }>> {
+  if (!departmentId) return [];
+  const [contentsResult, checklistResult, suppliesResult] = await Promise.all([
+    client.from("ems_supply_container_contents").select("item_label, supply_item_id").eq("department_id", departmentId).eq("container_type", "pediatric_bag").eq("container_id", bagId),
+    client.from("pediatric_bag_checklist_items").select("item_label").eq("department_id", departmentId).eq("is_active", true),
+    client.from("ems_supply_items").select("id, item_name").eq("department_id", departmentId),
+  ]);
+  const labelsBySupply = new Map<string, Set<string>>();
+  for (const row of (contentsResult.data ?? []) as Array<{ item_label: string; supply_item_id: string | null }>) {
+    if (!row.supply_item_id) continue;
+    const labels = labelsBySupply.get(row.supply_item_id) ?? new Set<string>();
+    labels.add(row.item_label);
+    labelsBySupply.set(row.supply_item_id, labels);
+  }
+  const normalize = (value: string) => value.toLowerCase().replace(/^test\s*[-:]\s*/, "").replace(/\s+/g, " ").trim();
+  const checklistLabels = Array.from(new Set(((checklistResult.data ?? []) as Array<{ item_label: string }>).map((row) => row.item_label)));
+  for (const supply of (suppliesResult.data ?? []) as Array<{ id: string; item_name: string }>) {
+    const supplyName = normalize(supply.item_name);
+    for (const label of checklistLabels) {
+      if (normalize(label) !== supplyName) continue;
+      const labels = labelsBySupply.get(supply.id) ?? new Set<string>();
+      labels.add(label);
+      labelsBySupply.set(supply.id, labels);
+    }
+  }
+  const ids = Array.from(labelsBySupply.keys());
+  if (!ids.length) return [];
+  const today = new Date().toISOString().slice(0, 10);
+  const { data: batches, error: batchError } = await client.from("ems_supply_batches").select("supply_item_id, expiration_date").eq("department_id", departmentId).in("supply_item_id", ids).gt("quantity_remaining", 0).not("expiration_date", "is", null).lt("expiration_date", today);
+  if (batchError || !batches?.length) return [];
+  const warnings: Array<{ itemLabel: string; expirationDate: string }> = [];
+  for (const batch of batches as Array<{ supply_item_id: string; expiration_date: string | null }>) {
+    if (!batch.expiration_date) continue;
+    for (const itemLabel of labelsBySupply.get(batch.supply_item_id) ?? []) {
+      if (!warnings.some((warning) => warning.itemLabel === itemLabel && warning.expirationDate === batch.expiration_date)) {
+        warnings.push({ itemLabel, expirationDate: batch.expiration_date });
+      }
+    }
+  }
+  return warnings;
+}
 /** List active members of the active department for the personnel picker. */
 export async function getDepartmentMemberOptions(
   client: SupabaseClient,

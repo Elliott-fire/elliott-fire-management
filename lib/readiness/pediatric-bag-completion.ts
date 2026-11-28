@@ -16,7 +16,7 @@
  *     EXPIRED item completes as 'needs_attention' and is shown as "Items Expired".
  */
 
-export type PediatricItemStatus = "checked" | "expired";
+export type PediatricItemStatus = "checked" | "expired" | "missing";
 export type PediatricFinalStatus = "ready" | "needs_attention" | "out_of_service";
 
 export const PEDIATRIC_FINAL_STATUSES: readonly PediatricFinalStatus[] = [
@@ -53,7 +53,7 @@ export function isUnresolvedQuantityItem(item: PediatricTemplateItem) {
 
 /** An item status counts as "addressed" (PASS or EXPIRED) for the completion gate. */
 export function isCompletedItemStatus(status: PediatricItemStatus | null) {
-  return status === "checked" || status === "expired";
+  return status === "checked" || status === "expired" || status === "missing";
 }
 
 export function countUnresolvedQuantityItems(items: PediatricTemplateItem[]) {
@@ -63,6 +63,11 @@ export function countUnresolvedQuantityItems(items: PediatricTemplateItem[]) {
 /** Count items marked EXPIRED. */
 export function countExpiredItems(progress: PediatricProgressEntry[]) {
   return progress.filter((entry) => entry.item.isActive && entry.status === "expired").length;
+}
+
+/** Count items marked MISSING. */
+export function countMissingItems(progress: PediatricProgressEntry[]) {
+  return progress.filter((entry) => entry.item.isActive && entry.status === "missing").length;
 }
 
 export function isValidFinalStatus(status: string): status is PediatricFinalStatus {
@@ -129,12 +134,13 @@ export function evaluatePediatricCompletion(input: {
     }
 
     const expired = countExpiredItems(progress);
-    if (expired > 0) {
+    const missing = countMissingItems(progress);
+    if (expired > 0 || missing > 0) {
       return {
         allowed: false,
         reason:
-          `Cannot complete as Ready for Service: ${expired} checklist item(s) are marked as expired. ` +
-          "Document them and complete as Items Expired instead.",
+          `Cannot complete as Ready for Service: ${expired} marked as expired and ${missing} marked as missing checklist item(s). ` +
+          "Document them and complete as Needs Review instead.",
       };
     }
   }

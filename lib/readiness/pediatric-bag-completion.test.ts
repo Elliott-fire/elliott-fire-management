@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 
 import {
   countExpiredItems,
+  countMissingItems,
   countUnresolvedQuantityItems,
   evaluatePediatricCompletion,
   isCompletedItemStatus,
@@ -98,6 +99,15 @@ test("PGATE5. 'ready' is refused when a confirmed item is marked EXPIRED", () =>
   }
 });
 
+test("PGATE5b. ready is refused when a confirmed item is marked MISSING", () => {
+  const template = Array.from({ length: 87 }, () => confirmedItem());
+  const progress = progressFor(template, "checked");
+  progress[10] = { item: template[10], status: "missing" };
+  const decision = evaluatePediatricCompletion({ finalStatus: "ready", templateItems: template, progress });
+  assert.equal(decision.allowed, false);
+  if (!decision.allowed) assert.match(decision.reason, /marked as missing/);
+});
+
 test("PGATE6. 'needs_attention' is allowed when an item is EXPIRED", () => {
   const template = Array.from({ length: 87 }, () => confirmedItem());
   const progress = progressFor(template, "checked");
@@ -188,6 +198,8 @@ test("PGATE12. unresolved counting only counts active required NULL-quantity ite
 test("PGATE13. item-status helpers match the completion gate semantics", () => {
   assert.equal(isCompletedItemStatus("checked"), true);   // PASS counts
   assert.equal(isCompletedItemStatus("expired"), true);   // EXPIRED counts (documented)
+  assert.equal(isCompletedItemStatus("missing"), true);   // MISSING counts (documented)
   assert.equal(isCompletedItemStatus(null), false);       // unmarked never counts
   assert.equal(countExpiredItems(progressFor([confirmedItem(), confirmedItem()], "expired")), 2);
+  assert.equal(countMissingItems(progressFor([confirmedItem(), confirmedItem()], "missing")), 2);
 });
