@@ -234,11 +234,11 @@ export default function PediatricBagChecklistWorkspace({
   }
 
   return (
-    <div className="mx-auto max-w-5xl space-y-6">
+    <div className="mx-auto w-full max-w-3xl space-y-4 sm:space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <p className="text-xs font-semibold uppercase tracking-[0.18em] text-red-500">Pediatric Bag Checklist</p>
-          <h1 className="mt-2 text-4xl font-black tracking-tight text-white">Pediatric Bag {bagLabel}</h1>
+          <h1 className="mt-2 text-2xl font-black tracking-tight text-white sm:text-4xl">Pediatric Bag {bagLabel}</h1>
           <p className="mt-2 text-sm text-neutral-300">
             Inspector: {inspectorName}. Mark each item individually. Use Deficiency when an item is short or missing.
           </p>
@@ -274,10 +274,10 @@ export default function PediatricBagChecklistWorkspace({
       ) : null}
 
       {groupedItems.map((group) => (
-        <section key={group.sectionName} className="rounded-2xl border border-neutral-800 bg-[#2E2E2E] p-5">
+        <section key={group.sectionName} className="rounded-2xl border border-neutral-800 bg-[#2E2E2E] p-3 sm:p-5">
           <h2 className="text-xl font-bold text-white">{group.sectionName}</h2>
 
-          <div className="mt-4 grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-3">
+          <div className="mt-3 grid grid-cols-1 gap-2 sm:mt-4 sm:grid-cols-2 sm:gap-3 lg:grid-cols-3">
             {group.items.map((item) => {
               const currentStatus = statusByItemId.get(item.id) ?? null;
               const isSaving = savingItemId === item.id;
@@ -354,7 +354,7 @@ export default function PediatricBagChecklistWorkspace({
         </div>
       ) : null}
 
-      <section className="rounded-2xl border border-neutral-800 bg-[#2E2E2E] p-6">
+      <section className="rounded-2xl border border-neutral-800 bg-[#2E2E2E] p-4 sm:p-6">
         <h2 className="text-2xl font-bold text-white">Complete This Check</h2>
         <p className="mt-3 text-sm text-neutral-300">
           By completing this inspection, you certify that you have inspected this pediatric bag according to your
