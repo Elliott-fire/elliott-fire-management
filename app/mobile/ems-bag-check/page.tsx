@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 import MobilePediatricBagCheck from "@/components/mobile/MobilePediatricBagCheck";
 import { getCurrentMember } from "@/lib/current-member";
 import { createSupabaseServerClient } from "@/lib/supabase-server";
-import { getDepartmentMemberOptions, getPediatricBagChecklist, getPediatricBagsForDepartment } from "@/lib/pediatric-bags/data";
+import { getDepartmentMemberOptions, getPediatricBagChecklist, getPediatricBagExpirationWarnings, getPediatricBagsForDepartment } from "@/lib/pediatric-bags/data";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -30,8 +30,11 @@ export default async function MobileEmsBagCheckPage() {
   }
 
   const bags = await Promise.all(bagsResult.bags.map(async (bag) => {
-    const result = await getPediatricBagChecklist(supabase, bag.id, currentMember.departmentId, currentMember.id);
-    return { id: bag.id, bagLabel: bag.bagLabel, displayName: bag.displayName, items: result.status === "ok" ? result.items : [] };
+    const [result, expiredItems] = await Promise.all([
+      getPediatricBagChecklist(supabase, bag.id, currentMember.departmentId, currentMember.id),
+      getPediatricBagExpirationWarnings(supabase, bag.id, currentMember.departmentId),
+    ]);
+    return { id: bag.id, bagLabel: bag.bagLabel, displayName: bag.displayName, items: result.status === "ok" ? result.items : [], expiredItems };
   }));
 
   return <MobilePediatricBagCheck departmentId={currentMember.departmentId} currentMemberId={currentMember.id}
