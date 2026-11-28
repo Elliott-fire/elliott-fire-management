@@ -257,8 +257,8 @@ export async function getPediatricBagExpirationWarnings(client: SupabaseClient, 
     labels.add(row.item_label);
     labelsBySupply.set(row.supply_item_id, labels);
   }
-  const normalize = (value: string) => value.toLowerCase().replace(/^test\\s*[-:]\\s*/, "").replace(/\\s+/g, " ").trim();
-  const checklistLabels = ((checklistResult.data ?? []) as Array<{ item_label: string }>).map((row) => row.item_label);
+  const normalize = (value: string) => value.toLowerCase().replace(/^test\s*[-:]\s*/, "").replace(/\s+/g, " ").trim();
+  const checklistLabels = Array.from(new Set(((checklistResult.data ?? []) as Array<{ item_label: string }>).map((row) => row.item_label)));
   for (const supply of (suppliesResult.data ?? []) as Array<{ id: string; item_name: string }>) {
     const supplyName = normalize(supply.item_name);
     for (const label of checklistLabels) {
@@ -276,7 +276,7 @@ export async function getPediatricBagExpirationWarnings(client: SupabaseClient, 
   const warnings: Array<{ itemLabel: string; expirationDate: string }> = [];
   for (const batch of batches as Array<{ supply_item_id: string; expiration_date: string | null }>) {
     if (!batch.expiration_date) continue;
-    for (const itemLabel of labelsBySupply.get(batch.supply_item_id) ?? []) warnings.push({ itemLabel, expirationDate: batch.expiration_date });
+    for (const itemLabel of labelsBySupply.get(batch.supply_item_id) ?? []) {\n      if (!warnings.some((warning) => warning.itemLabel === itemLabel && warning.expirationDate === batch.expiration_date)) {\n        warnings.push({ itemLabel, expirationDate: batch.expiration_date });\n      }\n    }
   }
   return warnings;
 }
