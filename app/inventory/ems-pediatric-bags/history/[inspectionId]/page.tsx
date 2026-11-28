@@ -154,6 +154,11 @@ export default async function PediatricHistoryDetailPage({ params, searchParams 
               ))}
             </div>
           </section>
+
+          <EmsInspectionReplacementActions
+            inspectionId={result.inspection.id}
+            completionPrompt={query.replacementPrompt === "1"}
+          />
         </>
       )}
     </div>
