@@ -11,7 +11,7 @@ function localDateKey(date: Date) {
   return [date.getFullYear(), String(date.getMonth() + 1).padStart(2, "0"), String(date.getDate()).padStart(2, "0")].join("-");
 }
 
-export default function EmsContainerInspectionContents({ departmentId, containerId, containerType, onOverridePass }: { departmentId: string; containerId: string; containerType: "pediatric_bag" | "drug_box"; onOverridePass?: (templateItemKey: string) => void }) {
+export default function EmsContainerInspectionContents({ departmentId, containerId, containerType }: { departmentId: string; containerId: string; containerType: "pediatric_bag" | "drug_box" }) {
   const [warnings, setWarnings] = useState<Array<{ key: string; templateItemKey: string; label: string; supplyName: string; lot: string | null; expiration: string; expired: boolean; quantity: number }>>([]);
   const [loaded, setLoaded] = useState(false);
 
@@ -59,11 +59,11 @@ export default function EmsContainerInspectionContents({ departmentId, container
   const expiredCount = warnings.filter((item) => item.expired).length;
   return <section className="rounded-xl border border-amber-500/30 bg-amber-950/15 p-4">
     <h2 className="text-base font-bold text-white">Expiration Warnings In This {containerType === "drug_box" ? "Drug Box" : "Bag"}</h2>
-    <p className="mt-1 text-xs text-neutral-300">These are the actual batches assigned to this container, not other stock elsewhere in the station.</p>
+    <p className="mt-1 text-sm text-neutral-200">Expiration Warning — Your Attention Required. These are the expiration dates recorded for items assigned to this container. Other items may also be expired. Physically verify expiration dates and replace expired supplies; this warning does not replace your inspection.</p>
     <div className="mt-3 space-y-2">
       {warnings.map((item) => <div key={item.key} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-white/10 bg-black/20 px-3 py-2">
         <div><p className="text-sm font-semibold text-white">{item.label}</p><p className="text-xs text-neutral-400">{item.supplyName} · Qty {item.quantity}{item.lot ? ` · Lot ${item.lot}` : ""}</p></div>
-        <div className="flex items-center gap-2"><span className={item.expired ? "text-xs font-bold text-red-300" : "text-xs font-bold text-amber-200"}>{item.expired ? "EXPIRED" : `Expires ${item.expiration}`}</span>{item.expired && onOverridePass ? <button type="button" onClick={() => onOverridePass(item.templateItemKey)} className="rounded-md border border-emerald-500/40 px-2 py-1 text-[11px] font-bold text-emerald-200 hover:bg-emerald-950/40">Mark PASS</button> : null}</div>
+        <span className={item.expired ? "text-xs font-bold text-red-300" : "text-xs font-bold text-amber-200"}>{item.expired ? "EXPIRED" : `Expires ${item.expiration}`}</span>
       </div>)}
     </div>
     {expiredCount > 0 ? <p className="mt-3 text-sm font-semibold text-red-200">{expiredCount} expired batch warning(s) require attention.</p> : null}
