@@ -12,7 +12,7 @@ function localDateKey(date: Date) {
 }
 
 export default function EmsContainerInspectionContents({ departmentId, containerId, containerType }: { departmentId: string; containerId: string; containerType: "pediatric_bag" | "drug_box" }) {
-  const [warnings, setWarnings] = useState<Array<{ key: string; templateItemKey: string; label: string; supplyName: string; lot: string | null; expiration: string; expired: boolean; quantity: number }>>([]);
+  const [warnings, setWarnings] = useState<Array<{ key: string; label: string; supplyName: string; lot: string | null; expiration: string; expired: boolean; quantity: number }>>([]);
   const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
