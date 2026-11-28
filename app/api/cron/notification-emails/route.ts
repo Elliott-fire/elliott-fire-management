@@ -47,7 +47,7 @@ export async function GET(request: Request) {
       if (scanError) throw new Error(scanError.message);
       const { data: pendingAlerts, error: pendingError } = await client
         .from("ems_supply_expiration_alerts")
-        .select("id, department_id, supply_batch_id, member_id, recipient_email, supply_name, department_name, expiration_date, milestone")
+        .select("id, department_id, supply_batch_id, member_id, recipient_email, supply_name, department_name, expiration_date, milestone, attempts")
         .eq("status", "pending")
         .order("created_at", { ascending: true })
         .limit(50);
@@ -76,7 +76,7 @@ export async function GET(request: Request) {
           from: sender,
           to: alert.recipient_email,
           subject,
-          text: `${details}\\nDepartment: ${alert.department_name}\\nSupply: ${alert.supply_name}\\nExpiration date: ${alert.expiration_date}\\n\\nOpen Redline HQ: https://redlinefirehq.com/inventory/ems-expirations`,
+          text: `${details}\nDepartment: ${alert.department_name}\nSupply: ${alert.supply_name}\nExpiration date: ${alert.expiration_date}\n\nOpen Redline HQ: https://redlinefirehq.com/inventory/ems-expirations`,
           html: `<h1>${subject.replace(/[&<>"]/g, "")}</h1><p>${details}</p><p>Department: ${alert.department_name}</p><p>Supply: ${alert.supply_name}</p><p>Expiration date: ${alert.expiration_date}</p><p><a href="https://redlinefirehq.com/inventory/ems-expirations">Open Redline HQ</a></p>`,
         };
         const { data: sent, error: sendError } = await resend.emails.send(email, {
