@@ -187,7 +187,7 @@ export default function PediatricBagChecklistWorkspace({
       return status === "expired" || status === "missing";
     }).length;
     const derivedStatus: "ready" | "needs_attention" =
-      uncheckedCount > 0 || unresolvedCount > 0 || attentionCount > 0 ? "needs_attention" : "ready";
+      uncheckedCount > 0 || unresolvedCount > 0 || attentionCount > 0 || expiredItems.length > 0 ? "needs_attention" : "ready";
 
     // Reuse the session created on mount so personnel added during this check
     // are recorded on the same session/inspection.
