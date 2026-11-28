@@ -3,7 +3,7 @@
 import Link from "next/link";
 
 type EmsInventorySwitchProps = {
-  activeView: "supplies" | "equipment" | "pediatric-bags" | "drug-box";
+  activeView: "supplies" | "equipment" | "bags" | "pediatric-bags" | "drug-box";
   outOfServiceCount?: number;
 };
 
@@ -30,11 +30,8 @@ export default function EmsInventorySwitch({ activeView, outOfServiceCount }: Em
             <Link href="/inventory/ems-equipment" className={tabClasses(activeView === "equipment")}>
               Equipment
             </Link>
-            <Link href="/inventory/ems-pediatric-bags" className={tabClasses(activeView === "pediatric-bags")}>
-              Pediatric Bags
-            </Link>
-            <Link href="/inventory/ems-drug-box" className={tabClasses(activeView === "drug-box")}>
-              Drug Boxes
+            <Link href="/inventory/ems-bags" className={tabClasses(activeView === "bags" || activeView === "pediatric-bags" || activeView === "drug-box")}>
+              EMS Bags
             </Link>
           </div>
         </div>
