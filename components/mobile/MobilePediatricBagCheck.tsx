@@ -49,7 +49,7 @@ export default function MobilePediatricBagCheck({
       .from("ems_container_replacement_actions")
       .select("id, inspection_id, item_label, created_at, container_type")
       .eq("department_id", departmentId)
-      .neq("status", "replaced")
+      .eq("status", "postponed")
       .not("inspection_id", "is", null)
       .order("created_at", { ascending: false });
     if (!error) setOutstandingReplacements((data ?? []) as OutstandingReplacement[]);
