@@ -46,7 +46,21 @@ export default function EmsContainerReplacementPanel({
 
   useEffect(() => { void load(); }, [load]);
 
-  async function postponeAndClose() {\n    setSavingId("postpone");\n    setError(null);\n    const { error: rpcError } = await supabase.rpc("postpone_ems_container_replacement_actions", {\n      p_inspection_id: inspectionId,\n    });\n    if (rpcError) {\n      setError(rpcError.message || "Unable to keep these replacement items outstanding.");\n      setSavingId(null);\n      return;\n    }\n    onDone();\n  }\n\n  async function saveReplacementDate(action: ReplacementAction) {
+  async function postponeAndClose() {
+    setSavingId("postpone");
+    setError(null);
+    const { error: rpcError } = await supabase.rpc("postpone_ems_container_replacement_actions", {
+      p_inspection_id: inspectionId,
+    });
+    if (rpcError) {
+      setError(rpcError.message || "Unable to keep these replacement items outstanding.");
+      setSavingId(null);
+      return;
+    }
+    onDone();
+  }
+
+  async function saveReplacementDate(action: ReplacementAction) {
     const expirationDate = dates[action.id];
     if (!expirationDate) {
       setError("Enter the expiration date on the replacement item.");
