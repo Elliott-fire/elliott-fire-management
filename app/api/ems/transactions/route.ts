@@ -5,6 +5,7 @@ import { hasDepartmentPermission } from "@/lib/member-permissions";
 type CheckoutLikeItem = {
   supplyItemId?: unknown;
   quantity?: unknown;
+  expirationDate?: unknown;
 };
 
 type BaseTransactionPayload = {
@@ -168,6 +169,7 @@ export async function POST(request: Request) {
       return {
         supply_item_id: asTrimmedString(candidate.supplyItemId),
         quantity: parseNumber(candidate.quantity),
+        expiration_date: transactionType === "Restock" && typeof candidate.expirationDate === "string" && candidate.expirationDate.trim() ? candidate.expirationDate.trim() : null,
       };
     });
 
@@ -178,6 +180,12 @@ export async function POST(request: Request) {
 
       if (item.quantity === null) {
         return jsonResponse({ ok: false, error: "Quantity is required." }, 400);
+      }
+    }
+
+    for (const item of normalizedItems) {
+      if (item.expiration_date && !/^\\d{4}-\\d{2}-\\d{2}$/.test(item.expiration_date)) {
+        return jsonResponse({ ok: false, error: "Enter a valid expiration date." }, 400);
       }
     }
 
@@ -201,6 +209,29 @@ export async function POST(request: Request) {
     }
 
     const row = Array.isArray(data) ? data[0] : data;
+
+    if (transactionType === "Restock") {
+      const datedItems = normalizedItems.filter((item) => item.expiration_date !== null);
+      if (datedItems.length) {
+        const { data: department } = await supabase.from("departments").select("ems_expiration_tracking_enabled").eq("id", currentMember.departmentId).maybeSingle();
+        if (department?.ems_expiration_tracking_enabled === true) {
+          const { error: expirationError } = await supabase.from("ems_supply_batches").insert(datedItems.map((item) => ({
+            department_id: currentMember.departmentId,
+            supply_item_id: item.supply_item_id,
+            quantity_received: item.quantity,
+            quantity_remaining: item.quantity,
+            expiration_date: item.expiration_date,
+            received_at: new Date().toISOString(),
+            storage_location: "Supply Room",
+            created_by_member_id: currentMember.id,
+          })));
+          if (expirationError) {
+            console.error("[ems-transactions] expiration date save failed", expirationError);
+            return jsonResponse({ ok: false, error: "Restock was recorded, but the expiration date could not be saved. Please contact support before entering this stock again." }, 500);
+          }
+        }
+      }
+    }
 
     return jsonResponse({
       ok: true,
