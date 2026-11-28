@@ -85,7 +85,7 @@ export async function GET(request: Request) {
         if (sendError || !sent?.id) {
           expirationAlertsFailed += 1;
           await client.from("ems_supply_expiration_alerts").update({
-            attempts: 1,
+            attempts: Number(alert.attempts ?? 0) + 1,
             last_error: sendError?.name ?? "resend_missing_message_id",
           }).eq("id", alert.id).eq("status", "pending");
           continue;
