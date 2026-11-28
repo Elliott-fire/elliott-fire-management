@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { getDrugTemplateSections, type DrugBoxRecord } from "@/lib/drug-boxes/data";
+import EmsContainerReplacementPanel from "@/components/inventory/EmsContainerReplacementPanel";
 
 type DrugBoxChecklistWorkspaceProps = {
   box: DrugBoxRecord;
@@ -28,6 +29,7 @@ export default function DrugBoxChecklistWorkspace({ box }: DrugBoxChecklistWorks
   const [assistingText, setAssistingText] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [replacementInspectionId, setReplacementInspectionId] = useState<string | null>(null);
 
   // Clicking a card cycles the item: unselected → PASS → EXPIRED → PASS → …
   // (it never returns to unselected after the first click).

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import PediatricParticipantsPanel, { type PediatricParticipant } from "@/components/inventory/PediatricParticipantsPanel";
+import EmsContainerReplacementPanel from "@/components/inventory/EmsContainerReplacementPanel";
 import type { PediatricTemplateItemRow } from "@/lib/pediatric-bags/data";
 
 type Bag = { id: string; bagLabel: string; displayName: string; items: PediatricTemplateItemRow[]; expiredItems: Array<{ itemLabel: string; expirationDate: string }> };
@@ -37,6 +38,7 @@ export default function MobilePediatricBagCheck({
   const [savingItemId, setSavingItemId] = useState<string | null>(null);
   const [completing, setCompleting] = useState(false);
   const [completeMessage, setCompleteMessage] = useState<string | null>(null);
+  const [replacementInspectionId, setReplacementInspectionId] = useState<string | null>(null);
 
   const selectedBag = bags.find((bag) => bag.id === selectedBagId) ?? null;
 
