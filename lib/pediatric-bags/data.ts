@@ -276,7 +276,11 @@ export async function getPediatricBagExpirationWarnings(client: SupabaseClient, 
   const warnings: Array<{ itemLabel: string; expirationDate: string }> = [];
   for (const batch of batches as Array<{ supply_item_id: string; expiration_date: string | null }>) {
     if (!batch.expiration_date) continue;
-    for (const itemLabel of labelsBySupply.get(batch.supply_item_id) ?? []) {\n      if (!warnings.some((warning) => warning.itemLabel === itemLabel && warning.expirationDate === batch.expiration_date)) {\n        warnings.push({ itemLabel, expirationDate: batch.expiration_date });\n      }\n    }
+    for (const itemLabel of labelsBySupply.get(batch.supply_item_id) ?? []) {
+      if (!warnings.some((warning) => warning.itemLabel === itemLabel && warning.expirationDate === batch.expiration_date)) {
+        warnings.push({ itemLabel, expirationDate: batch.expiration_date });
+      }
+    }
   }
   return warnings;
 }
