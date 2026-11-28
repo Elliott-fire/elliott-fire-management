@@ -12,6 +12,9 @@ export default function EmsExpirationSettings({
   const [enabled, setEnabled] = useState(initialEnabled);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  const [testing, setTesting] = useState<30 | 0 | null>(null);
+  const [testMessage, setTestMessage] = useState<string | null>(null);
+  const [testError, setTestError] = useState(false);
 
   const updateSetting = async (nextValue: boolean) => {
     setSaving(true);
