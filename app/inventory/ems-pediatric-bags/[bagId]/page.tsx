@@ -4,7 +4,7 @@ import EmsInventorySwitch from "@/components/inventory/EmsInventorySwitch";
 import PediatricBagChecklistWorkspace from "@/components/inventory/PediatricBagChecklistWorkspace";
 import { getCurrentMember } from "@/lib/current-member";
 import { createSupabaseServerClient } from "@/lib/supabase-server";
-import { getDepartmentMemberOptions, getPediatricBagChecklist } from "@/lib/pediatric-bags/data";
+import { getDepartmentMemberOptions, getPediatricBagChecklist, getPediatricBagExpirationWarnings } from "@/lib/pediatric-bags/data";
 
 interface PediatricBagCheckPageProps {
   params: Promise<{
@@ -22,8 +22,12 @@ export default async function PediatricBagCheckPage({ params }: PediatricBagChec
   }
 
   const result = await getPediatricBagChecklist(supabase, bagId, currentMember.departmentId, currentMember.id);
-  const availableMembers =
-    result.status === "ok" ? await getDepartmentMemberOptions(supabase, currentMember.departmentId) : [];
+  const [availableMembers, expiredItems] = result.status === "ok"
+    ? await Promise.all([
+        getDepartmentMemberOptions(supabase, currentMember.departmentId),
+        getPediatricBagExpirationWarnings(supabase, bagId, currentMember.departmentId),
+      ])
+    : [[], []];
 
   return (
     <div className="mx-auto max-w-5xl space-y-4">
@@ -73,6 +77,7 @@ export default async function PediatricBagCheckPage({ params }: PediatricBagChec
           availableMembers={availableMembers}
           items={result.items}
           progressRows={result.progress}
+          expiredItems={expiredItems}
         />
       )}
     </div>
