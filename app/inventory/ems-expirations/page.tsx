@@ -52,20 +52,28 @@ export default async function EmsExpirationsPage() {
   if (enabled) {
     const [supplies, bags, boxes] = await Promise.all([
       supabase.from("ems_supply_batches").select("id, expiration_date, quantity_remaining, supply:ems_supply_items!inner(item_name, unit_of_measure)").eq("department_id", departmentId).gt("quantity_remaining", 0).not("expiration_date", "is", null).order("expiration_date"),
-      supabase.from("pediatric_bag_inspections").select("id, created_at, bag:pediatric_bags!inner(bag_label), results:pediatric_bag_checklist_results(expiration_snapshot)").eq("department_id", departmentId).order("created_at", { ascending: false }).limit(100),
-      supabase.from("drug_box_inspections").select("id, created_at, squad_number, unit_number, results:drug_box_checklist_results(expiration_snapshot)").eq("department_id", departmentId).order("created_at", { ascending: false }).limit(100),
+      supabase.from("pediatric_bag_inspections").select("id, pediatric_bag_id, created_at, bag:pediatric_bags!inner(bag_label), results:pediatric_bag_checklist_results(expiration_snapshot)").eq("department_id", departmentId).order("created_at", { ascending: false }).limit(100),
+      supabase.from("drug_box_inspections").select("id, drug_box_id, created_at, squad_number, unit_number, results:drug_box_checklist_results(expiration_snapshot)").eq("department_id", departmentId).order("created_at", { ascending: false }).limit(100),
     ]);
     supplyRows = (supplies.data ?? []).flatMap((row) => {
       const supply = Array.isArray(row.supply) ? row.supply[0] : row.supply;
       if (!row.expiration_date) return [];
       return [{ id: row.id, name: supply?.item_name ?? "EMS supply", detail: "EMS Supply Locker", expirationDate: row.expiration_date, quantity: Number(row.quantity_remaining), source: "EMS Supplies" }];
     });
-    pediatricRows = snapshotRows((bags.data ?? []).flatMap((inspection) => {
+    const latestBagInspections = new Map<string, (typeof bags.data)[number]>();
+    for (const inspection of bags.data ?? []) {
+      if (inspection.pediatric_bag_id && !latestBagInspections.has(inspection.pediatric_bag_id)) latestBagInspections.set(inspection.pediatric_bag_id, inspection);
+    }
+    pediatricRows = snapshotRows(Array.from(latestBagInspections.values()).flatMap((inspection) => {
       const bag = Array.isArray(inspection.bag) ? inspection.bag[0] : inspection.bag;
       const results = Array.isArray(inspection.results) ? inspection.results : [];
       return results.map((result) => ({ ...result, id: inspection.id, container_name: bag?.bag_label ?? "Pediatric Bag" }));
     }), "Pediatric Bag");
-    drugRows = snapshotRows((boxes.data ?? []).flatMap((inspection) => {
+    const latestDrugBoxInspections = new Map<string, (typeof boxes.data)[number]>();
+    for (const inspection of boxes.data ?? []) {
+      if (inspection.drug_box_id && !latestDrugBoxInspections.has(inspection.drug_box_id)) latestDrugBoxInspections.set(inspection.drug_box_id, inspection);
+    }
+    drugRows = snapshotRows(Array.from(latestDrugBoxInspections.values()).flatMap((inspection) => {
       const results = Array.isArray(inspection.results) ? inspection.results : [];
       const label = [inspection.squad_number, inspection.unit_number].filter(Boolean).join(" · ") || "Drug Box";
       return results.map((result) => ({ ...result, id: inspection.id, container_name: label }));
