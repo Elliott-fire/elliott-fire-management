@@ -2,12 +2,12 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, Check, Clock3 } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import PediatricParticipantsPanel, { type PediatricParticipant } from "@/components/inventory/PediatricParticipantsPanel";
 import type { PediatricTemplateItemRow } from "@/lib/pediatric-bags/data";
 
-type Bag = { id: string; bagLabel: string; displayName: string; items: PediatricTemplateItemRow[] };
+type Bag = { id: string; bagLabel: string; displayName: string; items: PediatricTemplateItemRow[]; expiredItems: Array<{ itemLabel: string; expirationDate: string }> };
 type Props = {
   departmentId: string;
   currentMemberId: string;
@@ -100,6 +100,12 @@ export default function MobilePediatricBagCheck({
     setSavingItemId(null);
   }
 
+  function cycleItemStatus(item: PediatricTemplateItemRow) {
+    const current = progress[item.id] ?? null;
+    const next: Status = current === null ? "checked" : current === "checked" ? "expired" : current === "expired" ? "missing" : "checked";
+    void setItemStatus(item, next);
+  }
+
   async function completeCheck() {
     if (!selectedBag || !sessionId) return;
     setCompleting(true);
@@ -108,7 +114,7 @@ export default function MobilePediatricBagCheck({
     const expired = selectedBag.items.some((item) => progress[item.id] === "expired");
     const missing = selectedBag.items.some((item) => progress[item.id] === "missing");
     const unresolved = selectedBag.items.some((item) => item.isRequired && item.requiredQuantity === null);
-    const finalStatus = unchecked || expired || missing || unresolved ? "needs_attention" : "ready";
+    const finalStatus = unchecked || expired || missing || unresolved || selectedBag.expiredItems.length > 0 ? "needs_attention" : "ready";
     const { data: resolvedSessionId, error: sessionError } = await supabase.rpc(
       "get_or_create_pediatric_bag_check_session",
       {
@@ -180,6 +186,17 @@ export default function MobilePediatricBagCheck({
               <h1 className="mt-1 text-3xl font-black">{selectedBag.displayName}</h1>
               <p className="mt-2 text-sm text-white/55">Inspector: {inspectorName}</p>
             </header>
+            {selectedBag.expiredItems.length > 0 ? (
+              <section role="alert" className="rounded-2xl border border-red-500/60 bg-red-950/50 p-4">
+                <p className="text-base font-black uppercase tracking-wide text-red-200">Expired supplies found</p>
+                <p className="mt-1 text-sm text-red-100">{selectedBag.expiredItems.length} linked supply batch{selectedBag.expiredItems.length === 1 ? " is" : "es are"} past its expiration date.</p>
+                <ul className="mt-2 space-y-1 text-sm text-red-100/90">
+                  {selectedBag.expiredItems.map((entry, index) => (
+                    <li key={entry.itemLabel + entry.expirationDate + index}>{entry.itemLabel} — expired {new Date(entry.expirationDate + "T00:00:00").toLocaleDateString()}</li>
+                  ))}
+                </ul>
+              </section>
+            ) : null}
             {sessionError ? <p role="alert" className="rounded-xl border border-red-400/30 bg-red-950/40 p-3 text-sm text-red-200">{sessionError}</p> : null}
             {saveError ? <p role="alert" className="rounded-xl border border-red-400/30 bg-red-950/40 p-3 text-sm text-red-200">{saveError}</p> : null}
             {groupedItems.map((group) => (
@@ -189,27 +206,17 @@ export default function MobilePediatricBagCheck({
                   {group.items.map((item) => {
                     const status = progress[item.id];
                     return (
-                      <div key={item.id} className={`rounded-xl border p-3 ${status === "checked" ? "border-emerald-500/50 bg-emerald-950/30" : status === "expired" ? "border-red-500/50 bg-red-950/30" : status === "missing" ? "border-amber-500/50 bg-amber-950/30" : "border-white/10 bg-[#0d0d0d]"}`}>
+                      <button key={item.id} type="button" disabled={!sessionId || !!sessionError || savingItemId !== null}
+                        onClick={() => cycleItemStatus(item)}
+                        aria-label={item.itemLabel + ": " + (status === "checked" ? "PASS" : status === "expired" ? "EXPIRED" : status === "missing" ? "MISSING" : "NOT CHECKED") + ". Tap to change status."}
+                        className={`w-full rounded-xl border p-3 text-left disabled:opacity-50 ${status === "checked" ? "border-emerald-500/50 bg-emerald-950/30" : status === "expired" ? "border-red-500/50 bg-red-950/30" : status === "missing" ? "border-amber-500/50 bg-amber-950/30" : "border-white/10 bg-[#0d0d0d]"}`}>
                         <div className="flex items-start justify-between gap-2">
                           <p className="text-sm font-bold leading-5">{item.itemLabel}</p>
-                          <span className="shrink-0 text-[10px] font-black uppercase tracking-wider text-white/45">{status === "checked" ? "PASS" : status === "expired" ? "EXPIRED" : status === "missing" ? "MISSING" : "NOT CHECKED"}</span>
+                          <span className={`shrink-0 text-[10px] font-black uppercase tracking-wider ${status === "checked" ? "text-emerald-200" : status === "expired" ? "text-red-200" : status === "missing" ? "text-amber-200" : "text-white/45"}`}>{status === "checked" ? "PASS" : status === "expired" ? "EXPIRED" : status === "missing" ? "MISSING" : "TAP TO MARK"}</span>
                         </div>
-                        <p className="mt-1 text-xs text-white/45">Qty: {item.requiredQuantity ?? "***"}{item.sourceQuantityText ? ` · Source: ${item.sourceQuantityText}` : ""}</p>
-                        <div className="mt-3 grid grid-cols-3 gap-2">
-                          <button type="button" disabled={!sessionId || !!sessionError || savingItemId !== null} onClick={() => void setItemStatus(item, "checked")}
-                            className="flex min-h-11 items-center justify-center gap-2 rounded-lg border border-emerald-500/40 bg-emerald-500/10 text-xs font-black text-emerald-200 disabled:opacity-50">
-                            <Check className="h-4 w-4" /> PASS
-                          </button>
-                          <button type="button" disabled={!sessionId || !!sessionError || savingItemId !== null} onClick={() => void setItemStatus(item, "expired")}
-                            className="flex min-h-11 items-center justify-center gap-1 rounded-lg border border-red-500/40 bg-red-500/10 text-[11px] font-black text-red-200 disabled:opacity-50">
-                            <Clock3 className="h-4 w-4" /> EXPIRED
-                          </button>
-                          <button type="button" disabled={!sessionId || !!sessionError || savingItemId !== null} onClick={() => void setItemStatus(item, "missing")}
-                            className="flex min-h-11 items-center justify-center rounded-lg border border-amber-500/40 bg-amber-500/10 text-[11px] font-black text-amber-200 disabled:opacity-50">
-                            MISSING
-                          </button>
-                        </div>
-                      </div>
+                        <p className="mt-1 text-xs text-white/45">Qty: {item.requiredQuantity ?? "***"}{item.sourceQuantityText ? " · Source: " + item.sourceQuantityText : ""}</p>
+                        <p className="mt-2 text-[10px] font-bold uppercase tracking-wider text-white/35">Tap to change status</p>
+                      </button>
                     );
                   })}
                 </div>
