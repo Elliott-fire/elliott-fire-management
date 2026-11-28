@@ -16,7 +16,7 @@ type Props = {
   availableMembers: PediatricParticipant[];
 };
 
-type Status = "checked" | "expired" | "deficiency";
+type Status = "checked" | "expired" | "missing";
 type Progress = Record<string, Status>;
 
 const bagArtwork: Record<string, string> = {
@@ -106,7 +106,7 @@ export default function MobilePediatricBagCheck({
     setCompleteMessage(null);
     const unchecked = selectedBag.items.some((item) => !progress[item.id]);
     const expired = selectedBag.items.some((item) => progress[item.id] === "expired");
-    const missing = selectedBag.items.some((item) => progress[item.id] === "deficiency");
+    const missing = selectedBag.items.some((item) => progress[item.id] === "missing");
     const unresolved = selectedBag.items.some((item) => item.isRequired && item.requiredQuantity === null);
     const finalStatus = unchecked || expired || missing || unresolved ? "needs_attention" : "ready";
     const { data: resolvedSessionId, error: sessionError } = await supabase.rpc(
@@ -189,10 +189,10 @@ export default function MobilePediatricBagCheck({
                   {group.items.map((item) => {
                     const status = progress[item.id];
                     return (
-                      <div key={item.id} className={`rounded-xl border p-3 ${status === "checked" ? "border-emerald-500/50 bg-emerald-950/30" : status === "expired" ? "border-red-500/50 bg-red-950/30" : status === "deficiency" ? "border-amber-500/50 bg-amber-950/30" : "border-white/10 bg-[#0d0d0d]"}`}>
+                      <div key={item.id} className={`rounded-xl border p-3 ${status === "checked" ? "border-emerald-500/50 bg-emerald-950/30" : status === "expired" ? "border-red-500/50 bg-red-950/30" : status === "missing" ? "border-amber-500/50 bg-amber-950/30" : "border-white/10 bg-[#0d0d0d]"}`}>
                         <div className="flex items-start justify-between gap-2">
                           <p className="text-sm font-bold leading-5">{item.itemLabel}</p>
-                          <span className="shrink-0 text-[10px] font-black uppercase tracking-wider text-white/45">{status === "checked" ? "PASS" : status === "expired" ? "EXPIRED" : status === "deficiency" ? "MISSING" : "NOT CHECKED"}</span>
+                          <span className="shrink-0 text-[10px] font-black uppercase tracking-wider text-white/45">{status === "checked" ? "PASS" : status === "expired" ? "EXPIRED" : status === "missing" ? "MISSING" : "NOT CHECKED"}</span>
                         </div>
                         <p className="mt-1 text-xs text-white/45">Qty: {item.requiredQuantity ?? "***"}{item.sourceQuantityText ? ` · Source: ${item.sourceQuantityText}` : ""}</p>
                         <div className="mt-3 grid grid-cols-3 gap-2">
@@ -204,7 +204,7 @@ export default function MobilePediatricBagCheck({
                             className="flex min-h-11 items-center justify-center gap-1 rounded-lg border border-red-500/40 bg-red-500/10 text-[11px] font-black text-red-200 disabled:opacity-50">
                             <Clock3 className="h-4 w-4" /> EXPIRED
                           </button>
-                          <button type="button" disabled={!sessionId || !!sessionError || savingItemId === item.id} onClick={() => void setItemStatus(item, "deficiency")}
+                          <button type="button" disabled={!sessionId || !!sessionError || savingItemId === item.id} onClick={() => void setItemStatus(item, "missing")}
                             className="flex min-h-11 items-center justify-center rounded-lg border border-amber-500/40 bg-amber-500/10 text-[11px] font-black text-amber-200 disabled:opacity-50">
                             MISSING
                           </button>
