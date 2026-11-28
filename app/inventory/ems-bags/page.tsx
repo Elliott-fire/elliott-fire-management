@@ -1,3 +1,4 @@
+import { redirect } from "next/navigation";
 import EmsInventorySwitch from "@/components/inventory/EmsInventorySwitch";
 import PediatricBagsBrowser from "@/components/inventory/PediatricBagsBrowser";
 import DrugBoxPicker from "@/components/inventory/DrugBoxPicker";
@@ -11,6 +12,7 @@ export default async function EmsBagsPage() {
   const supabase = await createSupabaseServerClient();
   const currentMember = await getCurrentMember(supabase);
   const departmentId = currentMember?.departmentId ?? null;
+  if (!departmentId) redirect("/login");
   const canDeleteInspections = currentMember?.role === "administrator" && departmentId !== null;
 
   let departmentName: string | null = null;
