@@ -47,12 +47,25 @@ export async function GET(request: Request) {
       if (scanError) throw new Error(scanError.message);
       const { data: pendingAlerts, error: pendingError } = await client
         .from("ems_supply_expiration_alerts")
-        .select("id, recipient_email, supply_name, department_name, expiration_date, milestone")
+        .select("id, department_id, supply_batch_id, member_id, recipient_email, supply_name, department_name, expiration_date, milestone")
         .eq("status", "pending")
         .order("created_at", { ascending: true })
         .limit(50);
       if (pendingError) throw new Error(pendingError.message);
       for (const alert of pendingAlerts ?? []) {
+        const [{ data: department }, { data: stock }, { data: recipient }] = await Promise.all([
+          client.from("departments").select("ems_expiration_tracking_enabled").eq("id", alert.department_id).maybeSingle(),
+          client.from("ems_supply_batches").select("quantity_remaining, expiration_date").eq("id", alert.supply_batch_id).eq("department_id", alert.department_id).maybeSingle(),
+          client.from("department_notification_recipients").select("member_id, active, member:members!inner(active, email, department_id)").eq("department_id", alert.department_id).eq("member_id", alert.member_id).eq("notification_type", "ems_supply_low_stock").eq("active", true).maybeSingle(),
+        ]);
+        const member = Array.isArray(recipient?.member) ? recipient.member[0] : recipient?.member;
+        if (department?.ems_expiration_tracking_enabled !== true || !stock || Number(stock.quantity_remaining) <= 0
+          || stock.expiration_date !== alert.expiration_date || !recipient || member?.active !== true
+          || member?.department_id !== alert.department_id || member?.email !== alert.recipient_email) {
+          await client.from("ems_supply_expiration_alerts").update({ status: "skipped", last_error: "alert_no_longer_eligible" })
+            .eq("id", alert.id).eq("status", "pending");
+          continue;
+        }
         const subject = alert.milestone === 30
           ? `Redline HQ - EMS supply expires in 30 days: ${alert.supply_name}`
           : `Redline HQ - EMS supply expired: ${alert.supply_name}`;
