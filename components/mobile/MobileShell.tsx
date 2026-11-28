@@ -16,6 +16,7 @@ const focusedRoutePatterns = [
   /^\/mobile\/rope-inspections$/,
   /^\/mobile\/hose-testing$/,
   /^\/mobile\/scba-inspections$/,
+  /^\/mobile\/ems-bag-check$/,
   /^\/mobile\/pre-plans\/new$/,
 ];
 
