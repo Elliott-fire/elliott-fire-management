@@ -126,10 +126,15 @@ export default function MobilePediatricBagCheck({
   return (
     <main className="min-h-screen bg-[#080808] px-4 py-5 pb-10 text-white">
       <div className="mx-auto max-w-xl space-y-5">
-        <button type="button" onClick={() => selectedBagId ? setSelectedBagId(null) : undefined}
-          className="inline-flex min-h-11 items-center gap-2 text-sm font-bold text-white/60">
-          <ArrowLeft className="h-4 w-4" /> {selectedBag ? "All Bags" : "Field Actions"}
-        </button>
+        {selectedBag ? (
+          <button type="button" onClick={() => setSelectedBagId(null)} className="inline-flex min-h-11 items-center gap-2 text-sm font-bold text-white/60">
+            <ArrowLeft className="h-4 w-4" /> All Bags
+          </button>
+        ) : (
+          <Link href="/mobile" className="inline-flex min-h-11 items-center gap-2 text-sm font-bold text-white/60">
+            <ArrowLeft className="h-4 w-4" /> Field Actions
+          </Link>
+        )}
         {!selectedBag ? (
           <>
             <header className="rounded-3xl border border-white/10 bg-[linear-gradient(145deg,#242424,#101010)] p-5">
