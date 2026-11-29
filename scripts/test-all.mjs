@@ -45,7 +45,7 @@ if (!existsSync(serverOnlyDir)) {
   );
   writeFileSync(
     join(serverOnlyDir, "index.js"),
-    "// Test-only no-op marker; Next.js enforces server-only in production builds.\\n",
+    "",
   );
 }
 
