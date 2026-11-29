@@ -40,95 +40,9 @@ using (
           where d.id::text = split_part(name, '/', 1)
         )
         or (
-          split_part(name, '/', 2) ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}
-      )
-    )
-  )
-);
-
--- New photo uploads happen immediately before the Deficiency row is inserted.
--- Therefore, new paths include the department ID and a UUID Deficiency ID;
--- the insert policy checks that the authenticated uploader is an active
--- member of that department. Legacy-path inserts are allowed only for a row
--- the caller can edit. Update/delete always require an existing editable row.
-
-drop policy if exists authenticated_can_upload_deficiency_photos on storage.objects;
-create policy authenticated_can_upload_deficiency_photos
-on storage.objects for insert to authenticated
-with check (
-  bucket_id = 'deficiency-photos'
-  and split_part(name, '/', 2) <> 'maintenance'
-  and (
-    (
-      split_part(name, '/', 2) ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
-      and exists (
-        select 1
-        from public.members m
-        where m.department_id::text = split_part(name, '/', 1)
-          and coalesce(m.active, false) = true
-          and auth.uid() is not null
-          and (
-            m.auth_user_id = auth.uid()
-            or lower(m.email) = lower(coalesce(auth.email(), ''))
-          )
-      )
-    )
-    or exists (
-      select 1
-      from public.deficiencies d
-      where d.id::text = split_part(name, '/', 1)
-        and public.can_edit_deficiency(d.id)
-    )
-  )
-);
-
-drop policy if exists authenticated_can_update_deficiency_photos on storage.objects;
-create policy authenticated_can_update_deficiency_photos
-on storage.objects for update to authenticated
-using (
-  bucket_id = 'deficiency-photos'
-  and split_part(name, '/', 2) <> 'maintenance'
-  and exists (
-    select 1
-    from public.deficiencies d
-    where (
-      (d.id::text = split_part(name, '/', 2) and d.department_id::text = split_part(name, '/', 1))
-      or d.id::text = split_part(name, '/', 1)
-    )
-      and public.can_edit_deficiency(d.id)
-  )
-)
-with check (
-  bucket_id = 'deficiency-photos'
-  and split_part(name, '/', 2) <> 'maintenance'
-  and exists (
-    select 1
-    from public.deficiencies d
-    where (
-      (d.id::text = split_part(name, '/', 2) and d.department_id::text = split_part(name, '/', 1))
-      or d.id::text = split_part(name, '/', 1)
-    )
-      and public.can_edit_deficiency(d.id)
-  )
-);
-
-drop policy if exists authenticated_can_delete_deficiency_photos on storage.objects;
-create policy authenticated_can_delete_deficiency_photos
-on storage.objects for delete to authenticated
-using (
-  bucket_id = 'deficiency-photos'
-  and split_part(name, '/', 2) <> 'maintenance'
-  and exists (
-    select 1
-    from public.deficiencies d
-    where (
-      (d.id::text = split_part(name, '/', 2) and d.department_id::text = split_part(name, '/', 1))
-      or d.id::text = split_part(name, '/', 1)
-    )
-      and public.can_edit_deficiency(d.id)
-  )
-);
-
+          -- Permit the uploader to receive the Storage API response while
+          -- the new Deficiency row is being saved immediately afterward.
+          split_part(name, '/', 2) ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
           and owner_id = auth.uid()::text
           and exists (
             select 1
