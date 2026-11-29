@@ -590,7 +590,7 @@ function AssetList({ label, paths, bucket }: { label: string; paths: string[]; b
     let isMounted = true;
     async function loadSignedUrls() {
       const entries = await Promise.all(paths.map(async (path) => {
-        if (/^https?:\\/\\/i.test(path)) return [path, path] as const;
+        if (/^https?:\/\//i.test(path)) return [path, path] as const;
         const { data, error } = await supabase.storage.from(bucket).createSignedUrl(path, 60 * 60);
         return [path, error ? "" : data?.signedUrl ?? ""] as const;
       }));
