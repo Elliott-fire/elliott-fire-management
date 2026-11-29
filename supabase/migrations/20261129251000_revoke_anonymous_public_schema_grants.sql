@@ -4,21 +4,15 @@
 revoke all privileges on all tables in schema public from anon;
 revoke all privileges on all sequences in schema public from anon;
 
--- Supabase has defaults for both postgres- and supabase_admin-owned objects.
--- Remove anonymous grants from future objects as well; future public RPCs must
--- explicitly grant anon only when they are part of an approved public flow.
+-- New objects created by the migration owner must not automatically expose
+-- table, sequence, or function privileges to anonymous callers. The hosted
+-- Supabase admin role owns a separate default ACL that this project role
+-- cannot modify; RLS remains the fallback for objects it creates.
 alter default privileges for role postgres in schema public
   revoke all on tables from anon;
 alter default privileges for role postgres in schema public
   revoke all on sequences from anon;
 alter default privileges for role postgres in schema public
-  revoke execute on functions from anon;
-
-alter default privileges for role supabase_admin in schema public
-  revoke all on tables from anon;
-alter default privileges for role supabase_admin in schema public
-  revoke all on sequences from anon;
-alter default privileges for role supabase_admin in schema public
   revoke execute on functions from anon;
 
 -- daily_checks is a legacy table, contains no rows, and is unused by the
