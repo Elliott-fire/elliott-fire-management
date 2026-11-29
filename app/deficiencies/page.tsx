@@ -167,7 +167,7 @@ async function resolveCurrentReporter() {
 
 	const { data, error } = await supabase
 		.from("members")
-		.select("id")
+		.select("id, department_id")
 		.eq("email", email)
 		.maybeSingle();
 
@@ -178,7 +178,8 @@ async function resolveCurrentReporter() {
 	const row = data as Record<string, unknown>;
 	const memberId = typeof row.id === "string" ? row.id : "";
 
-	return memberId ? { memberId } : null;
+	const departmentId = typeof row.department_id === "string" ? row.department_id : "";
+	return memberId && departmentId ? { memberId, departmentId } : null;
 }
 
 function normalizeDeficiencyRelation(value: unknown): { name: string | null } | null {
@@ -1014,7 +1015,7 @@ function DeficienciesPageContent() {
 		if (formState.photo) {
 			const originalName = formState.photo.name || "photo.jpg";
 			const sanitizedName = originalName.replace(/[^a-zA-Z0-9.-]/g, "_");
-			const photoPath = `${deficiencyId}/${Date.now()}-${sanitizedName}`;
+			const photoPath = `${reporter.departmentId}/${deficiencyId}/${Date.now()}-${sanitizedName}`;
 
 			const { error: uploadError } = await supabase.storage
 				.from("deficiency-photos")
