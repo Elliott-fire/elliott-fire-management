@@ -5,9 +5,11 @@ import { useState } from "react";
 export default function EmsExpirationSettings({
   initialEnabled,
   canManage,
+  isPreview,
 }: {
   initialEnabled: boolean;
   canManage: boolean;
+  isPreview: boolean;
 }) {
   const [enabled, setEnabled] = useState(initialEnabled);
   const [saving, setSaving] = useState(false);
@@ -96,7 +98,7 @@ export default function EmsExpirationSettings({
         )}
       </div>
       {message ? <p role="status" className="mt-3 text-sm text-neutral-300">{message}</p> : null}
-      {canManage && enabled ? (
+      {isPreview && canManage && enabled ? (
         <div className="mt-5 border-t border-white/10 pt-4">
           <h3 className="text-sm font-semibold text-white">Test Expiration Alerts</h3>
           <p className="mt-1 text-xs text-neutral-400">
