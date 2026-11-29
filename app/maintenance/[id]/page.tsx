@@ -70,22 +70,16 @@ function formatCurrency(value: number | null) {
   }).format(value);
 }
 
-function resolveStorageAssetUrl(
+async function resolveStorageAssetUrl(
   supabase: Awaited<ReturnType<typeof createSupabaseServerClient>>,
   bucketName: string,
   path: string
-) {
+): Promise<string> {
   const trimmedPath = path.trim();
-
-  if (!trimmedPath) {
-    return "";
-  }
-
-  if (/^https?:\/\//i.test(trimmedPath)) {
-    return trimmedPath;
-  }
-
-  return supabase.storage.from(bucketName).getPublicUrl(trimmedPath).data.publicUrl;
+  if (!trimmedPath) return "";
+  if (/^https?:\/\//i.test(trimmedPath)) return trimmedPath;
+  const { data, error } = await supabase.storage.from(bucketName).createSignedUrl(trimmedPath, 60 * 60);
+  return error ? "" : data?.signedUrl ?? "";
 }
 
 export default async function MaintenanceDetailPage({
@@ -151,6 +145,17 @@ export default async function MaintenanceDetailPage({
     const lastName = typeof member.last_name === "string" ? member.last_name.trim() : "";
     return `${firstName} ${lastName}`.trim() || "Unknown";
   })();
+
+  const [photoUrls, attachmentUrls] = await Promise.all([
+    Promise.all((record.photos ?? []).map(async (path) => ({
+      path,
+      url: await resolveStorageAssetUrl(supabase, MAINTENANCE_PHOTOS_BUCKET, path),
+    }))),
+    Promise.all((record.attachments ?? []).map(async (path) => ({
+      path,
+      url: await resolveStorageAssetUrl(supabase, MAINTENANCE_ATTACHMENTS_BUCKET, path),
+    }))),
+  ]);
 
   return (
     <PageLayout>
@@ -256,28 +261,11 @@ export default async function MaintenanceDetailPage({
           <div className="mt-4 grid gap-4 md:grid-cols-2">
             <div className="rounded-xl border border-white/10 bg-[#0d0d0d] p-5">
               <p className="text-xs uppercase tracking-[0.2em] text-zinc-500">Photos</p>
-              {record.photos && record.photos.length > 0 ? (
+              {photoUrls.length > 0 ? (
                 <ul className="mt-3 space-y-2 text-sm text-zinc-300">
-                  {record.photos.map((photoPath, index) => (
-                    <li key={`${photoPath}-${index}`}>
-                      {(() => {
-                        const photoUrl = resolveStorageAssetUrl(
-                          supabase,
-                          MAINTENANCE_PHOTOS_BUCKET,
-                          photoPath
-                        );
-
-                        return (
-                      <a
-                        href={photoUrl}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="underline decoration-zinc-600 transition hover:text-white"
-                      >
-                        {photoPath}
-                      </a>
-                        );
-                      })()}
+                  {photoUrls.map(({ path, url }, index) => (
+                    <li key={`${path}-${index}`}>
+                      {url ? <a href={url} target="_blank" rel="noreferrer" className="underline decoration-zinc-600 transition hover:text-white">{path}</a> : <span className="text-zinc-500">Unable to open {path}</span>}
                     </li>
                   ))}
                 </ul>
@@ -288,28 +276,11 @@ export default async function MaintenanceDetailPage({
 
             <div className="rounded-xl border border-white/10 bg-[#0d0d0d] p-5">
               <p className="text-xs uppercase tracking-[0.2em] text-zinc-500">Attachments</p>
-              {record.attachments && record.attachments.length > 0 ? (
+              {attachmentUrls.length > 0 ? (
                 <ul className="mt-3 space-y-2 text-sm text-zinc-300">
-                  {record.attachments.map((attachmentPath, index) => (
-                    <li key={`${attachmentPath}-${index}`}>
-                      {(() => {
-                        const attachmentUrl = resolveStorageAssetUrl(
-                          supabase,
-                          MAINTENANCE_ATTACHMENTS_BUCKET,
-                          attachmentPath
-                        );
-
-                        return (
-                      <a
-                        href={attachmentUrl}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="underline decoration-zinc-600 transition hover:text-white"
-                      >
-                        {attachmentPath}
-                      </a>
-                        );
-                      })()}
+                  {attachmentUrls.map(({ path, url }, index) => (
+                    <li key={`${path}-${index}`}>
+                      {url ? <a href={url} target="_blank" rel="noreferrer" className="underline decoration-zinc-600 transition hover:text-white">{path}</a> : <span className="text-zinc-500">Unable to open {path}</span>}
                     </li>
                   ))}
                 </ul>
