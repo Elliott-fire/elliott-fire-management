@@ -780,3 +780,56 @@ expose credentials, or change Production before these gates pass.
 - Supabase Auth leaked-password protection remains disabled. Available project tools do not expose a verified Auth configuration update path, so it was not changed.
 - Runtime error review (7 days): WEATHERAPI_KEY is missing (weather falls back to Unavailable; non-blocking); PDF extraction recorded 38 DOMMatrix startup failures on Nov 24 (PR #55 addresses the import timing); certification-email scan timeouts occurred twice Nov 23–26; one EMS-supply withdrawal queue claim timed out Nov 27; one EMS CE progress Invalid API key error occurred on an older deployment Nov 29 02:07 UTC. No current Vercel Security Review vulnerabilities were open. Recheck email queues and EMS CE report after the current production deployment.
 - Performance advisor still reports 246 unindexed foreign keys, 291 RLS init-plan warnings, 180 multiple-permissive-policy warnings, and 128 unused-index warnings. Do not bulk-add indexes or rewrite policies; prioritize with actual query and role-path evidence.
+
+
+---
+
+## Production audit — 2026-11-29 final pass
+
+**Scope:** production Supabase project `dkyjtocanutceafywdcd`, production Vercel project `redline-hq`, and the current `main` application code. Red Oak production records were not used as test data. No Maple Ridge preview work was performed during this audit pass.
+
+### Completed production security work
+
+- Department-scoped member access is enforced by the selected department context. Member create/update/role RPCs require an active member in the requested department; ambiguous legacy overloads are revoked.
+- Deficiency access helpers resolve permissions from the actual row's department. Member app permissions and notifications are department-scoped.
+- Deficiency photos, department documents, and training evidence use private storage policies scoped to active department membership and the correct object path. Private upload size limits are enforced.
+- Anonymous direct writes to public application tables are revoked. Effective anonymous SELECT/INSERT/UPDATE/DELETE privileges across public tables are all zero.
+- Legacy inspection-results client grants and unused/trigger-only SECURITY DEFINER RPC grants are revoked.
+- Public registration preflight remains callable by `anon` because unauthenticated registration requires it. It does not return an Auth user UUID. The legacy account-creation RPC is not executable by anon or authenticated clients.
+- SECURITY DEFINER functions have fixed search paths. Trigger/event-trigger functions are not directly executable by anon/authenticated clients.
+- Auth policy lookups were wrapped/cached to eliminate the advisor's auth RLS init-plan warnings.
+- Admin Supabase client is server-only and checks required environment configuration.
+- PDF extraction endpoints enforce active membership and document-management permission before processing.
+
+### Production database verification
+
+- **155 public tables; 0 with RLS disabled.**
+- **0 effective anonymous table privileges** for SELECT, INSERT, UPDATE, or DELETE.
+- **11 RLS-enabled tables with no policies** are intentionally backend/service-only; 0 have anon/authenticated table grants. This includes the legacy `daily_checks` table, which is empty and not used by the live dashboard.
+- **5 storage buckets; 0 public buckets.**
+- **0 public functions missing a fixed search path.**
+- **0 trigger/event-trigger functions directly executable by anon/authenticated.**
+- **63 authenticated-executable SECURITY DEFINER functions** were reviewed for Auth/department permission guards; do not revoke these indiscriminately.
+- **1 anon-executable SECURITY DEFINER function** remains: `validate_department_registration_candidate`, the intended registration preflight. It does not disclose `auth_user_id`.
+- Cedar Bluff authenticated-context tests confirmed no visibility into Red Oak members, apparatus, member app permissions, or notifications. Cross-department registration-code rotation was denied. Cross-department storage access was denied. Member create/update/role tests used rollback transactions; no test records were persisted.
+
+### Application and deployment verification
+
+- TypeScript check: pass.
+- ESLint on changed files: pass.
+- Supported automated test suite: **876 passed, 0 failed, 5 skipped**.
+- Two legacy report test files for drug boxes and pediatric bags remain excluded from `test:all` because those report types are not implemented. The 5 skipped tests are existing skips.
+- `npm audit`: **0 vulnerabilities** after compatible lockfile updates; no forced major-version upgrades.
+- Latest production Vercel deployment is READY and aliases `redlinefirehq.com` and `redline-hq.vercel.app`. No production error/fatal runtime logs were returned for the last 24 hours.
+- The Iowa CCP credit code is now recognized separately from the generic EMS topic selector, restoring the 46-hour Iowa CCP total; the NREMT Paramedic 30-hour national component remains separate.
+- Qualification readiness now keeps expiring role-required certifications visible as missing when the role has qualification requirements, while certification-only roles remain scored in Certifications & Currency.
+- Ground-ladder inspection stamps use America/Chicago rather than the Vercel server's UTC timezone.
+
+### Remaining items and limitations
+
+1. **Manual Supabase Auth setting:** leaked-password protection is still disabled. The project is on the Pro plan, so it is available. Enable **Prevent the use of leaked passwords** under Authentication → Auth settings → Password security: https://supabase.com/dashboard/project/dkyjtocanutceafywdcd/auth/providers?provider=Email
+2. Supabase performance advisor still reports 246 unindexed foreign keys, 127 unused indexes, 66 overlapping permissive-policy warnings across anon, authenticated, and platform roles, and one Auth connection-allocation note. These were not bulk-changed: indexes and policy overlap need workload-aware review. The anon policy warnings do not create anonymous table access because anon has zero effective public-table privileges; authenticated overlaps include the expected department-read plus permission-checked admin/write policy combinations and still merit case-by-case review.
+3. The full repository still has legacy ESLint debt outside changed files. CI now typechecks the full project and lints changed files; the modified files pass.
+4. This pass included database permission/transaction tests, automated tests, deployment verification, and production runtime-log review, but not a browser-driven click-through of every module. Red Oak was deliberately not used as a test bed.
+
+**Status:** production database access boundaries, storage privacy, application changes, dependency audit, and production deployment checks are complete. The leaked-password-protection dashboard toggle is the one remaining security action before calling the Supabase security advisor fully clean.
