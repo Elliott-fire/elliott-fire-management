@@ -840,12 +840,12 @@ export default function EmsSupplyWorkspace({
                 {
                   supplyItemId: selectedItem.id,
                   quantity,
+                  expirationDate: actionState.expirationDate || null,
                 },
               ],
               destinationType: "SupplyRoom",
               destinationLabel: "Supply Room",
               notes: actionState.notes,
-              expirationDate: actionState.expirationDate || null,
             };
 
       const response = await fetch("/api/ems/transactions", {

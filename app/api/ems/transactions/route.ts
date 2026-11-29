@@ -18,6 +18,8 @@ type BaseTransactionPayload = {
 
 type CheckoutLikePayload = BaseTransactionPayload & {
   items?: unknown;
+  // Backward compatibility for clients that send one expiration date at the transaction level.
+  expirationDate?: unknown;
 };
 
 type CorrectionPayload = BaseTransactionPayload & {
@@ -169,7 +171,14 @@ export async function POST(request: Request) {
       return {
         supply_item_id: asTrimmedString(candidate.supplyItemId),
         quantity: parseNumber(candidate.quantity),
-        expiration_date: transactionType === "Restock" && typeof candidate.expirationDate === "string" && candidate.expirationDate.trim() ? candidate.expirationDate.trim() : null,
+        expiration_date:
+          transactionType === "Restock"
+            ? (typeof candidate.expirationDate === "string" && candidate.expirationDate.trim()
+                ? candidate.expirationDate.trim()
+                : typeof checkoutPayload.expirationDate === "string" && checkoutPayload.expirationDate.trim()
+                  ? checkoutPayload.expirationDate.trim()
+                  : null)
+            : null,
       };
     });
 
