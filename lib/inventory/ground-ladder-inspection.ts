@@ -34,7 +34,7 @@ export function buildGroundLadderInspectionNotes({
 }) {
   const summarySections = [existingNotes?.trim(), helperSummary?.trim(), checklistSummary?.trim()].filter(Boolean);
   const inspectionLabel = result === "ready" ? "Ready for Duty" : "Out of Service";
-  const inspectionStamp = `Inspection (${timestamp.toLocaleString("en-US")}): ${inspectionLabel}.`;
+  const inspectionStamp = `Inspection (${timestamp.toLocaleString("en-US", { timeZone: "America/Chicago" })}): ${inspectionLabel}.`;
   const inspectionBody = inspectionNotes?.trim() ? `${inspectionStamp} ${inspectionNotes.trim()}` : inspectionStamp;
 
   return [...summarySections, inspectionBody].filter(Boolean).join("\n\n");
