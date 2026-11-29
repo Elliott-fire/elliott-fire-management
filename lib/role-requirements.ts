@@ -405,9 +405,17 @@ export function buildQualificationReadinessAdapter(params: {
 }): QualificationReadinessAdapter {
   const state = buildRoleRequirementState(params);
   const requiredNames = new Map<string, string>();
-  for (const requirement of state.selectedRoleCertRequirements) {
-    if (requirement.normalizedName.length > 0) {
-      requiredNames.set(requirement.normalizedName, requirement.name);
+  const hasRoleQualificationRequirements =
+    params.memberDepartmentRoleId !== null &&
+    params.roleRequiredQualifications.some(
+      (requirement) => requirement.department_role_id === params.memberDepartmentRoleId,
+    );
+
+  if (hasRoleQualificationRequirements) {
+    for (const requirement of state.selectedRoleCertRequirements) {
+      if (requirement.normalizedName.length > 0) {
+        requiredNames.set(requirement.normalizedName, requirement.name);
+      }
     }
   }
 
