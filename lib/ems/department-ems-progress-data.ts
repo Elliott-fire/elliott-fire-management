@@ -62,7 +62,7 @@ export async function loadDepartmentEmsProgressRows(params: {
       .order("effective_start_date", { ascending: false }),
     admin
       .from("training_events")
-      .select("id, starts_at, hours_credit, is_ems_training, ems_core_topic, ems_needs_review")
+      .select("id, starts_at, hours_credit, is_ems_training, ems_core_topic, ems_needs_review, status")
       .eq("department_id", departmentId)
       .eq("is_ems_training", true),
     admin
