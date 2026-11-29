@@ -4,19 +4,22 @@ on:
   push:
     branches:
       - security/dependency-refresh
+  pull_request:
+    branches: [main]
+    types: [opened, reopened, synchronize]
 
 permissions:
   contents: write
 
 jobs:
   refresh:
-    if: github.repository == 'RedlineFireHQ/redline-hq' && github.ref == 'refs/heads/security/dependency-refresh'
+    if: github.repository == 'RedlineFireHQ/redline-hq' && (github.ref == 'refs/heads/security/dependency-refresh' || github.head_ref == 'security/dependency-refresh')
     runs-on: ubuntu-latest
     steps:
       - name: Check out the dependency refresh branch
         uses: actions/checkout@v4
         with:
-          ref: security/dependency-refresh
+          ref: ${{ github.head_ref || 'security/dependency-refresh' }}
           persist-credentials: true
 
       - name: Set up Node.js
@@ -46,4 +49,4 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add package.json package-lock.json
           git commit -m "chore(deps): apply compatible npm audit fixes"
-          git push origin HEAD:security/dependency-refresh
+          git push origin HEAD:${{ github.head_ref || 'security/dependency-refresh' }}
