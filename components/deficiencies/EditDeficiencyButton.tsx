@@ -219,12 +219,11 @@ export default function EditDeficiencyButton({
 			} else {
 				const photoPathValue = deficiencyResult.data?.photo_path;
 				const photoPath = typeof photoPathValue === "string" ? photoPathValue : null;
-				const resolvedPhotoUrl = photoPath
-					? supabase.storage.from("deficiency-photos").getPublicUrl(photoPath).data
-							.publicUrl
-					: null;
+				const { data: signedPhotoData } = photoPath
+					? await supabase.storage.from("deficiency-photos").createSignedUrl(photoPath, 60 * 60)
+					: { data: null };
 
-				setPhotoUrl(resolvedPhotoUrl);
+				setPhotoUrl(signedPhotoData?.signedUrl ?? null);
 			}
 
 			setIsOptionsLoading(false);

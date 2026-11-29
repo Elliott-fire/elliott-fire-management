@@ -471,29 +471,27 @@ async function resolveCurrentInventoryApparatusDefault(
 }
 
 async function resolveCurrentReporter() {
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  try {
+    const response = await fetch("/api/auth/current-member", { cache: "no-store" });
+    const payload = await response.json() as {
+      ok?: boolean;
+      member?: { id?: unknown; department_id?: unknown };
+      department?: { id?: unknown } | null;
+    };
+    if (!response.ok || payload.ok !== true) return null;
 
-  const email = user?.email?.trim();
-  if (!email) {
+    const memberId = typeof payload.member?.id === "string" ? payload.member.id : "";
+    const departmentId =
+      typeof payload.member?.department_id === "string"
+        ? payload.member.department_id
+        : typeof payload.department?.id === "string"
+          ? payload.department.id
+          : "";
+
+    return memberId && departmentId ? { memberId, departmentId } : null;
+  } catch {
     return null;
   }
-
-  const { data, error } = await supabase
-    .from("members")
-    .select("id")
-    .eq("email", email)
-    .maybeSingle();
-
-  if (error || !data) {
-    return null;
-  }
-
-  const row = data as Record<string, unknown>;
-  const memberId = typeof row.id === "string" ? row.id : "";
-
-  return memberId ? { memberId } : null;
 }
 
 function ReportDeficiencyPageContent() {
@@ -1156,7 +1154,7 @@ function ReportDeficiencyPageContent() {
 
     if (formState.photo) {
       const sanitizedName = formState.photo.name.replace(/[^a-zA-Z0-9.-]/g, "_") || "photo.jpg";
-      const photoPath = `${deficiencyId}/${Date.now()}-${sanitizedName}`;
+      const photoPath = `${reporter.departmentId}/${deficiencyId}/${Date.now()}-${sanitizedName}`;
 
       const { error: uploadError } = await supabase.storage
         .from("deficiency-photos")

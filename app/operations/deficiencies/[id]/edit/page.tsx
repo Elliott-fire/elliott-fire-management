@@ -186,10 +186,10 @@ export default function EditDeficiencyPage() {
       });
 
       const photoPath = typeof deficiency.photo_path === "string" ? deficiency.photo_path : "";
-      const resolvedPhotoUrl = photoPath
-        ? supabase.storage.from("deficiency-photos").getPublicUrl(photoPath).data.publicUrl
-        : null;
-      setPhotoUrl(resolvedPhotoUrl);
+      const { data: signedPhotoData } = photoPath
+        ? await supabase.storage.from("deficiency-photos").createSignedUrl(photoPath, 60 * 60)
+        : { data: null };
+      setPhotoUrl(signedPhotoData?.signedUrl ?? null);
       setIsLoading(false);
     }
 

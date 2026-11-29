@@ -519,10 +519,10 @@ export default async function DeficiencyDetailPage({
 			"Unassigned"
 		: "Unassigned";
 
-	const photoUrl = deficiency.photo_path
-		? supabase.storage.from("deficiency-photos").getPublicUrl(deficiency.photo_path).data
-				.publicUrl
-		: null;
+	const { data: signedPhotoData } = deficiency.photo_path
+		? await supabase.storage.from("deficiency-photos").createSignedUrl(deficiency.photo_path, 60 * 60)
+		: { data: null };
+	const photoUrl = signedPhotoData?.signedUrl ?? null;
 
 	const { data: historyData, error: historyError } = await supabase
 		.from("deficiency_history")

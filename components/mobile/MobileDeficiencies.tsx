@@ -266,7 +266,7 @@ export default function MobileDeficiencies({
     let photoPath: string | null = null;
 
     if (photo) {
-      photoPath = `${deficiencyId}/${Date.now()}-${sanitizeFileName(photo.name)}`;
+      photoPath = `${departmentId}/${deficiencyId}/${Date.now()}-${sanitizeFileName(photo.name)}`;
       const upload = await supabase.storage.from("deficiency-photos").upload(photoPath, photo, { cacheControl: "3600", upsert: false });
       if (upload.error) {
         setError("Unable to upload the photo. Please try again.");
@@ -534,7 +534,23 @@ function DeficiencyCard({ deficiency, onOpen, muted = false }: { deficiency: Def
 }
 
 function DetailView({ deficiency, onBack }: { deficiency: Deficiency; onBack: () => void }) {
-  const photoUrl = deficiency.photoPath ? supabase.storage.from("deficiency-photos").getPublicUrl(deficiency.photoPath).data.publicUrl : null;
+  const [photoUrl, setPhotoUrl] = useState<string | null>(null);
+
+  useEffect(() => {
+    let isMounted = true;
+    if (!deficiency.photoPath) {
+      setPhotoUrl(null);
+      return () => { isMounted = false; };
+    }
+
+    void supabase.storage.from("deficiency-photos")
+      .createSignedUrl(deficiency.photoPath, 60 * 60)
+      .then(({ data, error }) => {
+        if (isMounted) setPhotoUrl(error ? null : data?.signedUrl ?? null);
+      });
+
+    return () => { isMounted = false; };
+  }, [deficiency.photoPath]);
   return (
     <section className="rounded-[24px] border border-white/12 bg-[#111111] p-5 shadow-[0_20px_44px_rgba(0,0,0,0.36)]">
       <button type="button" onClick={onBack} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-white/12 px-3 text-sm font-bold text-white/75">
