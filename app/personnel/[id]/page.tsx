@@ -804,6 +804,7 @@ export default async function PersonnelProfilePage({
       is_ems_training: row.is_ems_training === true,
       ems_core_topic: typeof row.ems_core_topic === "string" ? row.ems_core_topic : null,
       ems_needs_review: row.ems_needs_review === true,
+      status: typeof row.status === "string" ? row.status : null,
     }));
   }
 
