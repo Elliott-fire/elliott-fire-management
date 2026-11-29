@@ -158,10 +158,22 @@ export async function GET(_: Request, context: RouteContext) {
       };
     });
 
+    const { data: department } = await supabase.from("departments").select("ems_expiration_tracking_enabled").eq("id", currentMember.departmentId).maybeSingle();
+    let expirationEntries: Array<{ id: string; expiration_date: string; quantity_remaining: number; quantity_received: number }> = [];
+    if (department?.ems_expiration_tracking_enabled === true) {
+      const { data: entries, error: expirationError } = await supabase.from("ems_supply_batches")
+        .select("id, expiration_date, quantity_remaining, quantity_received")
+        .eq("department_id", currentMember.departmentId).eq("supply_item_id", id)
+        .not("expiration_date", "is", null).order("expiration_date", { ascending: true });
+      if (expirationError) return jsonResponse({ ok: false, error: "Unable to load supply expiration dates." }, 400);
+      expirationEntries = (entries ?? []).map((entry) => ({ ...entry, quantity_remaining: Number(entry.quantity_remaining), quantity_received: Number(entry.quantity_received) }));
+    }
+
     return jsonResponse({
       ok: true,
       item,
       recentActivity,
+      expirationEntries,
     });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Unable to load EMS supply.";

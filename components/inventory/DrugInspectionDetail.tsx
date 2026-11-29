@@ -33,10 +33,10 @@ export default function DrugInspectionDetail({ inspection }: { inspection: DrugI
           </p>
         </div>
         <Link
-          href="/inventory/ems-drug-box"
+          href="/inventory/ems-bags"
           className="rounded-xl border border-white/10 bg-white/[0.04] px-4 py-2 text-sm font-semibold text-zinc-100 transition hover:bg-white/[0.08]"
         >
-          Back to Drug Boxes
+          Back to EMS Bags
         </Link>
       </div>
 

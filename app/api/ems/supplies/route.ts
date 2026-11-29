@@ -126,7 +126,29 @@ export async function GET() {
       return jsonResponse({ ok: false, error: error.message || "Unable to load EMS supplies." }, 400);
     }
 
-    return jsonResponse({ ok: true, rows: data ?? [] });
+    const { data: department } = await supabase.from("departments")
+      .select("ems_expiration_tracking_enabled").eq("id", currentMember.departmentId).maybeSingle();
+    let rows = data ?? [];
+    if (department?.ems_expiration_tracking_enabled === true && rows.length) {
+      const { data: datedStock, error: datesError } = await supabase.from("ems_supply_batches")
+        .select("supply_item_id, expiration_date, quantity_remaining")
+        .eq("department_id", currentMember.departmentId)
+        .gt("quantity_remaining", 0)
+        .not("expiration_date", "is", null)
+        .order("expiration_date", { ascending: true });
+      if (datesError) {
+        return jsonResponse({ ok: false, error: "Unable to load EMS supply expiration dates." }, 400);
+      }
+      const nearestBySupply = new Map<string, string>();
+      for (const stock of datedStock ?? []) {
+        if (!nearestBySupply.has(stock.supply_item_id)) nearestBySupply.set(stock.supply_item_id, stock.expiration_date);
+      }
+      rows = rows.map((row) => ({ ...row, nearest_expiration_date: nearestBySupply.get(row.id) ?? null }));
+    } else {
+      rows = rows.map((row) => ({ ...row, nearest_expiration_date: null }));
+    }
+
+    return jsonResponse({ ok: true, rows });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Unable to load EMS supplies.";
     return jsonResponse({ ok: false, error: message }, 400);

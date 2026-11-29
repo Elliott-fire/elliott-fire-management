@@ -115,7 +115,7 @@ export default function DrugBoxChecklistWorkspace({ box }: DrugBoxChecklistWorks
         return;
       }
 
-      router.push("/inventory/ems-drug-box");
+      router.push("/inventory/ems-bags");
       router.refresh();
     } catch {
       setError("Unable to save this drug box inspection.");
@@ -135,10 +135,10 @@ export default function DrugBoxChecklistWorkspace({ box }: DrugBoxChecklistWorks
         </div>
         <button
           type="button"
-          onClick={() => router.push("/inventory/ems-drug-box")}
+          onClick={() => router.push("/inventory/ems-bags")}
           className="rounded-xl border border-white/10 bg-white/[0.04] px-4 py-2 text-sm font-semibold text-zinc-100 transition hover:bg-white/[0.08]"
         >
-          Back to Drug Boxes
+          Back to EMS Bags
         </button>
       </div>
 

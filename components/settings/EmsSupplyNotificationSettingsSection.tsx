@@ -120,10 +120,7 @@ export default function EmsSupplyNotificationSettingsSection({
       <div className="border-b border-neutral-800 pb-5">
         <h2 className="text-2xl font-semibold text-white">EMS Supply Notifications</h2>
         <p className="mt-2 max-w-3xl text-sm text-neutral-400">
-          Choose who is notified when an EMS supply drops to or below its reorder threshold.
-          Notifications are sent once each time an item crosses the threshold, not for every
-          further reduction.
-        </p>
+          Choose who receives EMS supply low-stock and expiration alerts. This member receives an email and an in-app bell notification 30 days before a supply expires and again when it expires, as well as low-stock notifications.</p>
         <p className="mt-2 max-w-3xl text-sm text-neutral-400">
           When EMS reorder emails are enabled for rollout, this same responsible member receives
           one email for every checkout item left at or below its reorder threshold, including
