@@ -3,6 +3,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
+import QrLabelDialog from "@/components/qr/QrLabelDialog";
+import { scbaPackQrValue } from "@/lib/qr-identifiers";
 import ScbaPackFormModal, {
 	ScbaPackFormValues,
 	ScbaPackInitialFlowTestValues,
@@ -275,6 +277,7 @@ export default function ScbaPackWorkspace({
 	const [isFlowTestModalOpen, setIsFlowTestModalOpen] = useState(false);
 	const [isSessionFlowTestModalOpen, setIsSessionFlowTestModalOpen] = useState(false);
 	const [editPackId, setEditPackId] = useState<string | null>(null);
+	const [qrPack, setQrPack] = useState<ScbaPackRecord | null>(null);
 	const [toastMessage, setToastMessage] = useState<string | null>(initialError);
 	const [toastVisible, setToastVisible] = useState(Boolean(initialError));
 	const [isSaving, setIsSaving] = useState(false);
@@ -1129,18 +1132,10 @@ export default function ScbaPackWorkspace({
 											</td>
 											<td className="border-b border-white/5 px-4 py-3 text-sm text-neutral-200">
 																<div className="flex flex-wrap items-center gap-1.5">
-																	<button
-																		type="button"
-																		onClick={(event) => {
-																			event.stopPropagation();
-																			openEditModal(row.id);
-																		}}
-																		className="rounded-lg border border-white/15 bg-neutral-900 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-neutral-800 whitespace-nowrap"
-																	>
-																		Edit
-																	</button>
+																	<button type="button" onClick={(event) => { event.stopPropagation(); setQrPack(row); }} className="rounded-lg border border-red-500/30 bg-red-900/20 px-3 py-1.5 text-xs font-semibold text-red-100 transition hover:bg-red-900/30 whitespace-nowrap">QR Code</button>
+																<button type="button" onClick={(event) => { event.stopPropagation(); openEditModal(row.id); }} className="rounded-lg border border-white/15 bg-neutral-900 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-neutral-800 whitespace-nowrap">Edit</button>
 
-																	<button
+																<button
 																		type="button"
 																		onClick={(event) => {
 																			event.stopPropagation();
@@ -1242,6 +1237,15 @@ export default function ScbaPackWorkspace({
 				onClose={closeFlowTestModal}
 				onSave={saveFlowTest}
 			/>
+
+			{qrPack ? (
+				<QrLabelDialog
+					title={`SCBA Pack ${qrPack.pack_number}`}
+					subtitle={[qrPack.manufacturer, qrPack.model, qrPack.serial_number ? `SN ${qrPack.serial_number}` : null].filter(Boolean).join(" · ")}
+					value={scbaPackQrValue(qrPack.id)}
+					onClose={() => setQrPack(null)}
+				/>
+			) : null}
 
 			<ScbaPackSessionFlowTestModal
 				isOpen={isSessionFlowTestModalOpen}
