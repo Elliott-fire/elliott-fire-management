@@ -654,6 +654,7 @@ export default function AddMemberButton({
       const { data, error } = await supabase.rpc("update_department_member_role", {
         p_member_id: createdMemberId,
         p_department_role_id: selectedRoleId || null,
+        p_department_id: departmentId,
       });
 
       if (error) {
