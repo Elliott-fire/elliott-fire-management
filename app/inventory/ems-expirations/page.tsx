@@ -82,7 +82,7 @@ export default async function EmsExpirationsPage() {
   return <div className="mx-auto max-w-5xl space-y-5">
     <EmsInventorySwitch activeView="supplies" />
     <div><p className="text-[11px] font-semibold uppercase tracking-[0.28em] text-red-500">EMS Inventory</p><h1 className="mt-2 text-3xl font-bold text-white">Expiration Dates</h1><p className="mt-2 text-sm text-neutral-400">{department?.name ?? "Your Department"}</p></div>
-    <EmsExpirationSettings initialEnabled={enabled} canManage={canManage} />
+    <EmsExpirationSettings initialEnabled={enabled} canManage={canManage} isPreview={process.env.VERCEL_ENV === "preview"} />
     {enabled ? <>
       <ExpirationSection title="EMS Supplies" rows={supplyRows} />
       <ExpirationSection title="Pediatric Bags" rows={pediatricRows} />
