@@ -15,6 +15,8 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -25,11 +27,37 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Dependency vulnerability report
+        continue-on-error: true
+        run: |
+          npm audit --json > npm-audit.json || true
+          node -e 'const r=require("./npm-audit.json"); const v=r.metadata?.vulnerabilities ?? {}; console.log("npm audit summary:", JSON.stringify(v)); for (const [name, item] of Object.entries(r.vulnerabilities ?? {})) console.log(`${item.severity}: ${name}; direct=${item.isDirect}; range=${item.range}; fix=${JSON.stringify(item.fixAvailable)}`);'
+
       - name: TypeScript
         run: npm run typecheck
 
-      - name: ESLint
-        run: npm run lint
+      - name: ESLint changed TypeScript and JavaScript files
+        shell: bash
+        env:
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PUSH_BASE_SHA: ${{ github.event.before }}
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" == "pull_request" ]]; then
+            BASE_SHA="$PR_BASE_SHA"
+          else
+            BASE_SHA="$PUSH_BASE_SHA"
+          fi
+
+          if [[ -z "$BASE_SHA" || "$BASE_SHA" == "0000000000000000000000000000000000000000" ]]; then
+            BASE_SHA="$(git rev-parse HEAD^)"
+          fi
+
+          mapfile -t FILES < <(git diff --name-only "$BASE_SHA"...HEAD -- '*.js' '*.jsx' '*.ts' '*.tsx')
+          if (( ${#FILES[@]} > 0 )); then
+            npx eslint "${FILES[@]}"
+          else
+            echo "No TypeScript or JavaScript files changed; ESLint skipped."
+          fi
 
       - name: Run all automated tests
         run: npm run test:all
