@@ -36,7 +36,7 @@ jobs:
       - name: TypeScript
         run: npm run typecheck
 
-      - name: ESLint changed TypeScript and JavaScript files
+      - name: ESLint changed JavaScript and TypeScript files
         shell: bash
         env:
           PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
@@ -52,7 +52,7 @@ jobs:
             BASE_SHA="$(git rev-parse HEAD^)"
           fi
 
-          mapfile -t FILES < <(git diff --name-only "$BASE_SHA"...HEAD -- '*.js' '*.jsx' '*.ts' '*.tsx')
+          mapfile -t FILES < <(git diff --name-only "$BASE_SHA"...HEAD -- '*.js' '*.jsx' '*.mjs' '*.cjs' '*.ts' '*.tsx')
           if (( ${#FILES[@]} > 0 )); then
             npx eslint "${FILES[@]}"
           else
