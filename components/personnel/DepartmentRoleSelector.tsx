@@ -55,6 +55,7 @@ export default function DepartmentRoleSelector({
       const { data, error } = await supabase.rpc("update_department_member_role", {
         p_member_id: memberId,
         p_department_role_id: nextRoleId,
+        p_department_id: departmentId,
       });
 
       if (error) {
