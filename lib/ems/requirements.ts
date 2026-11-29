@@ -26,7 +26,6 @@ export const EMS_CORE_TOPICS: Array<{ code: EmsCoreTopicCode; label: string }> =
   { code: "medical", label: "Medical" },
   { code: "operations", label: "Operations" },
   { code: "pediatric", label: "Pediatric" },
-  { code: "critical_care_paramedic", label: "Critical Care Paramedic" },
   { code: "other", label: "Other" },
 ];
 
@@ -43,7 +42,7 @@ export function assertEmsLevelForTrack(track: EmsTrack, level: EmsCertificationL
 }
 
 export function isEmsCoreTopic(value: unknown): value is EmsCoreTopicCode {
-  return EMS_CORE_TOPICS.some((topic) => topic.code === value);
+  return value === "critical_care_paramedic" || EMS_CORE_TOPICS.some((topic) => topic.code === value);
 }
 
 export function formatEmsLevelLabel(level: string) {
