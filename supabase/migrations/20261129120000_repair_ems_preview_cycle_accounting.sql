@@ -171,6 +171,92 @@ cross join (values
 ) v(authority,level,version_label,total_hours)
 on conflict (department_id,authority,certification_level,version_label) do nothing;
 
+-- Add the required components and topic maps for the Phase 1 CCP / NREMT Paramedic profiles.
+insert into public.ems_requirement_components (
+  department_id,requirement_set_id,component_code,component_name,sort_order,
+  required_hours,pediatric_required,active
+)
+select s.department_id,s.id,
+  case when s.authority='iowa' then 'core' else 'national_component' end,
+  case when s.authority='iowa' then 'Iowa Core' else 'National Component' end,
+  0,s.total_required_hours,s.authority='iowa',true
+from public.ems_requirement_sets s
+where (s.authority='iowa' and s.certification_level='ccp' and s.version_label='2026-ccp-phase1')
+   or (s.authority='nremt' and s.certification_level='paramedic' and s.version_label='2026-paramedic-30')
+on conflict (requirement_set_id,component_code) do nothing;
+
+insert into public.ems_requirement_components (
+  department_id,requirement_set_id,component_code,component_name,sort_order,required_hours,active
+)
+select s.department_id,s.id,v.code,v.name,v.sort_order,0,true
+from public.ems_requirement_sets s
+cross join (values
+  ('local_state_component','Local/State Component',1),
+  ('individual_component','Individual Component',2)
+) v(code,name,sort_order)
+where s.authority='nremt' and s.certification_level='paramedic' and s.version_label='2026-paramedic-30'
+on conflict (requirement_set_id,component_code) do nothing;
+
+insert into public.ems_requirement_topics (
+  department_id,requirement_component_id,topic_code,topic_name,sort_order,
+  required_hours,pediatric_applicable,active
+)
+select c.department_id,c.id,t.code,t.name,t.sort_order,t.hours,t.code='pediatric',true
+from public.ems_requirement_components c
+join public.ems_requirement_sets s on s.id=c.requirement_set_id
+cross join (values
+  ('airway_respirations_ventilations','Airway, Respirations, Ventilations',1,6.0::numeric),
+  ('cardiology','Cardiology',2,7.0::numeric),('trauma','Trauma',3,5.0::numeric),
+  ('medical','Medical',4,8.0::numeric),('operations','Operations',5,4.0::numeric),
+  ('pediatric','Pediatric',6,4.0::numeric),('critical_care_paramedic','Critical Care Paramedic',7,12.0::numeric)
+) t(code,name,sort_order,hours)
+where s.authority='iowa' and s.certification_level='ccp' and s.version_label='2026-ccp-phase1'
+  and c.component_code='core'
+on conflict (requirement_component_id,topic_code) do nothing;
+
+insert into public.ems_requirement_topics (
+  department_id,requirement_component_id,topic_code,topic_name,sort_order,
+  required_hours,pediatric_applicable,active
+)
+select c.department_id,c.id,t.code,t.name,t.sort_order,t.hours,false,true
+from public.ems_requirement_components c
+join public.ems_requirement_sets s on s.id=c.requirement_set_id
+cross join (values
+  ('airway_respirations_ventilations','Airway, Respirations, Ventilations',1,6.0::numeric),
+  ('cardiology','Cardiology',2,7.0::numeric),('trauma','Trauma',3,5.0::numeric),
+  ('medical','Medical',4,8.0::numeric),('operations','Operations',5,4.0::numeric)
+) t(code,name,sort_order,hours)
+where s.authority='nremt' and s.certification_level='paramedic'
+  and s.version_label='2026-paramedic-30' and c.component_code='national_component'
+on conflict (requirement_component_id,topic_code) do nothing;
+
+-- Preserve the Phase 1 certification/topic constraints across clean environments.
+alter table public.certifications
+  drop constraint if exists certifications_ems_certification_level_valid;
+alter table public.certifications
+  add constraint certifications_ems_certification_level_valid
+  check (ems_certification_level is null
+    or ems_certification_level in ('emr','emt','aemt','paramedic')
+    or (ems_authority='iowa' and ems_certification_level='ccp'));
+
+alter table public.training_events
+  drop constraint if exists training_events_ems_core_topic_check;
+alter table public.training_events
+  add constraint training_events_ems_core_topic_check
+  check (ems_core_topic is null or ems_core_topic in (
+    'airway_respirations_ventilations','cardiology','trauma','medical',
+    'operations','pediatric','critical_care_paramedic','other'
+  ));
+
+alter table public.training_outside_submissions
+  drop constraint if exists training_outside_submissions_ems_core_topic_check;
+alter table public.training_outside_submissions
+  add constraint training_outside_submissions_ems_core_topic_check
+  check (ems_core_topic is null or ems_core_topic in (
+    'airway_respirations_ventilations','cardiology','trauma','medical',
+    'operations','pediatric','critical_care_paramedic','other'
+  ));
+
 -- Initialize missing per-profile renewal cycles; never rewrite existing cycle history.
 insert into public.ems_member_ce_cycles (
   department_id,member_track_profile_id,cycle_start_date,cycle_end_date,cycle_status,basis_expiration_date
