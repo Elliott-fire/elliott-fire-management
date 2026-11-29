@@ -350,7 +350,7 @@ export default function MobileApparatusCheck({
     let photoPath: string | null = null;
     if (deficiencyPhoto) {
       const safeName = deficiencyPhoto.name.replace(/[^a-zA-Z0-9.-]/g, "_") || "photo.jpg";
-      photoPath = `${deficiencyId}/${Date.now()}-${safeName}`;
+      photoPath = `${departmentId}/${deficiencyId}/${Date.now()}-${safeName}`;
       const { error: uploadError } = await supabase.storage.from("deficiency-photos").upload(photoPath, deficiencyPhoto, { cacheControl: "3600", upsert: false });
       if (uploadError) {
         setError(uploadError.message || "Unable to upload the photo.");
