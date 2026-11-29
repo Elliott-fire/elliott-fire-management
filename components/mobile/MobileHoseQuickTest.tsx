@@ -146,7 +146,7 @@ export default function MobileHoseQuickTest({
     let photoPath: string | null = null;
     if (deficiencyPhoto) {
       const safeName = deficiencyPhoto.name.replace(/[^a-zA-Z0-9.-]/g, "_") || "photo.jpg";
-      photoPath = `${deficiencyId}/${Date.now()}-${safeName}`;
+      photoPath = `${departmentId}/${deficiencyId}/${Date.now()}-${safeName}`;
       const upload = await supabase.storage.from("deficiency-photos").upload(photoPath, deficiencyPhoto, { cacheControl: "3600", upsert: false });
       if (upload.error) {
         setError(upload.error.message || "Unable to upload photo.");
