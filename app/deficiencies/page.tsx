@@ -156,30 +156,27 @@ function normalizeApparatusOption(record: Record<string, unknown>): ApparatusOpt
 }
 
 async function resolveCurrentReporter() {
-	const {
-		data: { user },
-	} = await supabase.auth.getUser();
+  try {
+    const response = await fetch("/api/auth/current-member", { cache: "no-store" });
+    const payload = await response.json() as {
+      ok?: boolean;
+      member?: { id?: unknown; department_id?: unknown };
+      department?: { id?: unknown } | null;
+    };
+    if (!response.ok || payload.ok !== true) return null;
 
-	const email = user?.email?.trim();
-	if (!email) {
-		return null;
-	}
+    const memberId = typeof payload.member?.id === "string" ? payload.member.id : "";
+    const departmentId =
+      typeof payload.member?.department_id === "string"
+        ? payload.member.department_id
+        : typeof payload.department?.id === "string"
+          ? payload.department.id
+          : "";
 
-	const { data, error } = await supabase
-		.from("members")
-		.select("id, department_id")
-		.eq("email", email)
-		.maybeSingle();
-
-	if (error || !data) {
-		return null;
-	}
-
-	const row = data as Record<string, unknown>;
-	const memberId = typeof row.id === "string" ? row.id : "";
-
-	const departmentId = typeof row.department_id === "string" ? row.department_id : "";
-	return memberId && departmentId ? { memberId, departmentId } : null;
+    return memberId && departmentId ? { memberId, departmentId } : null;
+  } catch {
+    return null;
+  }
 }
 
 function normalizeDeficiencyRelation(value: unknown): { name: string | null } | null {
