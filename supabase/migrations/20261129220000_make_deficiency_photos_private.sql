@@ -25,10 +25,18 @@ using (
     )
     or (
       split_part(name, '/', 2) <> 'maintenance'
-      and exists (
-        select 1
-        from public.deficiencies d
-        where d.id::text = split_part(name, '/', 1)
+      and (
+        exists (
+          select 1
+          from public.deficiencies d
+          where d.id::text = split_part(name, '/', 2)
+            and d.department_id::text = split_part(name, '/', 1)
+        )
+        or exists (
+          select 1
+          from public.deficiencies d
+          where d.id::text = split_part(name, '/', 1)
+        )
       )
     )
   )
@@ -42,11 +50,70 @@ on storage.objects for insert to authenticated
 with check (
   bucket_id = 'deficiency-photos'
   and split_part(name, '/', 2) <> 'maintenance'
+  and (
+    (
+      split_part(name, '/', 2) ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}
+);
+
+drop policy if exists authenticated_can_update_deficiency_photos on storage.objects;
+create policy authenticated_can_update_deficiency_photos
+on storage.objects for update to authenticated
+using (
+  bucket_id = 'deficiency-photos'
+  and split_part(name, '/', 2) <> 'maintenance'
+  and exists (
+    select 1
+    from public.deficiencies d
+    where (
+      (d.id::text = split_part(name, '/', 2) and d.department_id::text = split_part(name, '/', 1))
+      or d.id::text = split_part(name, '/', 1)
+    )
+      and public.can_edit_deficiency(d.id)
+  )
+)
+with check (
+  bucket_id = 'deficiency-photos'
+  and split_part(name, '/', 2) <> 'maintenance'
+  and exists (
+    select 1
+    from public.deficiencies d
+    where (
+      (d.id::text = split_part(name, '/', 2) and d.department_id::text = split_part(name, '/', 1))
+      or d.id::text = split_part(name, '/', 1)
+    )
+      and public.can_edit_deficiency(d.id)
+  )
+);
+
+drop policy if exists authenticated_can_delete_deficiency_photos on storage.objects;
+create policy authenticated_can_delete_deficiency_photos
+on storage.objects for delete to authenticated
+using (
+  bucket_id = 'deficiency-photos'
+  and split_part(name, '/', 2) <> 'maintenance'
   and exists (
     select 1
     from public.deficiencies d
     where d.id::text = split_part(name, '/', 1)
       and public.can_edit_deficiency(d.id)
+  )
+);
+
+      and exists (
+        select 1
+        from public.members m
+        where m.department_id::text = split_part(name, '/', 1)
+          and coalesce(m.active, false) = true
+          and auth.uid() is not null
+          and (m.auth_user_id = auth.uid() or lower(m.email) = lower(coalesce(auth.email(), '')))
+      )
+    )
+    or exists (
+      select 1
+      from public.deficiencies d
+      where d.id::text = split_part(name, '/', 1)
+        and public.can_edit_deficiency(d.id)
+    )
   )
 );
 
