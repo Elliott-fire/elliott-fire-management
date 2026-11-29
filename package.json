@@ -11,7 +11,7 @@
     "test:readiness": "tsx --test lib/readiness/apparatus-readiness.test.ts lib/readiness/department-readiness.test.ts lib/training/homework-integration.test.ts lib/readiness/member-readiness-training-pace.test.ts",
     "test:ems": "tsx --test lib/ems/*.test.ts",
     "test:training": "tsx --test lib/training/*.test.ts",
-    "test:all": "tsx --test lib/*.test.ts lib/*/*.test.ts components/*/*.test.ts supabase/tests/*.test.ts"
+    "test:all": "node scripts/test-all.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^8.5.2",
@@ -42,6 +42,7 @@
     "eslint-config-next": "16.4.4",
     "tailwindcss": "^4",
     "tsx": "^4.23.12",
-    "typescript": "^5"
+    "typescript": "^5",
+    "server-only": "0.0.1"
   }
 }
