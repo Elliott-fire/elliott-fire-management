@@ -50,6 +50,7 @@ export function formatEmsLevelLabel(level: string) {
 }
 
 export function formatEmsTopicLabel(topic: string) {
+  if (topic === "critical_care_paramedic") return "Critical Care Paramedic";
   return EMS_CORE_TOPICS.find((item) => item.code === topic)?.label ?? "Other";
 }
 
