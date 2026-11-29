@@ -1,5 +1,5 @@
 import { getCurrentMember } from "@/lib/current-member";
-import { parseApparatusQrValue } from "@/lib/qr-identifiers";
+import { parseApparatusQrValue, parseScbaPackQrValue } from "@/lib/qr-identifiers";
 import { createSupabaseServerClient } from "@/lib/supabase-server";
 
 function jsonResponse(payload: unknown, status = 200) {
@@ -23,7 +23,7 @@ export async function GET(request: Request) {
     .maybeSingle();
   if (supply) return jsonResponse({ ok: true, result: { type: "ems_supply", id: supply.id, label: supply.item_name, value } });
 
-  const apparatusId = parseApparatusQrValue(value);
+  const scbaPackId = parseScbaPackQrValue(value);\n  if (scbaPackId) {\n    const { data: pack } = await supabase\n      .from("scba_packs")\n      .select("id, pack_number")\n      .eq("id", scbaPackId)\n      .eq("department_id", currentMember.departmentId)\n      .neq("status", "Retired")\n      .maybeSingle();\n    if (pack) return jsonResponse({ ok: true, result: { type: "scba_pack", id: pack.id, label: pack.pack_number, value } });\n  }\n\n  const apparatusId = parseApparatusQrValue(value);
   if (apparatusId) {
     const { data: apparatus } = await supabase
       .from("apparatus")
