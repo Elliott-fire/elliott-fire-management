@@ -1,4 +1,7 @@
 import { createHash } from "node:crypto";
+import { getCurrentMember } from "@/lib/current-member";
+import { canManageDocuments } from "@/lib/member-permissions";
+import { createSupabaseServerClient } from "@/lib/supabase-server";
 
 export const runtime = "nodejs";
 
@@ -108,6 +111,35 @@ function extractMetadataFromText(textForSearch: string, fileName: string): Extra
 
 export async function POST(request: Request) {
   try {
+    const supabase = await createSupabaseServerClient();
+    const currentMember = await getCurrentMember(supabase);
+
+    if (!currentMember?.departmentId) {
+      return jsonResponse({ ok: false, error: "Unauthorized." }, 401);
+    }
+
+    const { data: activeMember, error: activeMemberError } = await supabase
+      .from("members")
+      .select("id")
+      .eq("id", currentMember.id)
+      .eq("department_id", currentMember.departmentId)
+      .eq("active", true)
+      .maybeSingle();
+
+    if (activeMemberError || !activeMember) {
+      return jsonResponse({ ok: false, error: "Unauthorized." }, 401);
+    }
+
+    const canManage = await canManageDocuments(
+      supabase,
+      currentMember.departmentId,
+      currentMember.role,
+    );
+
+    if (!canManage) {
+      return jsonResponse({ ok: false, error: "Forbidden." }, 403);
+    }
+
     const formData = await request.formData();
     const file = formData.get("file");
 
