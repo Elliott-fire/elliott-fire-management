@@ -276,8 +276,17 @@ export function buildEmsAutoAllocationPlan(input: BuildAllocationPlanInput): Bui
     hours: roundHours(source.hours),
     coreTopic: source.coreTopic,
     needsReview: source.needsReview,
-    eligibleForIowa: true,
-    eligibleForNremt: true,
+    // Readiness and persisted allocations must use the same member-specific
+    // renewal window. Keep the source itself for history, but do not let an
+    // out-of-cycle event contribute to either track's current CE totals.
+    eligibleForIowa:
+      input.iowaProfile !== null &&
+      isSourceWithinTrackCycle(source, input.iowaProfile) &&
+      isTopicApplicableToTrack(source.coreTopic, "iowa", input.iowaProfile.level),
+    eligibleForNremt:
+      input.nremtProfile !== null &&
+      isSourceWithinTrackCycle(source, input.nremtProfile) &&
+      isTopicApplicableToTrack(source.coreTopic, "nremt", input.nremtProfile.level),
     pediatricTagged: false,
   }));
 
