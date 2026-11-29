@@ -16,7 +16,7 @@ as $function$
   limit 1;
 $function$;
 revoke all on function public.resolve_requesting_member_access_context(uuid) from public,anon;
-grant execute on function public.resolve_requesting_member_access_context(uuid) to authenticated;
+grant execute on function public.resolve_requesting_member_access_context(uuid) to authenticated,service_role;
 
 
 -- Ensure preview and production have the explicit department-scoped member RPC
