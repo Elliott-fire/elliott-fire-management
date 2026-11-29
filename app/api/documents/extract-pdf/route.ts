@@ -1,5 +1,4 @@
 import { createHash } from "node:crypto";
-import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
 
 export const runtime = "nodejs";
 
@@ -33,6 +32,10 @@ function jsonResponse(payload: unknown, status = 200): Response {
  * parser path when the legacy pdf-parse wrapper returns no usable text.
  */
 async function extractPdfJsText(pdfBytes: Uint8Array): Promise<string> {
+  // Load PDF.js only when the fallback parser is actually needed. Importing it
+  // at module scope can throw in the Node server runtime when DOMMatrix is absent,
+  // preventing the primary pdf-parse path from running at all.
+  const { getDocument } = await import("pdfjs-dist/legacy/build/pdf.mjs");
   const loadingTask = getDocument({
     data: pdfBytes,
     useSystemFonts: true,
