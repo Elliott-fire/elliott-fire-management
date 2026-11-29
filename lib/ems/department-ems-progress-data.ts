@@ -62,7 +62,7 @@ export async function loadDepartmentEmsProgressRows(params: {
       .order("effective_start_date", { ascending: false }),
     admin
       .from("training_events")
-      .select("id, starts_at, hours_credit, is_ems_training, ems_core_topic, ems_needs_review")
+      .select("id, starts_at, hours_credit, is_ems_training, ems_core_topic, ems_needs_review, status")
       .eq("department_id", departmentId)
       .eq("is_ems_training", true),
     admin
@@ -110,5 +110,37 @@ export async function loadDepartmentEmsProgressRows(params: {
     }),
   );
 
-  return buildDepartmentEmsProgressRows({ members, trackProfiles, events, attendance, outsideSubmissions });
+  const rows = buildDepartmentEmsProgressRows({ members, trackProfiles, events, attendance, outsideSubmissions });
+
+  // Reports are generated from the same cycle-aware calculation as Personnel
+  // and My Readiness. Keep a department-scoped daily snapshot for audit history.
+  if (rows.length > 0) {
+    const snapshotDate = new Date().toISOString().slice(0, 10);
+    const snapshotRows = rows.map((row) => ({
+      department_id: departmentId,
+      member_id: row.memberId,
+      snapshot_date: snapshotDate,
+      snapshot_version: "ems-ce-v1",
+      snapshot_json: {
+        memberId: row.memberId,
+        memberName: row.memberName,
+        hasAnyTracker: row.hasAnyTracker,
+        iowaProfile: row.iowaProfile,
+        nremtProfile: row.nremtProfile,
+        progress: row.progress,
+        emsReadiness: row.emsReadiness,
+      },
+      generated_at: new Date().toISOString(),
+    }));
+
+    const { error: snapshotError } = await admin
+      .from("ems_report_snapshots")
+      .upsert(snapshotRows, { onConflict: "department_id,member_id,snapshot_date" });
+
+    if (snapshotError) {
+      throw new Error(snapshotError.message || "Unable to save EMS report snapshot.");
+    }
+  }
+
+  return rows;
 }

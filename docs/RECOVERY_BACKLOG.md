@@ -688,3 +688,15 @@ operator; obtain access through an authorized existing credential path without
 bypassing Keychain. Then verify remaining schema/permission prerequisites and
 Cedar Bluff authorization before release. Do not create another login role,
 expose credentials, or change Production before these gates pass.
+
+
+## EMS deferred release — Maple Ridge Preview repair (2026-11-28)
+
+- Work is isolated on `fix/ems-preview-cycle-accounting`; PR #49 remains draft and is not merged.
+- Maple Ridge Preview Supabase only: seeded missing department-scoped Iowa/NREMT requirement sets, November 1, 2026 Iowa requirements, Phase 1 CCP/NREMT Paramedic topic maps, and missing member certification-cycle rows. Existing cycle history is preserved.
+- Hardened `replace_ems_auto_credit_accounting`: automatic recalculation no longer deletes sources that still carry manual allocations, no longer deletes manual allocations, and skips automatic allocations that conflict with a manual override for the same source/cycle/requirement set.
+- Fixed persistent allocation planning so training outside each track's own certification renewal window is retained as a source record but is not allocated to that cycle.
+- Fixed EMS progress inputs so scheduled/incomplete events do not count; only completed events count when the source query supplies status. My Readiness, Personnel, and department EMS progress all pass status through the shared calculation.
+- Added department/member/day EMS progress snapshots in `ems_report_snapshots`; snapshot table is service-role-only and department scoped.
+- Validation to date: Preview migration applications succeeded; Maple Ridge requirement sets/topics and cycle rows were queried; manual-allocation preservation SQL regression test executed successfully against Maple Ridge Preview inside a rollback transaction; Vercel Preview build completed TypeScript and Next.js page generation successfully. Final deployment with the branch-scoped Maple Ridge Preview Supabase URL/key is building; authenticated runtime/report snapshot validation remains pending.
+- Production database and Production deployment were not modified.

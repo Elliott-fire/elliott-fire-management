@@ -67,7 +67,7 @@ test("Iowa CCP and NREMT Paramedic persisted allocations exclude Iowa-only topic
   ] as const;
   const sources = topics.map(([coreTopic, hours]) => ({
     sourceType: "training_event_attendance" as const, sourceRecordId: coreTopic,
-    occurredAt: "2026-01-01", title: coreTopic, hours, categoryId: null,
+    occurredAt: "2098-01-01", title: coreTopic, hours, categoryId: null,
     coreTopic, needsReview: false, providerName: null, courseDefinitionId: null, metadata: {},
   }));
   const input = {
@@ -565,4 +565,45 @@ test("deleted training source no longer contributes allocations", () => {
 
   assert.equal(result.persistedAllocations.length, 0);
   assert.equal(result.persistedSources.length, 0);
+});
+
+
+test("persistent allocations exclude training outside each certification renewal cycle", () => {
+  const refs = buildRefs();
+  const profiles = baseProfiles();
+  const result = buildEmsAllocationPlanForTests({
+    allocatorVersion: "test-cycle-window",
+    iowaProfile: profiles.iowaProfile,
+    nremtProfile: profiles.nremtProfile,
+    iowaRefs: refs.iowa,
+    nremtRefs: refs.nremt,
+    sources: [
+      {
+        sourceType: "training_event_attendance", sourceRecordId: "before-cycle",
+        occurredAt: "2025-03-30", title: "Before renewal", hours: 4,
+        categoryId: null, coreTopic: "cardiology", needsReview: false,
+        providerName: null, courseDefinitionId: null, metadata: {},
+      },
+      {
+        sourceType: "training_event_attendance", sourceRecordId: "inside-cycle",
+        occurredAt: "2026-06-15", title: "Inside renewal", hours: 2,
+        categoryId: null, coreTopic: "cardiology", needsReview: false,
+        providerName: null, courseDefinitionId: null, metadata: {},
+      },
+      {
+        sourceType: "training_event_attendance", sourceRecordId: "after-cycle",
+        occurredAt: "2027-04-01", title: "After renewal", hours: 6,
+        categoryId: null, coreTopic: "cardiology", needsReview: false,
+        providerName: null, courseDefinitionId: null, metadata: {},
+      },
+    ],
+  });
+
+  assert.equal(result.persistedSources.length, 3);
+  assert.equal(result.persistedAllocations.length, 2);
+  assert.ok(result.persistedAllocations.every((row) => row.source_record_id === "inside-cycle"));
+  assert.ok(result.persistedAllocations.some((row) => row.requirement_set_id === refs.iowa.requirementSetId));
+  assert.ok(result.persistedAllocations.some((row) => row.requirement_set_id === refs.nremt.requirementSetId));
+  assert.equal(result.readiness.iowa.totalCompleted, 2);
+  assert.equal(result.readiness.nremt.totalCompleted, 2);
 });

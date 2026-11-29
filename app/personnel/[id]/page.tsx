@@ -117,6 +117,7 @@ type MemberTrainingEventRow = {
   is_ems_training: boolean;
   ems_core_topic: string | null;
   ems_needs_review: boolean;
+  status?: string | null;
 };
 
 type MemberApprovedOutsideTrainingRow = {
@@ -744,6 +745,7 @@ export default async function PersonnelProfilePage({
       is_ems_training: row.is_ems_training === true,
       ems_core_topic: typeof row.ems_core_topic === "string" ? row.ems_core_topic : null,
       ems_needs_review: row.ems_needs_review === true,
+      status: typeof row.status === "string" ? row.status : null,
     }));
 
   const readinessRequirements: ReadinessRequirementRow[] = (readinessRequirementsData ?? []) as ReadinessRequirementRow[];
@@ -778,7 +780,7 @@ export default async function PersonnelProfilePage({
   if (attendedEventIds.length > 0) {
     const { data: trainingEventsData, error: trainingEventsError } = await supabase
       .from("training_events")
-      .select("id, title, category_id, starts_at, hours_credit, training_type, instructor_name, location, is_ems_training, ems_core_topic, ems_needs_review")
+      .select("id, title, category_id, starts_at, hours_credit, training_type, instructor_name, location, is_ems_training, ems_core_topic, ems_needs_review, status")
       .eq("department_id", currentMember.departmentId)
       .in("id", attendedEventIds)
       .order("starts_at", { ascending: false });
@@ -802,6 +804,7 @@ export default async function PersonnelProfilePage({
       is_ems_training: row.is_ems_training === true,
       ems_core_topic: typeof row.ems_core_topic === "string" ? row.ems_core_topic : null,
       ems_needs_review: row.ems_needs_review === true,
+      status: typeof row.status === "string" ? row.status : null,
     }));
   }
 

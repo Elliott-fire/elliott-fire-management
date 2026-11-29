@@ -91,3 +91,20 @@ test("the Personnel profile never writes EMS data from this section", () => {
     assert.doesNotMatch(source, /supabase|\.insert\(|\.update\(|\.upsert\(|\.delete\(|fetch\(|"use client"/);
   }
 });
+
+
+test("scheduled EMS training does not count toward certification-cycle CE progress", () => {
+  const progress = buildMemberEmsProgress({
+    iowaProfile: activeEmt,
+    nremtProfile: activeEmt,
+    events: [
+      { id: "scheduled", starts_at: "2026-06-01", hours_credit: 4, is_ems_training: true, ems_core_topic: "medical", ems_needs_review: false, status: "scheduled" },
+      { id: "completed", starts_at: "2026-06-02", hours_credit: 2, is_ems_training: true, ems_core_topic: "medical", ems_needs_review: false, status: "completed" },
+    ],
+    outsideSubmissions: [],
+  });
+
+  assert.equal(progress.emsTrainingRecords.length, 1);
+  assert.equal(progress.emsReadiness.iowa.totalCompleted, 2);
+  assert.equal(progress.emsReadiness.nremt.totalCompleted, 2);
+});
