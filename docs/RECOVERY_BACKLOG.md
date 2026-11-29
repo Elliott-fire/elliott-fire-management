@@ -699,90 +699,11 @@ expose credentials, or change Production before these gates pass.
 - The Production Cedar Bluff demo contains 130 EMS supply items explicitly labeled `TEST -` and annotated as copied from Maple Ridge Preview, not verified actual stock. They were left untouched during the audit because their intended retention/cleanup was not established. Do not treat these as verified department inventory.
 - The application release is live; the latest Production deployment as of the audit is `dpl_BqWbwcyefBv765aPcbfexryPJ5Ek` (READY, commit `6de03b88cd264f395803b0e729757ee1728336e5`).
 
-## Production audit — security and performance (2026-11-29)
+## Historical production audit notes — superseded
 
-- PR #50, `Tighten anonymous access to internal security-definer functions`, merged as `23051b0b900d6029517a0d4ee5a73db2af8b44ac`. Migration `tighten_anon_security_definer_execute` was applied to Maple Ridge Preview and Production.
-- The migration revoked inherited PUBLIC/direct anon EXECUTE from public SECURITY DEFINER functions outside the public department-registration flow, while preserving the prior effective authenticated and service-role access. The two intentionally public RPCs remain `register_department_member_account` and `validate_department_registration_candidate`. Post-migration verification found exactly those two anonymous SECURITY DEFINER functions; authenticated access to the newer create/update member RPC overloads remained enabled.
-- A read-only `SET ROLE anon` check returned zero rows for departments, members, training events and EMS supplies. The only checked public reference lookup exposed three generic deficiency-status rows. This check is not a substitute for a complete authenticated cross-department test.
-- PR #51, `Remove exact duplicate database indexes`, merged as `6de03b88cd264f395803b0e729757ee1728336e5`. Migration `remove_exact_duplicate_indexes` was applied to Preview and Production. Removed three exact duplicate indexes, retaining the equivalent indexes with active usage. No table rows or constraints were changed. Post-migration catalog check confirmed the duplicate definitions are gone.
-- Production RLS is enabled on the public tables inspected. Ten tables have RLS enabled but no policies; most are internal/service-role-only (EMS snapshots, email queues, expiration alerts, certification guard table and SCBA hydro baselines). The legacy `inspection_results` table also has no policies and is not used by the current SCBA app paths, which use `scba_inspection_results`. Do not add policies without a demonstrated application need.
-- Supabase security advisor still reports 80 mutable-search-path functions, but a direct catalog check found no SECURITY DEFINER function lacking a fixed search_path. The warning set should be reviewed as a performance/maintainability cleanup, not bulk-altered.
-- Remaining Supabase performance advisor findings after duplicate-index cleanup: 246 unindexed foreign keys, 291 auth/RLS init-plan warnings, 180 multiple-permissive-policy warnings, and 131 unused-index warnings. Current department tables are small; do not blindly add 246 indexes or rewrite policies. Prioritize only after query-path/row-volume evidence and regression tests.
-- Leaked-password protection is disabled in Supabase Auth. This is a security improvement candidate; no Auth configuration was changed because the available project tooling did not expose a verified configuration update path in this audit.
-- Runtime verification after the latest Production deployment found no Vercel error logs for that deployment in the checked 30-minute window. Supabase notification worker calls for EMS expiration scanning, certification email scanning and queue claiming returned HTTP 200 at 2026-11-29 04:00 UTC.
-- Remaining runtime/config notes: `WEATHERAPI_KEY` is missing, so the weather panel falls back to “Unavailable”; this does not block core workflows. A single EMS CE progress `Invalid API key` error was recorded on an older deployment, not the current deployment. Recheck the EMS CE report in an authenticated Production session before closing that item.
-- Representative authenticated RLS simulation was also run for one active linked account in each Production department (Cedar Bluff, Elliott Fire Department, Elliott Volunteer Fire and Rescue Association, and Red Oak). Each account saw exactly one department row and only its permitted member/training/EMS-supply rows; no cross-department rows were visible in the tested core tables. This is a four-account representative check, not a complete role matrix or proof for every table/permission combination.
-- Cross-department relationship audit found zero mismatches across 12 core links: training attendance to event/member, assigned training to assignment/member, EMS batches to supply items, EMS CE profiles and credit sources to members, apparatus inspections to apparatus/member, pediatric bag sessions to bags, drug-box inspections to boxes, and member certifications to members.
-- Report-suite review confirmed the 13 historical drug-box/pediatric-bag report test failures are not currently supported report workflows: the current report registry/runner does not register or implement those report types, and `package.json` has no report-test script. The tests are orphaned expectations, not proof of a live report malfunction. No new reports were added because that would introduce a new product workflow rather than repair an established one.
-- The audit did not delete or modify the Cedar Bluff test supply records, invent certification dates, change department settings, or alter any existing product workflow.
+The preliminary audit and follow-up notes below this point were superseded by the consolidated final pass at the end of this file. Do not use earlier statements about public storage, anonymous grants, function counts, search-path warnings, or performance-advisor totals as current status. The consolidated section is the authoritative production audit record.
 
-
-## Follow-up audit — inventory permission enforcement (2026-11-29)
-
-- A Production RLS simulation exposed a real authorization bypass in the inventory special-permission rollout. An active Firefighter account with `special_permissions_enabled = false`, no `inventory_management` app permission, and no `fire_extinguisher_management` permission was still able to update a department fire-extinguisher row through the legacy `fire_extinguishers_update_by_department_member` policy. The update was a no-op inside a transaction and was rolled back; no Production inventory data changed.
-- Root cause: `20260910130000_master_special_permissions_catalog_and_inventory_rls.sql` defines `replace_inventory_write_policy` with `pg_policies.cmd = lower(p_command)`. PostgreSQL reports policy commands as uppercase (`INSERT`, `UPDATE`, `DELETE`), so the helper did not find/drop existing write policies. The newer special-permission policy was added alongside the older permissive policy; PostgreSQL ORs permissive policies, allowing the legacy policy to bypass the new check.
-- A corrective migration was created on branch `fix/inventory-special-permission-policy-replacement` as `20261129211500_repair_inventory_special_permission_policy_replacement.sql`. It compares `upper(cmd) = upper(p_command)` and reapplies the intended policy replacement across the same three table groups in the original migration. Applied to Production on 2026-11-29 after Preview validation. Post-migration Production catalog verification confirms 99 expected special-permission write policies and zero legacy department-member INSERT/UPDATE/DELETE policies in the inventory catalog.
-- The corrective migration was applied to Maple Ridge Preview and verified to remove the older write-policy families from the targeted tables. Three policy names remain in the count because PostgreSQL truncates long names at the identifier limit; those remaining entries are the newly created special-permission policies, not legacy policies. Preview test data has no linked Firefighter auth account, so a live authenticated Firefighter denial test remains pending.
-- This issue affects inventory assets, testing/inspection records and equipment-assignment tables covered by the original special-permission catalog. Do not treat it as a data-integrity problem; it is an authorization-policy defect. No inventory rows were changed.
-- The separate EMS container replacement `postponed` status migration was also applied to Maple Ridge Preview and verified in the status check constraint. Production already supports `outstanding`, `postponed`, and `replaced`; no Production change was made for this item.
-
-## Follow-up audit — PIE equipment assignment schema drift (2026-11-29)
-
-- Production's `pie_equipment_assignments` check constraints accept `Member`, `Apparatus`, `Station`, and `Unassigned`, but reject `Equipment` and do not validate `equipment_reference` for an Equipment assignment. Maple Ridge Preview accepts `Apparatus`, `Station`, `Equipment`, and `Unassigned`, with the expected required `equipment_reference` check.
-- The current Production PIE form explicitly offers `Equipment` and writes `equipment_reference`; it does not offer `Member`. Therefore selecting Equipment in Production will be rejected by the database constraint, despite the UI presenting the option. Current Production data has 5 Apparatus and 11 Unassigned PIE assignments; no existing Member/Equipment assignments were found.
-- A corrective migration was created on branch `fix/pie-equipment-assignment-production-constraint` as `20261129212000_restore_pie_equipment_assignment_constraints.sql`. It restores the same supported assignment types and field requirements as Maple Ridge Preview. Applied to Production on 2026-11-29 after a transaction-scoped regression test successfully inserted an Equipment assignment with a nonblank equipment_reference and rolled the test back. Post-migration catalog verification confirms the expected constraints.
-- This is a schema compatibility defect, separate from the inventory special-permission RLS defect. No Production data was changed.
-
-## Follow-up audit — deficiency/maintenance file visibility (2026-11-29)
-
-- Production Storage bucket `deficiency-photos` is configured as **public**. Public buckets allow retrieval by object URL without the authenticated `storage.objects` SELECT policy; that policy does not make objects private.
-- The same bucket stores both ordinary deficiency photos and maintenance-record photos/attachments. Maintenance uploads are performed with the service-role client under `{department_id}/maintenance/{record_id}/...`; maintenance UI code resolves those paths with `getPublicUrl`. The Storage write/delete policies explicitly exclude the `maintenance` path for authenticated users, but public-bucket reads bypass SELECT RLS.
-- At audit time, Production had four objects in this bucket: two maintenance-path objects and two root-level brand-mark images. No evidence of real incident or patient images was found in this small sample, but future uploaded deficiency or maintenance files would be publicly retrievable by anyone who obtains their URL.
-- This is an access-model decision requiring a coordinated change (private bucket plus signed-URL generation and display across desktop/mobile/report paths) rather than a safe bucket-flag flip. No Storage settings or objects were changed. Track as a security/privacy hardening item before departments begin storing sensitive imagery.
-
-## Follow-up audit — EMS report snapshot and manual-credit verification (2026-11-29)
-
-- Production `ems_report_snapshots` contains 23 rows, all for one snapshot date (`2026-11-29`) and one department. Repository search finds a writer/upsert in `lib/ems/department-ems-progress-data.ts` and the table migration, but no application read path for `ems_report_snapshots`. The current department report is built from live source rows and then snapshots are written; saved snapshots are not yet demonstrated as the source for historical report reproduction. Treat this as an audit-history limitation, not proof that historical report reconstruction works.
-- The Production snapshot table remains RLS-enabled with no client policies (service-role-only by design); do not add client policies simply to make the rows visible.
-- Manual-credit protection was rechecked from the Production RPC definition and a transaction-rolled-back Preview simulation: the recalculation RPC preserves a source row when it has a manual override, deletes/replaces only non-manual allocations, and avoids recreating an auto allocation for the same source/requirement/cycle when a manual override already exists. The Preview test inserted a synthetic manual override, ran empty auto-recalculation inputs, verified the source remained, and rolled the transaction back. No Production credits or allocations were changed.
-
-- A transaction-scoped Production regression check then temporarily replaced only the fire-extinguisher write policies with the intended special-permission policies. The same Firefighter update returned zero rows (denied); the transaction was rolled back, leaving Production unchanged. This demonstrates that removing the legacy policy closes the reproduced bypass.
-- Policy-catalog comparison found 99 expected special-permission write policies across the 33 catalog tables present in each environment. Maple Ridge Preview has all 99 after the correction. Production currently has 93; the six missing entries are INSERT/UPDATE policies for the three gas-monitor calibration tables. The corrective migration recreates these along with the rest of the catalog.
-
-- A Production transaction-scoped regression check applied the proposed PIE constraints temporarily and successfully inserted an `Equipment` assignment with a nonblank `equipment_reference`; the transaction was rolled back. An initial attempt used a PIE item that already had an open assignment and was rejected by the existing one-open-assignment unique index before reaching the check; the retry used an unassigned item and passed.
-
-## Follow-up audit — EMS tracker permission parity (2026-11-29)
-
-- The Production EMS track-profile write policy permits either `ems_certification_tracking_management` or `ems_management`. Maple Ridge Preview had drifted back to `ems_management` only, despite the dedicated permission being present and active in its permission catalog. This would make Preview reject users granted only the dedicated EMS certification-tracking permission.
-- Restored the exact Production policy on Maple Ridge Preview using the dedicated permission OR broad EMS-management permission. Re-read both catalogs and confirmed the `USING` and `WITH CHECK` predicates now match exactly. No Production change or member-data change was made.
-
-## Follow-up audit — Maple Ridge Preview deployment configuration (2026-11-29)
-
-- The `redline-hq-preview` Vercel project has branch-scoped `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` values for the `preview` branch and selected named feature branches, but not for `main`. Its `SUPABASE_SERVICE_ROLE_KEY` is scoped to `preview` only.
-- The failed Preview-project deployment from `main` is therefore an environment-configuration failure during build-time Supabase client initialization, not evidence of a TypeScript or application compilation defect. The `preview` branch has its own environment values and is the configured Maple Ridge Preview branch. No Vercel environment variables were changed during this audit.
-
-- A fresh full-catalog Production check counted 155 public base tables; RLS is enabled on all 155 (zero public tables with RLS disabled). This confirms table-level RLS is consistently enabled, but it does not mean every policy is correct—the inventory permissive-policy bypass documented above was found despite RLS being enabled.
-
-- A fresh Production catalog check found 120 public SECURITY DEFINER functions and zero without a fixed `search_path`. Exactly two remain directly executable by `anon`: `validate_department_registration_candidate(text,text)` and `register_department_member_account(text,text,text)`, both with fixed search paths and retained as the intentional public registration flow. No additional anonymous SECURITY DEFINER execution grant was found.
-
-- Vercel confirmed the same build-time Supabase-client error on the new `fix/inventory-special-permission-policy-replacement` PR deployment: compilation and TypeScript pass, but page-data collection for `/apparatus/[id]/daily-check` fails because the branch has no branch-scoped Preview Supabase URL/anon-key values. This is configuration-only; no application code change was made to work around missing credentials.
-
-
-## Production audit continuation — 2026-11-29
-
-- PR #52 corrective inventory permission migration was applied to Production. Verification confirms all 99 expected special-permission INSERT/UPDATE/DELETE policies are present across the catalog and the legacy department-member write-policy bypasses are gone from those inventory tables. No inventory records were changed.
-- PR #53 PIE assignment constraint correction was applied to Production. The supported values are Apparatus, Station, Equipment, and Unassigned; Equipment requires a nonblank equipment_reference. No existing assignment rows were modified.
-- PR #54 validated both pre-existing gas-monitor assignment CHECK constraints in Preview and Production. Production data satisfied both checks; there are now zero unvalidated constraints in the public schema. No rows were changed.
-- Production deployment for PR #54 commit d7b17f1 completed successfully (READY). PR #55 contains a narrow PDF extraction fix: PDF.js is now imported only when the fallback parser is needed, avoiding a module-startup DOMMatrix crash before the primary pdf-parse path. The PR is awaiting its Preview build before merge.
-- Security baseline rechecked: all 155 public base tables have RLS enabled (zero disabled). Ten tables intentionally have no client policies; nine are internal/service-role-only, and legacy inspection_results is unused by the current app and remains blocked by RLS. No policy was added to service-role-only tables.
-- No public SECURITY DEFINER function lacks a fixed search_path. The two anonymous SECURITY DEFINER RPCs remain the intentional department registration flow. The 92 authenticated SECURITY DEFINER advisor warnings and 80 mutable-search-path warnings were not bulk-modified: the latter are non-SECURITY-DEFINER functions, and the reviewed helper/RPC patterns use requester or department permission checks. Continue auditing function call paths rather than revoking grants blindly.
-- Production Storage bucket deficiency-photos is still public. It contains only four observed objects at audit time, including Redline brand-mark files and a maintenance README, but public-bucket reads bypass the authenticated Storage SELECT policy. Do not flip it to private until signed-URL retrieval and department-scoped reads are implemented across desktop/mobile Deficiency and Maintenance screens; otherwise existing photo/attachment workflows will break. Treat as an outstanding security/privacy hardening item.
-- Supabase Auth leaked-password protection remains disabled. Available project tools do not expose a verified Auth configuration update path, so it was not changed.
-- Runtime error review (7 days): WEATHERAPI_KEY is missing (weather falls back to Unavailable; non-blocking); PDF extraction recorded 38 DOMMatrix startup failures on Nov 24 (PR #55 addresses the import timing); certification-email scan timeouts occurred twice Nov 23–26; one EMS-supply withdrawal queue claim timed out Nov 27; one EMS CE progress Invalid API key error occurred on an older deployment Nov 29 02:07 UTC. No current Vercel Security Review vulnerabilities were open. Recheck email queues and EMS CE report after the current production deployment.
-- Performance advisor still reports 246 unindexed foreign keys, 291 RLS init-plan warnings, 180 multiple-permissive-policy warnings, and 128 unused-index warnings. Do not bulk-add indexes or rewrite policies; prioritize with actual query and role-path evidence.
-
-
----
+Preview-only feature work remains separate. Open PRs #25, #26, and #36 are not production releases and were not merged or tested as part of this production audit.
 
 ## Production audit — 2026-11-29 final pass
 
@@ -833,3 +754,59 @@ expose credentials, or change Production before these gates pass.
 4. This pass included database permission/transaction tests, automated tests, deployment verification, and production runtime-log review, but not a browser-driven click-through of every module. Red Oak was deliberately not used as a test bed.
 
 **Status:** production database access boundaries, storage privacy, application changes, dependency audit, and production deployment checks are complete. The leaked-password-protection dashboard toggle is the one remaining security action before calling the Supabase security advisor fully clean.
+## Production audit — 2026-11-29 final pass (updated 23:42 UTC)
+
+**Scope:** Production Supabase project `dkyjtocanutceafywdcd`, production Vercel project `redline-hq`, and current `main` application code. Red Oak production data was not used as test data. No Maple Ridge Preview work was performed during this audit.
+
+### Completed production security work
+
+- Department-scoped member access is enforced by the requested department context. Member create/update/role RPCs require an active member in that department; ambiguous legacy overloads are revoked.
+- Deficiency access helpers resolve permission from the actual row's department. Member app permissions and notifications are department-scoped.
+- Deficiency photos, department documents, and training evidence use private storage policies scoped to active department membership and the correct object path. Storage upload size limits are enforced.
+- Anonymous direct access to public application tables and sequences is revoked.
+- The unused legacy direct-auth-account creation RPC is not executable by anon or authenticated clients.
+- Unused helper RPCs `build_department_registration_code(text)` and `generate_deficiency_number()` no longer execute as anon. The latter remains executable by authenticated users because the deficiencies table uses it as a column default.
+- The one remaining anon-executable SECURITY DEFINER function is `validate_department_registration_candidate(text,text)`, the required unauthenticated signup preflight. It returns only the limited roster-match fields and does not return an Auth user UUID.
+- All public functions have fixed search paths. Trigger/event-trigger functions are not directly executable by anon/authenticated clients.
+- The admin Supabase client is server-only and validates required environment configuration.
+- PDF extraction endpoints enforce active membership and document-management permission before processing uploads.
+- EMS supply transaction RPCs verify active membership in the item's actual department and inventory-management permission for restricted operations. Apparatus and EMS bag check session RPCs bind the session to the requesting active member and department. SCBA hydro and mask-fit RPCs enforce department membership and the appropriate management permission.
+
+### Production database verification
+
+- **155 public tables; 0 with RLS disabled.**
+- **0 effective anonymous privileges** for SELECT, INSERT, UPDATE, or DELETE across public tables.
+- **0 anonymous sequence privileges.**
+- **11 RLS-enabled tables with no policies** are intentionally backend/service-only; none has anon/authenticated table grants. This includes legacy `daily_checks`, which is empty and not used by the live dashboard.
+- **5 storage buckets; 0 public buckets.** All are private: `deficiency-photos`, `department-documents`, `pump-test-attachments`, `scba-hydro-attachments`, and `training-evidence`.
+- Anonymous users see **0 storage objects** and have no applicable Storage object policies.
+- **0 public functions missing a fixed search path.**
+- **0 anon-executable SECURITY INVOKER functions** remain. The single anon-executable SECURITY DEFINER function is the intentional registration preflight described above.
+- **63 authenticated-executable SECURITY DEFINER functions** remain because they are application RPCs and permission helpers. High-risk member, apparatus, EMS inventory, training, deficiency, and SCBA functions were reviewed for active requester/department checks; these grants were not blindly revoked.
+- Cedar Bluff authenticated-context checks returned zero Red Oak members, apparatus, storage objects, member-app permissions, or notifications. Cross-department apparatus writes and member create/update/role operations were denied in rollback-only transactions. No test rows were retained.
+- Public application tables, sequences, and functions are owned by `postgres`; the `postgres` default ACL does not grant anon. The platform's separate `supabase_admin` default ACL still lists anon for future objects, but there are currently no public application objects owned by `supabase_admin`, and the available database role cannot assume that platform role to change its defaults. Avoid creating application objects as `supabase_admin`.
+
+### Application and deployment verification
+
+- TypeScript check: pass.
+- ESLint on changed files: pass.
+- Supported automated test suite: **876 passed, 0 failed, 5 skipped**.
+- Two legacy report test files for drug boxes and pediatric bags remain excluded from `test:all` because those report types are not implemented. The five skipped tests are existing skips.
+- `npm audit`: **0 vulnerabilities** after compatible lockfile updates; no forced major-version upgrades.
+- Latest production Vercel deployment is **READY** and aliases `redlinefirehq.com` and `redline-hq.vercel.app`.
+- No production error/fatal runtime logs were returned for the last 24 hours.
+- Vercel Security Review: **0 open vulnerabilities**. Active attack status returned no anomalies. No custom firewall configuration is set; Vercel's default firewall applies.
+- Iowa CCP crediting is restored as its own 12-hour component within the 46-hour Iowa requirement; the separate NREMT Paramedic 30-hour component remains distinct.
+- Qualification readiness keeps expiring role-required certifications visible as missing when the role has qualification requirements, while certification-only roles remain scored in Certifications & Currency.
+- Ground-ladder inspection stamps use America/Chicago rather than the Vercel server's UTC timezone.
+
+### Remaining items and limitations
+
+1. **Manual Supabase Auth setting:** leaked-password protection remains disabled. The project is on the Pro plan, so the feature is available. Enable **Prevent the use of leaked passwords** under Authentication → Auth settings → Password security: https://supabase.com/dashboard/project/dkyjtocanutceafywdcd/auth/providers?provider=Email
+2. Supabase performance advisor still reports **246 unindexed foreign keys, 127 unused indexes, 66 overlapping permissive-policy warnings, and one Auth connection-allocation note**. These were not bulk-changed: index and policy changes need workload-aware review. The anon warnings do not create anonymous table access because anon has zero effective public-table privileges; authenticated overlaps are largely the expected department-read plus permission-checked write-policy combinations.
+3. The `supabase_admin` default ACL is platform-managed and still lists anon for future objects. There are no current public application objects owned by that role; all current public application tables/sequences/functions are owned by postgres. Revisit if object ownership changes.
+4. Production runtime review over seven days showed a missing `WEATHERAPI_KEY` (weather panel falls back to Unavailable; non-blocking), older PDF DOMMatrix startup errors addressed by PR #55, historical email/queue timeouts, and one EMS CE invalid-key error on an older deployment. No current error/fatal logs appeared in the latest 24-hour check.
+5. This pass included database permission and rollback-transaction tests, code review, automated tests, deployment verification, and runtime-log review. It did not include a browser-driven click-through of every module because no dedicated logged-in production test session was available. Red Oak was deliberately not used as a test bed.
+6. Preview-only PRs #25, #26, and #36 remain outside this production audit and were not merged to production.
+
+**Status:** Production database access boundaries, private storage, department isolation, application fixes, dependency audit, and production deployment checks are complete. The leaked-password-protection dashboard toggle is the one remaining security action before the Supabase Security Advisor's remaining warning can be cleared.
