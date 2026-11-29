@@ -266,7 +266,7 @@ export default function MobileDeficiencies({
     let photoPath: string | null = null;
 
     if (photo) {
-      photoPath = `${deficiencyId}/${Date.now()}-${sanitizeFileName(photo.name)}`;
+      photoPath = `${departmentId}/${deficiencyId}/${Date.now()}-${sanitizeFileName(photo.name)}`;
       const upload = await supabase.storage.from("deficiency-photos").upload(photoPath, photo, { cacheControl: "3600", upsert: false });
       if (upload.error) {
         setError("Unable to upload the photo. Please try again.");
