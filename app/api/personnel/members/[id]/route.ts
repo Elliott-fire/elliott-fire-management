@@ -142,6 +142,7 @@ export async function PATCH(request: Request, context: RouteContext) {
       p_permission_keys: permissionKeys,
       p_hire_start_date: hireStartDate,
       p_inactive_date: inactiveDate,
+      p_department_id: currentMember.departmentId,
     });
 
     if (error) {
