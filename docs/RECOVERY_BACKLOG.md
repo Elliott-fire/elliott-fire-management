@@ -760,3 +760,5 @@ expose credentials, or change Production before these gates pass.
 
 - The `redline-hq-preview` Vercel project has branch-scoped `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` values for the `preview` branch and selected named feature branches, but not for `main`. Its `SUPABASE_SERVICE_ROLE_KEY` is scoped to `preview` only.
 - The failed Preview-project deployment from `main` is therefore an environment-configuration failure during build-time Supabase client initialization, not evidence of a TypeScript or application compilation defect. The `preview` branch has its own environment values and is the configured Maple Ridge Preview branch. No Vercel environment variables were changed during this audit.
+
+- A fresh full-catalog Production check counted 155 public base tables; RLS is enabled on all 155 (zero public tables with RLS disabled). This confirms table-level RLS is consistently enabled, but it does not mean every policy is correct—the inventory permissive-policy bypass documented above was found despite RLS being enabled.
