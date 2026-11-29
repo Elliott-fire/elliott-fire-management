@@ -290,6 +290,26 @@ with check (
   or public.member_has_app_permission(department_id,'ems_management')
 );
 
+-- Persist department-scoped, reproducible EMS CE report snapshots.
+create table if not exists public.ems_report_snapshots (
+  id uuid primary key default gen_random_uuid(),
+  department_id uuid not null references public.departments(id) on delete cascade,
+  member_id uuid not null references public.members(id) on delete cascade,
+  snapshot_date date not null,
+  snapshot_version text not null default 'ems-ce-v1',
+  snapshot_json jsonb not null,
+  generated_at timestamptz not null default now(),
+  constraint ems_report_snapshots_department_member_date_key
+    unique (department_id,member_id,snapshot_date)
+);
+
+create index if not exists ems_report_snapshots_department_date_idx
+  on public.ems_report_snapshots(department_id,snapshot_date desc);
+
+alter table public.ems_report_snapshots enable row level security;
+revoke all on public.ems_report_snapshots from anon,authenticated;
+grant all on public.ems_report_snapshots to service_role;
+
 -- Protect manual overrides when the server rebuilds automatic allocations.
 create or replace function public.replace_ems_auto_credit_accounting(
   p_department_id uuid,
