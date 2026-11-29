@@ -755,3 +755,8 @@ expose credentials, or change Production before these gates pass.
 
 - The Production EMS track-profile write policy permits either `ems_certification_tracking_management` or `ems_management`. Maple Ridge Preview had drifted back to `ems_management` only, despite the dedicated permission being present and active in its permission catalog. This would make Preview reject users granted only the dedicated EMS certification-tracking permission.
 - Restored the exact Production policy on Maple Ridge Preview using the dedicated permission OR broad EMS-management permission. Re-read both catalogs and confirmed the `USING` and `WITH CHECK` predicates now match exactly. No Production change or member-data change was made.
+
+## Follow-up audit — Maple Ridge Preview deployment configuration (2026-11-29)
+
+- The `redline-hq-preview` Vercel project has branch-scoped `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` values for the `preview` branch and selected named feature branches, but not for `main`. Its `SUPABASE_SERVICE_ROLE_KEY` is scoped to `preview` only.
+- The failed Preview-project deployment from `main` is therefore an environment-configuration failure during build-time Supabase client initialization, not evidence of a TypeScript or application compilation defect. The `preview` branch has its own environment values and is the configured Maple Ridge Preview branch. No Vercel environment variables were changed during this audit.
