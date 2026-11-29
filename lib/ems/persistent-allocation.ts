@@ -225,6 +225,22 @@ function toTrackProfileInput(
   };
 }
 
+function isSourceWithinTrackCycle(
+  source: Pick<AllocationSource, "occurredAt">,
+  profile: EmsTrackProfileInput | null,
+) {
+  if (!profile?.cycleStartDate || !profile.expirationDate) {
+    return false;
+  }
+
+  const occurredAt = getDateKey(source.occurredAt);
+  const cycleStart = getDateKey(profile.cycleStartDate);
+  const cycleEnd = getDateKey(profile.expirationDate);
+
+  return occurredAt !== null && cycleStart !== null && cycleEnd !== null
+    && occurredAt >= cycleStart && occurredAt <= cycleEnd;
+}
+
 function makeSourceKey(sourceType: SourceType, sourceRecordId: string) {
   return `${sourceType}:${sourceRecordId}`;
 }
@@ -279,7 +295,13 @@ export function buildEmsAutoAllocationPlan(input: BuildAllocationPlanInput): Bui
     const iowaComponentId = input.iowaRefs.componentByCode.get("core") ?? null;
 
     for (const source of input.sources) {
-      if (source.needsReview || !input.iowaProfile || !isTopicApplicableToTrack(source.coreTopic, "iowa", input.iowaProfile.level) || source.hours <= 0) {
+      if (
+        source.needsReview ||
+        !input.iowaProfile ||
+        !isSourceWithinTrackCycle(source, input.iowaProfile) ||
+        !isTopicApplicableToTrack(source.coreTopic, "iowa", input.iowaProfile.level) ||
+        source.hours <= 0
+      ) {
         continue;
       }
 
@@ -313,6 +335,7 @@ export function buildEmsAutoAllocationPlan(input: BuildAllocationPlanInput): Bui
 
     const autoCreditableSources = input.sources
       .filter(isAutoCreditableSource)
+      .filter((source) => isSourceWithinTrackCycle(source, input.nremtProfile))
       .filter((source) => isTopicApplicableToTrack(source.coreTopic, "nremt", nremtLevel))
       .sort((left, right) => {
         const leftKey = `${left.occurredAt}-${left.sourceType}-${left.sourceRecordId}`;
