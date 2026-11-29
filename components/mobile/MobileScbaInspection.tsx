@@ -21,7 +21,7 @@ const INSPECTION_STEPS = [
 const INSPECTION_TYPES = ["Daily Inspection", "Post-Fire Inspection", "Post-Training Inspection", "Miscellaneous Use Inspection"] as const;
 
 export default function MobileScbaInspection({ departmentId, memberId, memberName, departmentName, packs, initialError, returnTo, initialPackId }: {
-  departmentId: string; memberId: string; memberName: string; departmentName: string; packs: Pack[]; initialError: string | null; returnTo: string; initialPackId?: string | null;
+  departmentId: string; memberId: string; memberName: string; departmentName: string; packs: Pack[]; initialError: string | null; returnTo: string; initialPackId?: string | null; initialPackId?: string | null;
 }) {
   const router = useRouter();
   const [selected, setSelected] = useState<string[]>(() => initialPackId && packs.some(pack => pack.id === initialPackId) ? [initialPackId] : []);
