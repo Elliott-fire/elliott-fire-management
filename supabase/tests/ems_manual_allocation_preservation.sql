@@ -76,6 +76,10 @@ begin
     raise exception 'Manual allocation was deleted during automatic recalculation.';
   end if;
 
+  -- The function uses transaction-scoped temp tables; clear them between test calls.
+  execute 'drop table if exists pg_temp.tmp_ems_sources';
+  execute 'drop table if exists pg_temp.tmp_ems_allocations';
+
   -- If the source is still present, a matching automatic allocation must not duplicate the manual one.
   perform * from public.replace_ems_auto_credit_accounting(
     v_department_id,v_member_id,v_member_id,
