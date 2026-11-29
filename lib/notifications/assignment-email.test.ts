@@ -243,6 +243,8 @@ beforeEach(() => {
     const path = new URL(typeof input === "string" || input instanceof URL ? input : input.url).pathname;
     const body = JSON.parse(String(init?.body ?? "{}"));
     requests.push({ path, body });
+    if (path === "/rest/v1/rpc/scan_ems_supply_expiration_alerts") return Response.json(0);
+    if (path === "/rest/v1/ems_supply_expiration_alerts") return Response.json([]);
     if (path === "/rest/v1/rpc/scan_operational_certification_emails") {
       return certificationScanError
         ? Response.json({ message: "Synthetic scan failure" }, { status: 500 }) : Response.json(0);
