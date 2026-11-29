@@ -109,10 +109,6 @@ function formatCurrency(value: number | null) {
     : "Not set";
 }
 
-function storageAssetUrl(bucket: string, path: string) {
-  return /^https?:\/\//i.test(path) ? path : supabase.storage.from(bucket).getPublicUrl(path).data.publicUrl;
-}
-
 export default function MobileMaintenance({
   departmentId,
   memberId,
@@ -588,5 +584,26 @@ function DetailSection({ label, value }: { label: string; value: string }) {
 }
 
 function AssetList({ label, paths, bucket }: { label: string; paths: string[]; bucket: string }) {
-  return <section className="mt-4 rounded-2xl border border-white/10 bg-white/[0.03] p-4"><h2 className="text-xs font-black uppercase tracking-[0.16em] text-white/50">{label}</h2>{paths.length ? <div className="mt-3 space-y-2">{paths.map((path, index) => <a key={`${path}-${index}`} href={storageAssetUrl(bucket, path)} target="_blank" rel="noreferrer" className="block rounded-xl border border-white/10 bg-[#080808] px-3 py-3 text-sm font-bold text-white/80">{path}</a>)}</div> : <p className="mt-2 text-sm text-white/45">No {label.toLowerCase()} attached.</p>}</section>;
+  const [signedUrls, setSignedUrls] = useState<Record<string, string>>({});
+
+  useEffect(() => {
+    let isMounted = true;
+    async function loadSignedUrls() {
+      const entries = await Promise.all(paths.map(async (path) => {
+        if (/^https?:\\/\\//i.test(path)) return [path, path] as const;
+        const { data, error } = await supabase.storage.from(bucket).createSignedUrl(path, 60 * 60);
+        return [path, error ? "" : data?.signedUrl ?? ""] as const;
+      }));
+      if (isMounted) setSignedUrls(Object.fromEntries(entries));
+    }
+    void loadSignedUrls();
+    return () => { isMounted = false; };
+  }, [bucket, paths]);
+
+  return <section className="mt-4 rounded-2xl border border-white/10 bg-white/[0.03] p-4"><h2 className="text-xs font-black uppercase tracking-[0.16em] text-white/50">{label}</h2>{paths.length ? <div className="mt-3 space-y-2">{paths.map((path, index) => {
+    const url = signedUrls[path];
+    return url
+      ? <a key={`${path}-${index}`} href={url} target="_blank" rel="noreferrer" className="block rounded-xl border border-white/10 bg-[#080808] px-3 py-3 text-sm font-bold text-white/80">{path}</a>
+      : <p key={`${path}-${index}`} className="rounded-xl border border-white/10 bg-[#080808] px-3 py-3 text-sm text-white/50">{path} · Loading or unavailable</p>;
+  })}</div> : <p className="mt-2 text-sm text-white/45">No {label.toLowerCase()} attached.</p>}</section>;
 }
