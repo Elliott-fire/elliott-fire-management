@@ -67,7 +67,7 @@ test("Iowa CCP and NREMT Paramedic persisted allocations exclude Iowa-only topic
   ] as const;
   const sources = topics.map(([coreTopic, hours]) => ({
     sourceType: "training_event_attendance" as const, sourceRecordId: coreTopic,
-    occurredAt: "2026-01-01", title: coreTopic, hours, categoryId: null,
+    occurredAt: "2098-01-01", title: coreTopic, hours, categoryId: null,
     coreTopic, needsReview: false, providerName: null, courseDefinitionId: null, metadata: {},
   }));
   const input = {
