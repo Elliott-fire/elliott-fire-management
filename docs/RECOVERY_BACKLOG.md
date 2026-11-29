@@ -750,3 +750,8 @@ expose credentials, or change Production before these gates pass.
 - Policy-catalog comparison found 99 expected special-permission write policies across the 33 catalog tables present in each environment. Maple Ridge Preview has all 99 after the correction. Production currently has 93; the six missing entries are INSERT/UPDATE policies for the three gas-monitor calibration tables. The corrective migration recreates these along with the rest of the catalog.
 
 - A Production transaction-scoped regression check applied the proposed PIE constraints temporarily and successfully inserted an `Equipment` assignment with a nonblank `equipment_reference`; the transaction was rolled back. An initial attempt used a PIE item that already had an open assignment and was rejected by the existing one-open-assignment unique index before reaching the check; the retry used an unassigned item and passed.
+
+## Follow-up audit — EMS tracker permission parity (2026-11-29)
+
+- The Production EMS track-profile write policy permits either `ems_certification_tracking_management` or `ems_management`. Maple Ridge Preview had drifted back to `ems_management` only, despite the dedicated permission being present and active in its permission catalog. This would make Preview reject users granted only the dedicated EMS certification-tracking permission.
+- Restored the exact Production policy on Maple Ridge Preview using the dedicated permission OR broad EMS-management permission. Re-read both catalogs and confirmed the `USING` and `WITH CHECK` predicates now match exactly. No Production change or member-data change was made.
