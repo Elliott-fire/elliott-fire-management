@@ -69,6 +69,7 @@ type TrainingEventRow = {
   is_ems_training: boolean;
   ems_core_topic: string | null;
   ems_needs_review: boolean;
+  status?: string | null;
 };
 
 type OutsideSubmissionRow = {
@@ -692,7 +693,7 @@ export default async function MyReadinessPage() {
   if (attendedEventIds.length > 0) {
     const { data: eventsRows, error: eventsError } = await supabase
       .from("training_events")
-      .select("id, title, category_id, starts_at, hours_credit, is_ems_training, ems_core_topic, ems_needs_review")
+      .select("id, title, category_id, starts_at, hours_credit, is_ems_training, ems_core_topic, ems_needs_review, status")
       .eq("department_id", currentMember.departmentId)
       .in("id", attendedEventIds)
       .order("starts_at", { ascending: false });
