@@ -1,4 +1,4 @@
-import { readdirSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 import { spawnSync } from "node:child_process";
 
@@ -33,9 +33,25 @@ if (testFiles.length === 0) {
   throw new Error("No test files were found.");
 }
 
+// Next.js resolves the server-only marker during its server build. Plain Node
+// tests need a no-op marker so server modules can be imported without enabling
+// React's separate react-server export condition (which removes createContext).
+const serverOnlyDir = join(process.cwd(), "node_modules", "server-only");
+if (!existsSync(serverOnlyDir)) {
+  mkdirSync(serverOnlyDir, { recursive: true });
+  writeFileSync(
+    join(serverOnlyDir, "package.json"),
+    JSON.stringify({ name: "server-only", version: "0.0.0", main: "index.js" }),
+  );
+  writeFileSync(
+    join(serverOnlyDir, "index.js"),
+    "// Test-only no-op marker; Next.js enforces server-only in production builds.\\n",
+  );
+}
+
 const result = spawnSync(
   process.execPath,
-  ["--conditions=react-server", "--import", "tsx", "--test", ...testFiles],
+  ["--import", "tsx", "--test", ...testFiles],
   { stdio: "inherit" },
 );
 
