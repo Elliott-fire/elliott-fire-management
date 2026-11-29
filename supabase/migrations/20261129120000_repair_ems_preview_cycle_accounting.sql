@@ -60,7 +60,7 @@ insert into public.ems_requirement_topics (
   department_id,requirement_component_id,topic_code,topic_name,sort_order,
   required_hours,pediatric_applicable,active
 )
-select c.department_id,c.id,t.code,t.name,t.sort_order,t.hours,
+select c.department_id,c.id,t.code,t.name,t.sort_order,req.hours,
   c.component_code='national_component',true
 from all_components c
 join public.ems_requirement_sets rs on rs.id=c.requirement_set_id
