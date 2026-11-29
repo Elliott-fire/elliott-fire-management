@@ -18,6 +18,7 @@ export type EmsEventForProgress = {
   is_ems_training?: boolean | null;
   ems_core_topic?: string | null;
   ems_needs_review?: boolean | null;
+  status?: string | null;
 };
 
 export type EmsOutsideSubmissionForProgress = {
@@ -65,7 +66,7 @@ export function buildEmsTrainingRecords(
   outsideSubmissions: EmsOutsideSubmissionForProgress[],
 ): EmsTrainingRecord[] {
   return [
-    ...events.map((event) => ({
+    ...events.filter((event) => event.status == null || event.status === "completed").map((event) => ({
       id: `event-${event.id}`,
       occurredAt: event.starts_at,
       hours: parseHours(event.hours_credit),
