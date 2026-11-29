@@ -778,7 +778,7 @@ export default async function PersonnelProfilePage({
   if (attendedEventIds.length > 0) {
     const { data: trainingEventsData, error: trainingEventsError } = await supabase
       .from("training_events")
-      .select("id, title, category_id, starts_at, hours_credit, training_type, instructor_name, location, is_ems_training, ems_core_topic, ems_needs_review")
+      .select("id, title, category_id, starts_at, hours_credit, training_type, instructor_name, location, is_ems_training, ems_core_topic, ems_needs_review, status")
       .eq("department_id", currentMember.departmentId)
       .in("id", attendedEventIds)
       .order("starts_at", { ascending: false });
