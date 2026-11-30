@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import {
@@ -75,6 +75,7 @@ export default function ApparatusChecklistWorkspace({
   const [progressState, setProgressState] = useState<ChecklistProgressStateRow[]>(progressRows);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [savingItemId, setSavingItemId] = useState<string | null>(null);
+  const [isSaturday, setIsSaturday] = useState(false);
 
   const statusByItemId = useMemo(() => {
     const map = new Map<string, ApparatusChecklistResultStatus>();
@@ -107,6 +108,19 @@ export default function ApparatusChecklistWorkspace({
   }, [items, progressState]);
 
   const requiredComplete = progress.requiredCount > 0 && progress.completedRequired >= progress.requiredCount;
+
+  useEffect(() => {
+    const saturday = new Date().getDay() === 6;
+    setIsSaturday(saturday);
+    if (saturday) return;
+    const saturdayItems = items.filter((item) => item.sectionName.trim().toLowerCase() === "saturday only");
+    if (!saturdayItems.length) return;
+    const payload = saturdayItems.map((item) => ({ department_id: departmentId, apparatus_id: apparatusId, member_id: currentMemberId, checklist_item_id: item.id, status: "not_applicable" as const, note: null }));
+    void supabase.from("apparatus_inspection_checklist_progress").upsert(payload, { onConflict: "department_id,apparatus_id,member_id,checklist_item_id" }).then(({ error }) => {
+      if (error) { setSaveError(error.message || "Unable to set Saturday-only items to N/A."); return; }
+      setProgressState((current) => { const next = new Map(current.map((row) => [row.checklistItemId, row])); for (const item of saturdayItems) next.set(item.id, { checklistItemId: item.id, status: "not_applicable", note: null }); return Array.from(next.values()); });
+    });
+  }, [items, departmentId, apparatusId, currentMemberId]);
 
   async function saveItemStatus(itemId: string, status: ApparatusChecklistResultStatus) {
     setSaveError(null);
@@ -159,7 +173,7 @@ export default function ApparatusChecklistWorkspace({
       apparatus_id: apparatusId,
       member_id: currentMemberId,
       checklist_item_id: item.id,
-      status: "checked" as const,
+      status: (item.sectionName.trim().toLowerCase() === "saturday only" && !isSaturday ? "not_applicable" : "checked") as ApparatusChecklistResultStatus,
       note: null,
     }));
 
@@ -276,7 +290,8 @@ export default function ApparatusChecklistWorkspace({
 
             <div className="mt-2 space-y-2">
               {group.items.map((item) => {
-                const currentStatus = statusByItemId.get(item.id) ?? null;
+                const saturdayOnly = item.sectionName.trim().toLowerCase() === "saturday only";
+                const currentStatus = saturdayOnly && !isSaturday ? "not_applicable" : statusByItemId.get(item.id) ?? null;
                 const isSaving = savingItemId === item.id;
 
                 return (
@@ -296,7 +311,7 @@ export default function ApparatusChecklistWorkspace({
 
                     <button
                       type="button"
-                      disabled={isSaving || savingItemId === "all"}
+                      disabled={isSaving || savingItemId === "all" || (saturdayOnly && !isSaturday)}
                       aria-label={`${item.itemLabel}: ${getStatusLabel(currentStatus)}. Tap to change status.`}
                       onClick={() => void saveItemStatus(item.id, getNextStatus(currentStatus))}
                       className={`mt-2 min-h-9 w-full rounded-lg border px-3 py-1.5 text-xs font-bold uppercase tracking-wide transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-60 ${currentStatus ? STATUS_STYLES[currentStatus] : "border-white/15 bg-white/[0.03] text-neutral-300"}`}

@@ -92,6 +92,7 @@ export default function MobileApparatusCheck({
   const [helperError, setHelperError] = useState<string | null>(null);
   const [pendingHelperId, setPendingHelperId] = useState<string | null>(null);
   const [savingItemId, setSavingItemId] = useState<string | null>(null);
+  const [isSaturday, setIsSaturday] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isDeficiencyOpen, setIsDeficiencyOpen] = useState(false);
   const [deficiencyItem, setDeficiencyItem] = useState<ChecklistItem | null>(null);
@@ -118,6 +119,19 @@ export default function MobileApparatusCheck({
   const requiredItems = checklistItems.filter((item) => item.isRequired);
   const completedRequired = requiredItems.filter((item) => progress.has(item.id)).length;
   const requiredComplete = !checklistRequired || (requiredItems.length > 0 && completedRequired === requiredItems.length);
+
+  useEffect(() => {
+    const saturday = new Date().getDay() === 6;
+    setIsSaturday(saturday);
+    if (saturday) return;
+    const saturdayItems = checklistItems.filter((item) => item.sectionName.trim().toLowerCase() === "saturday only");
+    if (!saturdayItems.length) return;
+    const payload = saturdayItems.map((item) => ({ department_id: departmentId, apparatus_id: apparatusId, member_id: memberId, checklist_item_id: item.id, status: "not_applicable" as const, note: null }));
+    void supabase.from("apparatus_inspection_checklist_progress").upsert(payload, { onConflict: "department_id,apparatus_id,member_id,checklist_item_id" }).then(({ error: saveError }) => {
+      if (saveError) { setError(saveError.message || "Unable to set Saturday-only items to N/A."); return; }
+      setProgress((current) => { const next = new Map(current); for (const item of saturdayItems) next.set(item.id, "not_applicable"); return next; });
+    });
+  }, [checklistItems, departmentId, apparatusId, memberId]);
   const availableMemberOptions = uniqueParticipants([
     ...availableHelpers,
     ...locallyRemovedHelpers,
@@ -194,7 +208,7 @@ export default function MobileApparatusCheck({
       apparatus_id: apparatusId,
       member_id: memberId,
       checklist_item_id: item.id,
-      status: "checked" as const,
+      status: (item.sectionName.trim().toLowerCase() === "saturday only" && !isSaturday ? "not_applicable" : "checked") as ApparatusChecklistResultStatus,
       note: null,
     }));
 
@@ -410,7 +424,8 @@ export default function MobileApparatusCheck({
               <h2 className="text-base font-black sm:text-lg">{section}</h2>
               <div className="mt-2 grid grid-cols-2 gap-2">
                 {items.sort((left, right) => left.displayOrder - right.displayOrder).map((item) => {
-                  const currentStatus = progress.get(item.id);
+                  const saturdayOnly = item.sectionName.trim().toLowerCase() === "saturday only";
+                  const currentStatus = saturdayOnly && !isSaturday ? "not_applicable" : progress.get(item.id);
                   return (
                     <article key={item.id} className="min-w-0 rounded-lg border border-white/10 bg-[#101010] p-2">
                       <div className="flex min-w-0 items-start justify-between gap-1.5">
@@ -422,7 +437,7 @@ export default function MobileApparatusCheck({
                       </div>
                       <button
                         type="button"
-                        disabled={savingItemId !== null}
+                        disabled={savingItemId !== null || (saturdayOnly && !isSaturday)}
                         aria-label={`${item.itemLabel}: ${currentStatus === "checked" ? "Pass" : currentStatus === "deficiency" ? "Deficiency" : currentStatus === "not_applicable" ? "Not applicable" : "Not marked"}. Tap to change status.`}
                         onClick={() => {
                           const nextStatus: ApparatusChecklistResultStatus =
