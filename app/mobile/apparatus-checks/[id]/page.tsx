@@ -112,9 +112,10 @@ export default async function MobileApparatusCheckPage({ params }: PageProps) {
     isRequired: row.is_required === true || (isSaturdayInDepartmentTimeZone && row.section_name?.trim().toLowerCase() === "saturday only"),
     displayOrder: row.display_order ?? 0,
   }));
-  const initialProgress = ((progressRows ?? []) as Array<{ checklist_item_id: string; status: ApparatusChecklistResultStatus }>).map((row) => ({
+  const initialProgress = ((progressRows ?? []) as Array<{ checklist_item_id: string; status: ApparatusChecklistResultStatus; note: string | null }>).map((row) => ({
     checklistItemId: row.checklist_item_id,
     status: row.status,
+    note: row.note,
   }));
   const departmentMembers = Array.from(
     new Map(
