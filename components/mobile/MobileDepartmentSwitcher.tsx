@@ -38,7 +38,8 @@ export default function MobileDepartmentSwitcher({ onSwitch }: { onSwitch?: () =
     const { data, error: loadError } = await supabase
       .from("members")
       .select("department_id")
-      .eq("auth_user_id", authUserId);
+      .eq("auth_user_id", authUserId)
+      .eq("active", true);
 
     if (loadError) {
       setOptions([]);
