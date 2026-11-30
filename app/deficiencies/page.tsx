@@ -598,7 +598,7 @@ async function fetchModalOptions(departmentId: string) {
 	};
 }
 
-async function fetchDeficiencyStatuses(departmentId: string) {
+async function fetchDeficiencyStatuses() {
 	return supabase
 		.from("deficiency_statuses")
 		.select("*")
@@ -753,7 +753,7 @@ function DeficienciesPageContent() {
 
 		async function loadDeficiencyStatuses() {
 			if (!departmentId) return;
-			const { data, error } = await fetchDeficiencyStatuses(departmentId);
+			const { data, error } = await fetchDeficiencyStatuses();
 
 			if (!isMounted) {
 				return;
