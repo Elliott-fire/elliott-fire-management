@@ -280,6 +280,7 @@ function normalizeOption(record: Record<string, unknown>): SelectOption {
 async function resolveCurrentInventoryApparatusDefault(
   inventoryCategory: string,
   inventoryItemId: string,
+  departmentId: string,
 ): Promise<string | null> {
   if (
     !inventoryItemId ||
@@ -330,6 +331,7 @@ async function resolveCurrentInventoryApparatusDefault(
     const { data, error } = await supabase
       .from("fire_extinguishers")
       .select("location_type, apparatus_id")
+      .eq("department_id", departmentId)
       .eq("id", inventoryItemId)
       .maybeSingle();
 
@@ -439,6 +441,7 @@ async function resolveCurrentInventoryApparatusDefault(
   const { data, error } = await supabase
     .from(tableName)
     .select("assignment_type, apparatus_id")
+    .eq("department_id", departmentId)
     .eq("department_id", departmentId)
     .eq(foreignKeyName, inventoryItemId)
     .is("ended_at", null)
@@ -824,6 +827,11 @@ function ReportDeficiencyPageContent() {
       setIsLoadingOptions(true);
       setErrorMessage(null);
 
+      if (!departmentId) {
+        setErrorMessage("Choose an active department before loading deficiency options.");
+        setIsLoadingOptions(false);
+        return;
+      }
       const [categoriesResult, prioritiesResult, activeApparatusOptions, statusesResult] = await Promise.all([
         supabase.from("deficiency_categories").select("*").order("display_order"),
         supabase.from("deficiency_priorities").select("*").order("display_order"),
@@ -913,7 +921,7 @@ function ReportDeficiencyPageContent() {
           normalizedInventoryCategory === "misc-fire-equipment" ||
           normalizedInventoryCategory === "ems-equipment" ||
           normalizedInventoryCategory === "portable-radios"
-            ? ((await resolveCurrentInventoryApparatusDefault(normalizedInventoryCategory, inventoryItemId)) ?? "")
+            ? ((await resolveCurrentInventoryApparatusDefault(normalizedInventoryCategory, inventoryItemId, departmentId)) ?? "")
             : STATION_SUPPLY_OPTION.id;
 
         await ensureBoundApparatusOption(defaultApparatusId || null);
