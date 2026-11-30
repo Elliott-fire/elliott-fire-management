@@ -45,7 +45,8 @@ export async function POST(request: Request) {
     const { data: membershipRows, error: membershipError } = await supabase
       .from("members")
       .select("department_id")
-      .eq("auth_user_id", authUserId);
+      .eq("auth_user_id", authUserId)
+      .eq("active", true);
 
     if (membershipError) {
       return jsonResponse({ ok: false, error: "Unable to verify department membership." }, 400);
