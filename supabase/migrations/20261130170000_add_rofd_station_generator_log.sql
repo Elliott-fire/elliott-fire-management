@@ -147,3 +147,46 @@ drop trigger if exists trg_require_rofd_generator_log_before_inspection
 create trigger trg_require_rofd_generator_log_before_inspection
 before insert on public.apparatus_inspections
 for each row execute function public.require_rofd_generator_log_before_inspection();
+
+
+create or replace function public.append_rofd_generator_log_to_inspection_history()
+returns trigger
+language plpgsql
+security definer
+set search_path = public, auth, pg_temp
+as $$
+declare
+  v_payload jsonb;
+  v_history_text text;
+begin
+  if new.apparatus_id <> 'e646a5eb-62f0-41cd-9c89-73a521c1548d'::uuid
+     or new.department_id <> '82f50d14-216a-4dd1-80f4-58459dc97b97'::uuid
+     or new.item_label_snapshot <> 'Generator Log'
+     or new.note is null then
+    return new;
+  end if;
+
+  v_payload := new.note::jsonb;
+  v_history_text := format(
+    E'Generator Log\\nDate: %s\\nTime On: %s\\nTime Off: %s\\nDetails: %s\\nFuel Level: %s',
+    v_payload->>'date',
+    v_payload->>'timeOn',
+    v_payload->>'timeOff',
+    v_payload->>'details',
+    v_payload->>'fuelLevel'
+  );
+
+  update public.apparatus_inspections
+  set notes = concat_ws(E'\\n\\n', nullif(btrim(notes), ''), v_history_text)
+  where id = new.inspection_id;
+
+  return new;
+end;
+$$;
+
+drop trigger if exists trg_append_rofd_generator_log_to_inspection_history
+  on public.apparatus_inspection_checklist_results;
+
+create trigger trg_append_rofd_generator_log_to_inspection_history
+after insert on public.apparatus_inspection_checklist_results
+for each row execute function public.append_rofd_generator_log_to_inspection_history();
