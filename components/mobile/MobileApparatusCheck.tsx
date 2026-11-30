@@ -18,6 +18,7 @@ type ChecklistItem = {
 type ProgressRow = {
   checklistItemId: string;
   status: ApparatusChecklistResultStatus;
+  note: string | null;
 };
 
 type Option = { id: string; name: string };
@@ -174,7 +175,7 @@ export default function MobileApparatusCheck({
           member_id: memberId,
           checklist_item_id: item.id,
           status,
-          note: null,
+          note,
         },
         { onConflict: "department_id,apparatus_id,member_id,checklist_item_id" },
       );
