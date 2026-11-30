@@ -163,15 +163,15 @@ export function calculateApparatusChecksBucketScore(input: ApparatusCheckInput, 
     };
   }
 
-  if (!input.lastCompletedAt) {
+  if (!input.lastCompletedAt && !input.scheduledDueAt) {
     return {
       score: 20,
       blockingGap: null as string | null,
     };
   }
 
-  const completedAt = new Date(input.lastCompletedAt);
-  if (Number.isNaN(completedAt.getTime())) {
+  const completedAt = input.lastCompletedAt ? new Date(input.lastCompletedAt) : null;
+  if (!input.scheduledDueAt && (!completedAt || Number.isNaN(completedAt.getTime()))) {
     return {
       score: null as number | null,
       blockingGap: "Invalid apparatus check completion timestamp.",
@@ -180,7 +180,7 @@ export function calculateApparatusChecksBucketScore(input: ApparatusCheckInput, 
 
   const dueAt = input.scheduledDueAt
     ? new Date(`${input.scheduledDueAt}T00:00:00.000Z`)
-    : new Date(completedAt);
+    : new Date(completedAt as Date);
   if (!input.scheduledDueAt) {
     dueAt.setDate(dueAt.getDate() + input.intervalDays);
   }
