@@ -104,11 +104,12 @@ export default async function MobileApparatusCheckPage({ params }: PageProps) {
 
   const options = (rows: OptionRow[] | null | undefined) => (rows ?? []).map((row) => ({ id: row.id, name: row.name ?? row.id }));
   const openStatus = (statusRows ?? []).find((row) => typeof row.name === "string" && row.name.toLowerCase() === "open");
+  const isSaturdayInDepartmentTimeZone = new Intl.DateTimeFormat("en-US", { timeZone: "America/Chicago", weekday: "short" }).format(new Date()) === "Sat";
   const checklistItems = ((itemRows ?? []) as ChecklistRow[]).map((row) => ({
     id: row.id,
     sectionName: row.section_name?.trim() || "General",
     itemLabel: row.item_label?.trim() || "Inspection item",
-    isRequired: row.is_required === true,
+    isRequired: row.is_required === true || (isSaturdayInDepartmentTimeZone && row.section_name?.trim().toLowerCase() === "saturday only"),
     displayOrder: row.display_order ?? 0,
   }));
   const initialProgress = ((progressRows ?? []) as Array<{ checklist_item_id: string; status: ApparatusChecklistResultStatus }>).map((row) => ({
