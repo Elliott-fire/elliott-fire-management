@@ -59,6 +59,7 @@ type DepartmentCheckDefaultRow = {
 type BayScheduleRow = {
   check_weekday: number;
   is_active: boolean;
+  created_at: string;
 };
 
 const BAY_SCHEDULE_TIME_ZONE = "America/Chicago";
@@ -95,6 +96,7 @@ export function getNextBayCheckDueDate(
   inspections: Array<{ created_at: string | null }>,
   scheduledWeekday: number,
   timeZone: string,
+  scheduleCreatedAt: string,
 ) {
   const latestScheduledInspection = inspections.find((inspection) => {
     if (!inspection.created_at) return false;
@@ -110,10 +112,21 @@ export function getNextBayCheckDueDate(
   }
 
   const todayKey = dateKeyInTimeZone(now, timeZone);
-  const todayWeekday = weekdayInTimeZone(now, timeZone);
-  const daysSinceScheduledDay = (todayWeekday - scheduledWeekday + 7) % 7;
-  const previousScheduledDay = addDaysToDateKey(todayKey, -(daysSinceScheduledDay || 7));
-  return addDaysToDateKey(previousScheduledDay, 7);
+  const scheduleStartKey = dateKeyInTimeZone(new Date(scheduleCreatedAt), timeZone);
+  const scheduleStartWeekday = weekdayInTimeZone(new Date(scheduleCreatedAt), timeZone);
+  const daysUntilFirstScheduledDay = (scheduledWeekday - scheduleStartWeekday + 7) % 7;
+  const firstScheduledDay = addDaysToDateKey(scheduleStartKey, daysUntilFirstScheduledDay);
+
+  if (todayKey < firstScheduledDay) {
+    return firstScheduledDay;
+  }
+
+  const elapsedDays = Math.floor(
+    (Date.parse(`${todayKey}T00:00:00.000Z`) -
+      Date.parse(`${firstScheduledDay}T00:00:00.000Z`)) /
+      (24 * 60 * 60 * 1000),
+  );
+  return addDaysToDateKey(firstScheduledDay, Math.floor(elapsedDays / 7) * 7);
 }
 
 type RequirementMethodRow = {
@@ -471,7 +484,7 @@ export async function calculateApparatusReadinessForApparatusId(apparatusId: str
   if (apparatus.include_in_department_readiness !== false && apparatus.bay_schedule_id) {
     const { data: bayScheduleData } = await supabase
       .from("department_bay_schedules")
-      .select("check_weekday, is_active")
+      .select("check_weekday, is_active, created_at")
       .eq("id", apparatus.bay_schedule_id)
       .eq("department_id", apparatus.department_id)
       .eq("is_active", true)
@@ -489,6 +502,7 @@ export async function calculateApparatusReadinessForApparatusId(apparatusId: str
         inspectionRows,
         baySchedule.check_weekday,
         BAY_SCHEDULE_TIME_ZONE,
+        baySchedule.created_at,
       );
     }
   }
