@@ -72,7 +72,7 @@ interface HeaderProps {
 export default function Header({ translucent = false }: HeaderProps) {
   const router = useRouter();
   const pathname = usePathname();
-  const { user, member, signOut, isLoading } = useAuth();
+  const { user, member, department, signOut, isLoading } = useAuth();
   const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
   const [isSigningOut, setIsSigningOut] = useState(false);
   const [isAlertsOpen, setIsAlertsOpen] = useState(false);
@@ -126,6 +126,7 @@ export default function Header({ translucent = false }: HeaderProps) {
     const { data, error } = await supabase
       .from("notifications")
       .select("id, type, title, body, href, read_at, created_at")
+      .eq("department_id", department?.id ?? "")
       .eq("member_id", memberId)
       .order("created_at", { ascending: false })
       .limit(30);
@@ -163,6 +164,7 @@ export default function Header({ translucent = false }: HeaderProps) {
     await supabase
       .from("notifications")
       .update({ read_at: readAt })
+      .eq("department_id", department?.id ?? "")
       .eq("id", notificationId)
       .is("read_at", null);
   }
@@ -185,6 +187,7 @@ export default function Header({ translucent = false }: HeaderProps) {
     await supabase
       .from("notifications")
       .update({ read_at: readAt })
+      .eq("department_id", department?.id ?? "")
       .in("id", unreadIds)
       .is("read_at", null);
   }
