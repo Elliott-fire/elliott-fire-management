@@ -145,7 +145,31 @@ test("C. Apparatus Check overdue progression", () => {
   assert.equal(calculateOverallApparatusReadiness(input).bucketScores.apparatusChecks, 5);
 
   input.apparatusCheck.lastCompletedAt = "2026-08-14T06:00:00.000Z";
-  assert.equal(calculateOverallApparatusReadiness(input).bucketScores.apparatusChecks, 0);
+  assert.equal(calculateOverallApparatusReadiness(input).bucketScores.apparatusChecks, 5);
+});
+
+test("Bay schedules with no inspection history become overdue after their scheduled weekday", () => {
+  const dueAt = getNextBayCheckDueDate(
+    new Date("2026-11-30T18:00:00.000Z"),
+    [],
+    3,
+    "America/Chicago",
+    "2026-10-20T17:26:58.427005Z",
+  );
+
+  assert.equal(dueAt, "2026-11-25");
+
+  const input = buildBaseInput();
+  input.now = new Date("2026-11-30T18:00:00.000Z");
+  input.apparatusCheck = {
+    lastCompletedAt: null,
+    intervalDays: 7,
+    scoreProfile: "daily",
+    scheduledDueAt: dueAt,
+    scheduledTimeZone: "America/Chicago",
+  };
+
+  assert.equal(calculateOverallApparatusReadiness(input).bucketScores.apparatusChecks, 5);
 });
 
 test("C2. Monthly profile overdue progression", () => {
@@ -1567,6 +1591,7 @@ test("Bay weekday cadence ignores an extra inspection recorded on another day", 
     ],
     3,
     "America/Chicago",
+    "2026-10-20T17:26:58.427005Z",
   );
 
   assert.equal(dueAt, "2026-12-02");
@@ -1578,6 +1603,7 @@ test("Bay weekday cadence without history is due on its assigned weekday", () =>
     [],
     3,
     "America/Chicago",
+    "2026-10-20T17:26:58.427005Z",
   );
 
   assert.equal(dueAt, "2026-11-25");
