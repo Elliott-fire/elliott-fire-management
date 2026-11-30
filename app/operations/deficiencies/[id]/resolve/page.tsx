@@ -364,6 +364,7 @@ export default function ResolveDeficiencyPage() {
           const { data: hoseUpdateRow, error: hoseUpdateError } = await supabase
             .from("fire_hose")
             .update({ status: "Ready" })
+            .eq("department_id", departmentId)
             .eq("id", linkedHoseId)
             .select("id, status")
             .single();
@@ -415,7 +416,8 @@ export default function ResolveDeficiencyPage() {
           .select(
             "id, cylinder_number, cylinder_type, status, next_hydrostatic_test_due_date, service_life_end_date",
           )
-          .eq("id", linkedCylinderId)
+          .eq("department_id", departmentId)
+            .eq("id", linkedCylinderId)
           .maybeSingle();
 
         if (cylinderError || !cylinderRow) {
@@ -505,7 +507,8 @@ export default function ResolveDeficiencyPage() {
         const { data: packRow, error: packError } = await supabase
           .from("scba_packs")
           .select("id, status, next_flow_test_due_date")
-          .eq("id", linkedPackId)
+          .eq("department_id", departmentId)
+            .eq("id", linkedPackId)
           .maybeSingle();
 
         if (packError || !packRow) {
@@ -605,7 +608,8 @@ export default function ResolveDeficiencyPage() {
         const { data: equipmentRow, error: equipmentError } = await supabase
           .from("pie_equipment")
           .select("id, status, in_service_date")
-          .eq("id", linkedPieId)
+          .eq("department_id", departmentId)
+            .eq("id", linkedPieId)
           .maybeSingle();
 
         if (equipmentError || !equipmentRow) {
@@ -721,7 +725,8 @@ export default function ResolveDeficiencyPage() {
         const { data: monitorRow, error: monitorError } = await supabase
           .from("gas_monitors")
           .select("id, status")
-          .eq("id", linkedMonitorId)
+          .eq("department_id", departmentId)
+            .eq("id", linkedMonitorId)
           .maybeSingle();
 
         if (monitorError || !monitorRow) {
@@ -837,7 +842,8 @@ export default function ResolveDeficiencyPage() {
         const { data: batteryRow, error: batteryError } = await supabase
           .from("batteries")
           .select("id, status")
-          .eq("id", linkedBatteryId)
+          .eq("department_id", departmentId)
+            .eq("id", linkedBatteryId)
           .maybeSingle();
 
         if (batteryError || !batteryRow) {
@@ -953,7 +959,8 @@ export default function ResolveDeficiencyPage() {
         const { data: cameraRow, error: cameraError } = await supabase
           .from("thermal_imaging_cameras")
           .select("id, status")
-          .eq("id", linkedCameraId)
+          .eq("department_id", departmentId)
+            .eq("id", linkedCameraId)
           .maybeSingle();
 
         if (cameraError || !cameraRow) {
@@ -1069,7 +1076,8 @@ export default function ResolveDeficiencyPage() {
         const { data: ladderRow, error: ladderError } = await supabase
           .from("ground_ladders")
           .select("id, status")
-          .eq("id", linkedLadderId)
+          .eq("department_id", departmentId)
+            .eq("id", linkedLadderId)
           .maybeSingle();
 
         if (ladderError || !ladderRow) {
