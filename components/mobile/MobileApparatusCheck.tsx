@@ -116,22 +116,14 @@ export default function MobileApparatusCheck({
     groups.set(item.sectionName || "General", section);
     return groups;
   }, new Map());
-  const requiredItems = checklistItems.filter((item) => item.isRequired);
+  const requiredItems = checklistItems.filter((item) => item.isRequired || (isSaturday && item.sectionName.trim().toLowerCase() === "saturday only"));
   const completedRequired = requiredItems.filter((item) => progress.has(item.id)).length;
   const requiredComplete = !checklistRequired || (requiredItems.length > 0 && completedRequired === requiredItems.length);
 
   useEffect(() => {
-    const saturday = new Date().getDay() === 6;
-    setIsSaturday(saturday);
-    if (saturday) return;
-    const saturdayItems = checklistItems.filter((item) => item.sectionName.trim().toLowerCase() === "saturday only");
-    if (!saturdayItems.length) return;
-    const payload = saturdayItems.map((item) => ({ department_id: departmentId, apparatus_id: apparatusId, member_id: memberId, checklist_item_id: item.id, status: "not_applicable" as const, note: null }));
-    void supabase.from("apparatus_inspection_checklist_progress").upsert(payload, { onConflict: "department_id,apparatus_id,member_id,checklist_item_id" }).then(({ error: saveError }) => {
-      if (saveError) { setError(saveError.message || "Unable to set Saturday-only items to N/A."); return; }
-      setProgress((current) => { const next = new Map(current); for (const item of saturdayItems) next.set(item.id, "not_applicable"); return next; });
-    });
-  }, [checklistItems, departmentId, apparatusId, memberId]);
+    const weekday = new Intl.DateTimeFormat("en-US", { timeZone: "America/Chicago", weekday: "short" }).format(new Date());
+    setIsSaturday(weekday === "Sat");
+  }, []);
   const availableMemberOptions = uniqueParticipants([
     ...availableHelpers,
     ...locallyRemovedHelpers,
@@ -198,38 +190,20 @@ export default function MobileApparatusCheck({
     }
   }
 
-  async function markAllPass() {
-    if (checklistItems.length === 0) return;
+  function markAllPass() {
+    if (checklistItems.length === 0 || savingItemId !== null) return;
     setError(null);
-    setSavingItemId("all");
-
-    const payload = checklistItems.map((item) => ({
-      department_id: departmentId,
-      apparatus_id: apparatusId,
-      member_id: memberId,
-      checklist_item_id: item.id,
-      status: (item.sectionName.trim().toLowerCase() === "saturday only" && !isSaturday ? "not_applicable" : "checked") as ApparatusChecklistResultStatus,
-      note: null,
-    }));
-
-    const { data, error: saveError } = await supabase
-      .from("apparatus_inspection_checklist_progress")
-      .upsert(payload, { onConflict: "department_id,apparatus_id,member_id,checklist_item_id" })
-      .select("checklist_item_id, status");
-
-    if (saveError) {
-      setError(saveError.message || "Unable to mark all checklist items as pass.");
-    } else if (!data || data.length !== checklistItems.length) {
-      setError("Not all checklist items were saved. Please try again.");
-    } else {
-      setProgress((current) => {
-        const next = new Map(current);
-        for (const row of data) next.set(row.checklist_item_id, row.status as ApparatusChecklistResultStatus);
-        return next;
-      });
+    const applicableItems = checklistItems.filter((item) => isSaturday || item.sectionName.trim().toLowerCase() !== "saturday only");
+    const alreadyAllPass = applicableItems.length > 0 && applicableItems.every((item) => progress.get(item.id) === "checked");
+    if (alreadyAllPass) {
+      setProgress(new Map());
+      return;
     }
-
-    setSavingItemId(null);
+    setProgress((current) => {
+      const next = new Map(current);
+      for (const item of applicableItems) next.set(item.id, "checked");
+      return next;
+    });
   }
 
   async function updateHelper(member: Participant, action: "add" | "remove") {
@@ -415,7 +389,7 @@ export default function MobileApparatusCheck({
         {checklistRequired && isChecklistOpen ? (
           <div className="mt-3 grid gap-3 lg:grid-cols-2">
             <div className="lg:col-span-2 flex justify-end">
-              <button type="button" disabled={savingItemId !== null || checklistItems.length === 0} onClick={() => void markAllPass()} className="min-h-12 rounded-xl border border-emerald-400/40 bg-emerald-500/10 px-4 text-xs font-black uppercase tracking-wide text-emerald-100 disabled:opacity-50">
+              <button type="button" disabled={savingItemId !== null || checklistItems.length === 0} onClick={markAllPass} className="min-h-12 rounded-xl border border-emerald-400/40 bg-emerald-500/10 px-4 text-xs font-black uppercase tracking-wide text-emerald-100 disabled:opacity-50">
                 {"Mark All Pass"}
               </button>
             </div>
