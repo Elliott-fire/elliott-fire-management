@@ -79,3 +79,71 @@ drop trigger if exists trg_capture_rofd_generator_log_result
 create trigger trg_capture_rofd_generator_log_result
 before insert on public.apparatus_inspection_checklist_results
 for each row execute function public.capture_rofd_generator_log_result();
+
+
+create or replace function public.require_rofd_generator_log_before_inspection()
+returns trigger
+language plpgsql
+security definer
+set search_path = public, auth, pg_temp
+as $$
+declare
+  v_item_id uuid;
+  v_note text;
+  v_payload jsonb;
+  v_today text;
+begin
+  if new.apparatus_id <> 'e646a5eb-62f0-41cd-9c89-73a521c1548d'::uuid
+     or new.department_id <> '82f50d14-216a-4dd1-80f4-58459dc97b97'::uuid then
+    return new;
+  end if;
+
+  select id into v_item_id
+  from public.apparatus_inspection_checklist_items
+  where apparatus_id = new.apparatus_id
+    and department_id = new.department_id
+    and item_label = 'Generator Log'
+    and is_active = true
+  limit 1;
+
+  if v_item_id is null then
+    raise exception 'The required Station Generator Log is not configured.';
+  end if;
+
+  select note into v_note
+  from public.apparatus_inspection_checklist_progress
+  where department_id = new.department_id
+    and apparatus_id = new.apparatus_id
+    and member_id = new.member_id
+    and checklist_item_id = v_item_id
+    and status = 'checked';
+
+  if v_note is null then
+    raise exception 'Complete and save the Station Generator Log before passing this inspection.';
+  end if;
+
+  begin
+    v_payload := v_note::jsonb;
+  exception when others then
+    raise exception 'The Station Generator Log entry is invalid. Please complete the form again.';
+  end;
+
+  v_today := to_char(current_timestamp at time zone 'America/Chicago', 'YYYY-MM-DD');
+  if coalesce(v_payload->>'date', '') <> v_today
+     or coalesce(trim(v_payload->>'timeOn'), '') = ''
+     or coalesce(trim(v_payload->>'timeOff'), '') = ''
+     or coalesce(trim(v_payload->>'details'), '') = ''
+     or coalesce(trim(v_payload->>'fuelLevel'), '') = '' then
+    raise exception 'Complete Date, Time On, Time Off, Details (enter N/A if none), and Fuel Level before completing the Station Generator inspection.';
+  end if;
+
+  return new;
+end;
+$$;
+
+drop trigger if exists trg_require_rofd_generator_log_before_inspection
+  on public.apparatus_inspections;
+
+create trigger trg_require_rofd_generator_log_before_inspection
+before insert on public.apparatus_inspections
+for each row execute function public.require_rofd_generator_log_before_inspection();
