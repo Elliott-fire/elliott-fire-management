@@ -586,8 +586,8 @@ async function fetchDeficiencies(departmentId: string) {
 
 async function fetchModalOptions(departmentId: string) {
   const [categoriesResult, prioritiesResult, activeApparatusOptions] = await Promise.all([
-		supabase.from("deficiency_categories").select("*").eq("department_id", departmentId).order("display_order"),
-		supabase.from("deficiency_priorities").select("*").eq("department_id", departmentId).order("display_order"),
+		supabase.from("deficiency_categories").select("*").order("display_order"),
+		supabase.from("deficiency_priorities").select("*").order("display_order"),
 		getActiveApparatusOptions({ departmentId }),
 	]);
 
@@ -602,7 +602,6 @@ async function fetchDeficiencyStatuses(departmentId: string) {
 	return supabase
 		.from("deficiency_statuses")
 		.select("*")
-		.eq("department_id", departmentId)
 		.order("display_order");
 }
 
@@ -781,7 +780,6 @@ function DeficienciesPageContent() {
 				.from("deficiency_statuses")
 				.select("id, name")
 				.eq("name", "Open")
-				.eq("department_id", departmentId)
 				.maybeSingle();
 
 			if (openStatusError) {
