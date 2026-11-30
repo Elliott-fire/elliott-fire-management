@@ -95,7 +95,7 @@ export default function AssignRepairPage() {
     return () => {
       isMounted = false;
     };
-  }, []);
+  }, [departmentId]);
 
   async function handleAssign() {
     if (!departmentId) {
