@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
+import GeneratorLogFields from "@/components/apparatus/GeneratorLogFields";
 import type { ApparatusChecklistResultStatus } from "@/lib/apparatus/checklist";
 
 type ChecklistItem = {
@@ -161,7 +162,7 @@ export default function MobileApparatusCheck({
     syncedParticipantPropsRef.current = nextSignature;
   }, [availableHelpers, helperParticipants, memberId, pendingHelperId, sessionId]);
 
-  async function saveChecklistStatus(item: ChecklistItem, status: ApparatusChecklistResultStatus) {
+  async function saveChecklistStatus(item: ChecklistItem, status: ApparatusChecklistResultStatus, note: string | null = null) {
     setError(null);
     setSavingItemId(item.id);
     const { error: saveError } = await supabase
@@ -409,32 +410,40 @@ export default function MobileApparatusCheck({
                         </div>
                         <span className="shrink-0 text-[10px] font-bold uppercase text-white/45">{currentStatus === "checked" ? "Pass" : currentStatus === "deficiency" ? "Deficiency" : currentStatus === "not_applicable" ? "N/A" : "Open"}</span>
                       </div>
-                      <button
-                        type="button"
-                        disabled={savingItemId !== null || (saturdayOnly && !isSaturday)}
-                        aria-label={`${item.itemLabel}: ${currentStatus === "checked" ? "Pass" : currentStatus === "deficiency" ? "Deficiency" : currentStatus === "not_applicable" ? "Not applicable" : "Not marked"}. Tap to change status.`}
-                        onClick={() => {
-                          const nextStatus: ApparatusChecklistResultStatus =
-                            !currentStatus || currentStatus === "not_applicable"
-                              ? "checked"
-                              : currentStatus === "checked"
-                                ? "deficiency"
-                                : "not_applicable";
-                          void saveChecklistStatus(item, nextStatus);
-                        }}
-                        className={`mt-2 min-h-9 w-full rounded-lg border px-1.5 py-1 text-[10px] font-black uppercase leading-tight tracking-wide transition active:scale-[0.99] disabled:opacity-60 sm:px-2 sm:text-xs ${
-                          currentStatus === "checked"
-                            ? "border-emerald-400/60 bg-emerald-500/20 text-emerald-100"
-                            : currentStatus === "deficiency"
-                              ? "border-amber-400/60 bg-amber-500/20 text-amber-100"
-                              : currentStatus === "not_applicable"
-                                ? "border-sky-400/60 bg-sky-500/20 text-sky-100"
-                                : "border-white/15 bg-white/[0.04] text-white/75"
-                        }`}
-                      >
-                        {currentStatus === "checked" ? "Pass" : currentStatus === "deficiency" ? "Deficiency" : currentStatus === "not_applicable" ? "Not Applicable" : "Tap to Mark"}
-                        {" · Tap to Change"}
-                      </button>
+                      {item.itemLabel.trim().toLowerCase() === "generator log" && apparatusName.trim().toLowerCase() === "station generator" ? (
+                        <GeneratorLogFields
+                          initialNote={initialProgress.find((row) => row.checklistItemId === item.id)?.note ?? null}
+                          saving={savingItemId === item.id}
+                          onSave={(note) => void saveChecklistStatus(item, "checked", note)}
+                        />
+                      ) : (
+                        <button
+                          type="button"
+                          disabled={savingItemId !== null || (saturdayOnly && !isSaturday)}
+                          aria-label={`${item.itemLabel}: ${currentStatus === "checked" ? "Pass" : currentStatus === "deficiency" ? "Deficiency" : currentStatus === "not_applicable" ? "Not applicable" : "Not marked"}. Tap to change status.`}
+                          onClick={() => {
+                            const nextStatus: ApparatusChecklistResultStatus =
+                              !currentStatus || currentStatus === "not_applicable"
+                                ? "checked"
+                                : currentStatus === "checked"
+                                  ? "deficiency"
+                                  : "not_applicable";
+                            void saveChecklistStatus(item, nextStatus);
+                          }}
+                          className={`mt-2 min-h-9 w-full rounded-lg border px-1.5 py-1 text-[10px] font-black uppercase leading-tight tracking-wide transition active:scale-[0.99] disabled:opacity-60 sm:px-2 sm:text-xs ${
+                            currentStatus === "checked"
+                              ? "border-emerald-400/60 bg-emerald-500/20 text-emerald-100"
+                              : currentStatus === "deficiency"
+                                ? "border-amber-400/60 bg-amber-500/20 text-amber-100"
+                                : currentStatus === "not_applicable"
+                                  ? "border-sky-400/60 bg-sky-500/20 text-sky-100"
+                                  : "border-white/15 bg-white/[0.04] text-white/75"
+                          }`}
+                        >
+                          {currentStatus === "checked" ? "Pass" : currentStatus === "deficiency" ? "Deficiency" : currentStatus === "not_applicable" ? "Not Applicable" : "Tap to Mark"}
+                          {" · Tap to Change"}
+                        </button>
+                      )}
                     </article>
                   );
                 })}
