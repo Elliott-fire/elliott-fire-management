@@ -85,7 +85,6 @@ export default function MobileApparatusCheck({
   const [progress, setProgress] = useState(new Map(initialProgress.map((row) => [row.checklistItemId, row.status])));
   const [selectedResult, setSelectedResult] = useState<string | null>(null);
   const [isChecklistOpen, setIsChecklistOpen] = useState(false);
-  const [bulkPassSnapshot, setBulkPassSnapshot] = useState<Map<string, ApparatusChecklistResultStatus | undefined> | null>(null);
   const [bulkPassManualEdits, setBulkPassManualEdits] = useState<Set<string>>(new Set());
   const [currentHelpers, setCurrentHelpers] = useState(() => uniqueParticipants(helperParticipants));
   const [locallyAddedHelperIds, setLocallyAddedHelperIds] = useState<Set<string>>(() => new Set());
@@ -120,6 +119,7 @@ export default function MobileApparatusCheck({
   const requiredItems = checklistItems.filter((item) => item.isRequired);
   const completedRequired = requiredItems.filter((item) => progress.has(item.id)).length;
   const requiredComplete = !checklistRequired || (requiredItems.length > 0 && completedRequired === requiredItems.length);
+  const allItemsPass = checklistItems.length > 0 && checklistItems.every((item) => progress.get(item.id) === "checked");
   const availableMemberOptions = uniqueParticipants([
     ...availableHelpers,
     ...locallyRemovedHelpers,
@@ -191,100 +191,36 @@ export default function MobileApparatusCheck({
 
   async function markAllPass() {
     setError(null);
-    const applicableItems = checklistItems;
     setSavingItemId("all");
 
-    if (bulkPassSnapshot) {
-      const restoreResults = await Promise.all(
-        applicableItems.map((item) => {
-          if (bulkPassManualEdits.has(item.id)) {
-            return Promise.resolve({ error: null });
-          }
-
-          const previousStatus = bulkPassSnapshot.get(item.id);
-          if (previousStatus) {
-            return supabase
-              .from("apparatus_inspection_checklist_progress")
-              .upsert(
-                {
-                  department_id: departmentId,
-                  apparatus_id: apparatusId,
-                  member_id: memberId,
-                  checklist_item_id: item.id,
-                  status: previousStatus,
-                  note: null,
-                },
-                { onConflict: "department_id,apparatus_id,member_id,checklist_item_id" },
-              );
-          }
-
-          return supabase
-            .from("apparatus_inspection_checklist_progress")
-            .delete()
-            .eq("department_id", departmentId)
-            .eq("apparatus_id", apparatusId)
-            .eq("member_id", memberId)
-            .eq("checklist_item_id", item.id)
-            .select("checklist_item_id")
-            .then((result) => ({
-              error: result.error ?? (result.data?.length === 1 ? null : new Error("Checklist progress row was not deleted.")),
-            }));
-        }),
-      );
-      const failedRestore = restoreResults.find((result) => result.error);
-      if (failedRestore?.error) {
-        setError(failedRestore.error.message || "Unable to undo Mark All Pass.");
-      } else {
-        setProgress((current) => {
-          const next = new Map(current);
-          for (const item of applicableItems) {
-            if (!bulkPassManualEdits.has(item.id)) {
-              const previousStatus = bulkPassSnapshot.get(item.id);
-              if (previousStatus) next.set(item.id, previousStatus);
-              else next.delete(item.id);
-            }
-          }
-          return next;
-        });
-        setBulkPassSnapshot(null);
-        setBulkPassManualEdits(new Set());
-      }
-      setSavingItemId(null);
-      return;
-    }
-
-    const snapshot = new Map<string, ApparatusChecklistResultStatus | undefined>();
-    for (const item of applicableItems) {
-      snapshot.set(item.id, progress.get(item.id));
-    }
-    const results = await Promise.all(
-      applicableItems.map((item) =>
-        supabase
-          .from("apparatus_inspection_checklist_progress")
-          .upsert(
-            {
-              department_id: departmentId,
-              apparatus_id: apparatusId,
-              member_id: memberId,
-              checklist_item_id: item.id,
-              status: "checked",
-              note: null,
-            },
-            { onConflict: "department_id,apparatus_id,member_id,checklist_item_id" },
-          ),
-      ),
-    );
-    const failed = results.find((result) => result.error);
-    if (failed?.error) {
-      setError(failed.error.message || "Unable to mark all checklist items as pass.");
-    } else {
-      setProgress((current) => {
+    if (allItemsPass) {
+      const results = await Promise.all(checklistItems.map((item) =>
+        supabase.from("apparatus_inspection_checklist_progress").delete()
+          .eq("department_id", departmentId).eq("apparatus_id", apparatusId)
+          .eq("member_id", memberId).eq("checklist_item_id", item.id)
+          .select("checklist_item_id")
+      ));
+      const failed = results.find((result) => result.error);
+      if (failed?.error) setError(failed.error.message || "Unable to clear all checklist items.");
+      else setProgress((current) => {
         const next = new Map(current);
-        for (const item of applicableItems) next.set(item.id, "checked");
+        for (const item of checklistItems) next.delete(item.id);
         return next;
       });
-      setBulkPassSnapshot(snapshot);
-      setBulkPassManualEdits(new Set());
+    } else {
+      const results = await Promise.all(checklistItems.map((item) =>
+        supabase.from("apparatus_inspection_checklist_progress").upsert({
+          department_id: departmentId, apparatus_id: apparatusId, member_id: memberId,
+          checklist_item_id: item.id, status: "checked", note: null,
+        }, { onConflict: "department_id,apparatus_id,member_id,checklist_item_id" })
+      ));
+      const failed = results.find((result) => result.error);
+      if (failed?.error) setError(failed.error.message || "Unable to mark all checklist items as pass.");
+      else setProgress((current) => {
+        const next = new Map(current);
+        for (const item of checklistItems) next.set(item.id, "checked");
+        return next;
+      });
     }
     setSavingItemId(null);
   }
