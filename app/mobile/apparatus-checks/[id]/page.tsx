@@ -89,7 +89,7 @@ export default async function MobileApparatusCheckPage({ params }: PageProps) {
   const [{ data: setting }, { data: itemRows }, { data: progressRows }, { data: categoryRows }, { data: priorityRows }, { data: statusRows }] = await Promise.all([
     supabase.from("apparatus_inspection_settings").select("require_checklist").eq("department_id", currentMember.departmentId).maybeSingle(),
     supabase.from("apparatus_inspection_checklist_items").select("id, section_name, item_label, is_required, display_order").eq("department_id", currentMember.departmentId).eq("apparatus_id", id).eq("is_active", true).order("display_order", { ascending: true }),
-    supabase.from("apparatus_inspection_checklist_progress").select("checklist_item_id, status").eq("department_id", currentMember.departmentId).eq("apparatus_id", id).eq("member_id", currentMember.id),
+    supabase.from("apparatus_inspection_checklist_progress").select("checklist_item_id, status, note").eq("department_id", currentMember.departmentId).eq("apparatus_id", id).eq("member_id", currentMember.id),
     supabase.from("deficiency_categories").select("id, name").order("display_order", { ascending: true }),
     supabase.from("deficiency_priorities").select("id, name").order("display_order", { ascending: true }),
     supabase.from("deficiency_statuses").select("id, name").order("display_order", { ascending: true }),
