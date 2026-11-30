@@ -8,6 +8,7 @@ import { getActiveApparatusOptions } from "@/lib/database";
 import { MAINTENANCE_TYPE_OPTIONS } from "@/lib/maintenance";
 import { supabase } from "@/lib/supabase";
 import { useMaintenancePermission } from "@/components/maintenance/useMaintenancePermission";
+import { useAuth } from "@/components/auth/AuthProvider";
 
 type MaintenanceRow = {
   id: string;
@@ -109,6 +110,8 @@ function MaintenancePageContent() {
   const [serviceDateTo, setServiceDateTo] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
   const { canPerformMaintenance } = useMaintenancePermission();
+  const { department } = useAuth();
+  const departmentId = department?.id ?? "";
 
   const linkedDeficiencyId = searchParams.get("deficiencyId");
   const shouldAutoOpenCreate = searchParams.get("create") === "1";
@@ -135,10 +138,18 @@ function MaintenancePageContent() {
   async function loadRecords() {
     setIsLoading(true);
     setErrorMessage(null);
+    if (!departmentId) {
+      setRecords([]);
+      setApparatusOptions([]);
+      setApparatusNameById({});
+      setMemberNameById({});
+      setIsLoading(false);
+      return;
+    }
 
     const [activeApparatusOptions, membersResult] = await Promise.all([
-      getActiveApparatusOptions(),
-      supabase.from("members").select("id, first_name, last_name"),
+      getActiveApparatusOptions({ departmentId }),
+      supabase.from("members").select("id, first_name, last_name").eq("department_id", departmentId).eq("active", true),
     ]);
 
     const normalizedApparatus = activeApparatusOptions.map((row) => ({
@@ -170,6 +181,7 @@ function MaintenancePageContent() {
     const recordsResult = await supabase
       .from("maintenance_records")
       .select("id, maintenance_number, apparatus_id, deficiency_id, maintenance_type, completed_by, external_provider_name, service_date, description, notes, cost")
+      .eq("department_id", departmentId)
       .order("service_date", { ascending: false });
 
     const normalizedRecords = (recordsResult.data ?? []).map((row) => {
@@ -211,8 +223,8 @@ function MaintenancePageContent() {
   }
 
   useEffect(() => {
-    loadRecords();
-  }, []);
+    void loadRecords();
+  }, [departmentId]);
 
   const maintenanceTypeOptions = MAINTENANCE_TYPE_OPTIONS;
 
