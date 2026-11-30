@@ -8,6 +8,7 @@ import PageLayout from "@/components/layout/PageLayout";
 import { getActiveApparatusOptions } from "@/lib/database";
 import { shouldMarkCylinderOutOfService } from "@/lib/scba-hydro/deficiency";
 import { supabase } from "@/lib/supabase";
+import { useAuth } from "@/components/auth/AuthProvider";
 
 type SelectOption = {
   id: string;
@@ -415,6 +416,7 @@ async function resolveCurrentInventoryApparatusDefault(
       const { data: apparatusRow, error: apparatusError } = await supabase
         .from("apparatus")
         .select("id, name")
+        .eq("department_id", departmentId)
         .ilike("name", apparatusName)
         .limit(1)
         .maybeSingle();
@@ -437,6 +439,7 @@ async function resolveCurrentInventoryApparatusDefault(
   const { data, error } = await supabase
     .from(tableName)
     .select("assignment_type, apparatus_id")
+    .eq("department_id", departmentId)
     .eq(foreignKeyName, inventoryItemId)
     .is("ended_at", null)
     .order("assigned_at", { ascending: false })
@@ -470,34 +473,17 @@ async function resolveCurrentInventoryApparatusDefault(
   return "";
 }
 
-async function resolveCurrentReporter() {
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  const email = user?.email?.trim();
-  if (!email) {
-    return null;
-  }
-
-  const { data, error } = await supabase
-    .from("members")
-    .select("id")
-    .eq("email", email)
-    .maybeSingle();
-
-  if (error || !data) {
-    return null;
-  }
-
-  const row = data as Record<string, unknown>;
-  const memberId = typeof row.id === "string" ? row.id : "";
-
-  return memberId ? { memberId } : null;
+async function resolveCurrentReporter(memberId: string | null | undefined) {
+  return typeof memberId === "string" && memberId.trim()
+    ? { memberId: memberId.trim() }
+    : null;
 }
 
 function ReportDeficiencyPageContent() {
   const router = useRouter();
+  const { member, department } = useAuth();
+  const departmentId = department?.id ?? (typeof member?.department_id === "string" ? member.department_id : "");
+  const currentMemberId = typeof member?.id === "string" ? member.id : "";
   const searchParams = useSearchParams();
 
   const returnToParam = searchParams.get("returnTo");
@@ -841,7 +827,7 @@ function ReportDeficiencyPageContent() {
       const [categoriesResult, prioritiesResult, activeApparatusOptions, statusesResult] = await Promise.all([
         supabase.from("deficiency_categories").select("*").order("display_order"),
         supabase.from("deficiency_priorities").select("*").order("display_order"),
-        getActiveApparatusOptions(),
+        getActiveApparatusOptions({ departmentId }),
         supabase.from("deficiency_statuses").select("id, name").order("display_order"),
       ]);
 
@@ -978,7 +964,7 @@ function ReportDeficiencyPageContent() {
       return;
     }
 
-    const reporter = await resolveCurrentReporter();
+    const reporter = await resolveCurrentReporter(currentMemberId);
     if (!reporter) {
       setErrorMessage("Unable to determine your Redline HQ member identity.");
       return;
@@ -1172,8 +1158,15 @@ function ReportDeficiencyPageContent() {
     }
 
     const now = new Date().toISOString();
+    if (!departmentId) {
+      setErrorMessage("Choose an active department before submitting a deficiency.");
+      setIsSubmitting(false);
+      return;
+    }
+
     const payload = {
       id: deficiencyId,
+      department_id: departmentId,
       category_id: formState.categoryId,
       priority: formState.priorityId,
       apparatus_id: isPagerDeficiencyLaunch || effectiveApparatusId === STATION_SUPPLY_OPTION.id ? null : effectiveApparatusId,
