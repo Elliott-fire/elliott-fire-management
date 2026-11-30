@@ -75,7 +75,6 @@ export default function ApparatusChecklistWorkspace({
   const [progressState, setProgressState] = useState<ChecklistProgressStateRow[]>(progressRows);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [savingItemId, setSavingItemId] = useState<string | null>(null);
-  const [bulkPassSnapshot, setBulkPassSnapshot] = useState<Map<string, ApparatusChecklistResultStatus | undefined> | null>(null);
   const [bulkPassManualEdits, setBulkPassManualEdits] = useState<Set<string>>(new Set());
 
   const statusByItemId = useMemo(() => {
@@ -109,6 +108,7 @@ export default function ApparatusChecklistWorkspace({
   }, [items, progressState]);
 
   const requiredComplete = progress.requiredCount > 0 && progress.completedRequired >= progress.requiredCount;
+  const allItemsPass = items.length > 0 && items.every((item) => statusByItemId.get(item.id) === "checked");
 
   async function saveItemStatus(itemId: string, status: ApparatusChecklistResultStatus) {
     setSaveError(null);
@@ -158,99 +158,32 @@ export default function ApparatusChecklistWorkspace({
     setSaveError(null);
     setSavingItemId("all");
 
-    if (bulkPassSnapshot) {
-      const restoreResults = await Promise.all(
-        items.map((item) => {
-          if (bulkPassManualEdits.has(item.id)) return Promise.resolve({ error: null });
-
-          const previousStatus = bulkPassSnapshot.get(item.id);
-          if (previousStatus) {
-            return supabase
-              .from("apparatus_inspection_checklist_progress")
-              .upsert(
-                {
-                  department_id: departmentId,
-                  apparatus_id: apparatusId,
-                  member_id: currentMemberId,
-                  checklist_item_id: item.id,
-                  status: previousStatus,
-                  note: null,
-                },
-                { onConflict: "department_id,apparatus_id,member_id,checklist_item_id" },
-              );
-          }
-
-          return supabase
-            .from("apparatus_inspection_checklist_progress")
-            .delete()
-            .eq("department_id", departmentId)
-            .eq("apparatus_id", apparatusId)
-            .eq("member_id", currentMemberId)
-            .eq("checklist_item_id", item.id);
-        }),
-      );
-      const failedRestore = restoreResults.find((result) => result.error);
-      if (failedRestore?.error) {
-        setSaveError(failedRestore.error.message || "Unable to undo Mark All Pass.");
-      } else {
-        setProgressState((current) => {
-          const next = new Map(current.map((row) => [row.checklistItemId, row]));
-          for (const item of items) {
-            if (bulkPassManualEdits.has(item.id)) continue;
-            const previousStatus = bulkPassSnapshot.get(item.id);
-            if (previousStatus) {
-              const existing = next.get(item.id);
-              next.set(item.id, {
-                checklistItemId: item.id,
-                status: previousStatus,
-                note: existing?.note ?? null,
-              });
-            } else {
-              next.delete(item.id);
-            }
-          }
-          return Array.from(next.values());
-        });
-        setBulkPassSnapshot(null);
-        setBulkPassManualEdits(new Set());
+    if (allItemsPass) {
+      const results = await Promise.all(items.map((item) =>
+        supabase.from("apparatus_inspection_checklist_progress").delete()
+          .eq("department_id", departmentId).eq("apparatus_id", apparatusId)
+          .eq("member_id", currentMemberId).eq("checklist_item_id", item.id)
+          .select("checklist_item_id")
+      ));
+      const failed = results.find((result) => result.error);
+      if (failed?.error) setSaveError(failed.error.message || "Unable to clear all checklist items.");
+      else {
+        setProgressState((current) => current.filter((row) => !items.some((item) => item.id === row.checklistItemId)));
       }
-      setSavingItemId(null);
-      return;
-    }
-
-    const snapshot = new Map<string, ApparatusChecklistResultStatus | undefined>();
-    for (const item of items) snapshot.set(item.id, statusByItemId.get(item.id));
-    const results = await Promise.all(
-      items.map((item) =>
-        supabase
-          .from("apparatus_inspection_checklist_progress")
-          .upsert(
-            {
-              department_id: departmentId,
-              apparatus_id: apparatusId,
-              member_id: currentMemberId,
-              checklist_item_id: item.id,
-              status: "checked",
-              note: null,
-            },
-            { onConflict: "department_id,apparatus_id,member_id,checklist_item_id" },
-          ),
-      ),
-    );
-    const failed = results.find((result) => result.error);
-    if (failed?.error) {
-      setSaveError(failed.error.message || "Unable to mark all checklist items as pass.");
     } else {
-      setProgressState((current) => {
+      const results = await Promise.all(items.map((item) =>
+        supabase.from("apparatus_inspection_checklist_progress").upsert({
+          department_id: departmentId, apparatus_id: apparatusId, member_id: currentMemberId,
+          checklist_item_id: item.id, status: "checked", note: null,
+        }, { onConflict: "department_id,apparatus_id,member_id,checklist_item_id" })
+      ));
+      const failed = results.find((result) => result.error);
+      if (failed?.error) setSaveError(failed.error.message || "Unable to mark all checklist items as pass.");
+      else setProgressState((current) => {
         const next = new Map(current.map((row) => [row.checklistItemId, row]));
-        for (const item of items) {
-          const existing = next.get(item.id);
-          next.set(item.id, { checklistItemId: item.id, status: "checked", note: existing?.note ?? null });
-        }
+        for (const item of items) next.set(item.id, { checklistItemId: item.id, status: "checked", note: null });
         return Array.from(next.values());
       });
-      setBulkPassSnapshot(snapshot);
-      setBulkPassManualEdits(new Set());
     }
     setSavingItemId(null);
   }
