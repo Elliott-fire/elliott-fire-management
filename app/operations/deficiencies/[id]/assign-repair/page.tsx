@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import PageLayout from "@/components/layout/PageLayout";
 import { supabase } from "@/lib/supabase";
+import { useAuth } from "@/components/auth/AuthProvider";
 
 type MemberOption = {
   id: string;
@@ -23,6 +24,8 @@ export default function AssignRepairPage() {
   const router = useRouter();
   const params = useParams<{ id: string }>();
   const deficiencyId = params.id;
+  const { member, department } = useAuth();
+  const departmentId = department?.id ?? (typeof member?.department_id === "string" ? member.department_id : "");
 
   const [members, setMembers] = useState<MemberOption[]>([]);
   const [isLoadingMembers, setIsLoadingMembers] = useState(true);
@@ -38,6 +41,12 @@ export default function AssignRepairPage() {
       setIsLoadingMembers(true);
       setMembersError(null);
 
+      if (!departmentId) {
+        setMembersError("Choose an active department first.");
+        setMembers([]);
+        setIsLoadingMembers(false);
+        return;
+      }
       const permissionResult = await supabase.rpc("can_edit_deficiency", { p_deficiency_id: deficiencyId });
       if (!isMounted) {
         return;
@@ -53,6 +62,7 @@ export default function AssignRepairPage() {
       const { data, error } = await supabase
         .from("members")
         .select("id, first_name, last_name")
+        .eq("department_id", departmentId)
         .order("last_name", { ascending: true })
         .order("first_name", { ascending: true });
 
@@ -105,6 +115,7 @@ export default function AssignRepairPage() {
     const updateResult = await supabase
       .from("deficiencies")
       .update({ assigned_to: selectedMemberId })
+      .eq("department_id", departmentId)
       .eq("id", deficiencyId)
       .select("id, assigned_to");
 
