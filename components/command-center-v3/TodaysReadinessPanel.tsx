@@ -8,7 +8,8 @@ import { createSupabaseServerClient } from "@/lib/supabase-server";
 export default async function TodaysReadinessPanel() {
   const supabase = await createSupabaseServerClient();
   const currentMember = await getCurrentMember(supabase);
-  const readinessRows = await getApparatusReadinessList(currentMember?.departmentId ?? null, supabase);
+  const readinessRows = (await getApparatusReadinessList(currentMember?.departmentId ?? null, supabase))
+    .filter((row) => row.apparatus.lifecycle_status !== "archived" && row.apparatus.include_in_department_readiness !== false);
   const scoreRows = readinessRows
     .filter((row) => row.readinessState === "evaluated")
     .map((row) => row.readiness.scorePercent)
