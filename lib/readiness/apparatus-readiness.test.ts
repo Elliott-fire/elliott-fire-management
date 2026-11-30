@@ -145,7 +145,7 @@ test("C. Apparatus Check overdue progression", () => {
   assert.equal(calculateOverallApparatusReadiness(input).bucketScores.apparatusChecks, 5);
 
   input.apparatusCheck.lastCompletedAt = "2026-08-14T06:00:00.000Z";
-  assert.equal(calculateOverallApparatusReadiness(input).bucketScores.apparatusChecks, 5);
+  assert.equal(calculateOverallApparatusReadiness(input).bucketScores.apparatusChecks, 0);
 });
 
 test("Bay schedules with no inspection history become overdue after their scheduled weekday", () => {
