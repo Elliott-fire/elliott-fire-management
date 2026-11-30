@@ -75,6 +75,8 @@ export default function ApparatusChecklistWorkspace({
   const [progressState, setProgressState] = useState<ChecklistProgressStateRow[]>(progressRows);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [savingItemId, setSavingItemId] = useState<string | null>(null);
+  const [bulkPassSnapshot, setBulkPassSnapshot] = useState<Map<string, ApparatusChecklistResultStatus | undefined> | null>(null);
+  const [bulkPassManualEdits, setBulkPassManualEdits] = useState<Set<string>>(new Set());
 
   const statusByItemId = useMemo(() => {
     const map = new Map<string, ApparatusChecklistResultStatus>();
@@ -146,6 +148,110 @@ export default function ApparatusChecklistWorkspace({
       return Array.from(nextById.values());
     });
 
+    if (bulkPassSnapshot) {
+      setBulkPassManualEdits((current) => new Set(current).add(itemId));
+    }
+    setSavingItemId(null);
+  }
+
+  async function markAllPass() {
+    setSaveError(null);
+    setSavingItemId("all");
+
+    if (bulkPassSnapshot) {
+      const restoreResults = await Promise.all(
+        items.map((item) => {
+          if (bulkPassManualEdits.has(item.id)) return Promise.resolve({ error: null });
+
+          const previousStatus = bulkPassSnapshot.get(item.id);
+          if (previousStatus) {
+            return supabase
+              .from("apparatus_inspection_checklist_progress")
+              .upsert(
+                {
+                  department_id: departmentId,
+                  apparatus_id: apparatusId,
+                  member_id: currentMemberId,
+                  checklist_item_id: item.id,
+                  status: previousStatus,
+                  note: null,
+                },
+                { onConflict: "department_id,apparatus_id,member_id,checklist_item_id" },
+              );
+          }
+
+          return supabase
+            .from("apparatus_inspection_checklist_progress")
+            .delete()
+            .eq("department_id", departmentId)
+            .eq("apparatus_id", apparatusId)
+            .eq("member_id", currentMemberId)
+            .eq("checklist_item_id", item.id);
+        }),
+      );
+      const failedRestore = restoreResults.find((result) => result.error);
+      if (failedRestore?.error) {
+        setSaveError(failedRestore.error.message || "Unable to undo Mark All Pass.");
+      } else {
+        setProgressState((current) => {
+          const next = new Map(current.map((row) => [row.checklistItemId, row]));
+          for (const item of items) {
+            if (bulkPassManualEdits.has(item.id)) continue;
+            const previousStatus = bulkPassSnapshot.get(item.id);
+            if (previousStatus) {
+              const existing = next.get(item.id);
+              next.set(item.id, {
+                checklistItemId: item.id,
+                status: previousStatus,
+                note: existing?.note ?? null,
+              });
+            } else {
+              next.delete(item.id);
+            }
+          }
+          return Array.from(next.values());
+        });
+        setBulkPassSnapshot(null);
+        setBulkPassManualEdits(new Set());
+      }
+      setSavingItemId(null);
+      return;
+    }
+
+    const snapshot = new Map<string, ApparatusChecklistResultStatus | undefined>();
+    for (const item of items) snapshot.set(item.id, statusByItemId.get(item.id));
+    const results = await Promise.all(
+      items.map((item) =>
+        supabase
+          .from("apparatus_inspection_checklist_progress")
+          .upsert(
+            {
+              department_id: departmentId,
+              apparatus_id: apparatusId,
+              member_id: currentMemberId,
+              checklist_item_id: item.id,
+              status: "checked",
+              note: null,
+            },
+            { onConflict: "department_id,apparatus_id,member_id,checklist_item_id" },
+          ),
+      ),
+    );
+    const failed = results.find((result) => result.error);
+    if (failed?.error) {
+      setSaveError(failed.error.message || "Unable to mark all checklist items as pass.");
+    } else {
+      setProgressState((current) => {
+        const next = new Map(current.map((row) => [row.checklistItemId, row]));
+        for (const item of items) {
+          const existing = next.get(item.id);
+          next.set(item.id, { checklistItemId: item.id, status: "checked", note: existing?.note ?? null });
+        }
+        return Array.from(next.values());
+      });
+      setBulkPassSnapshot(snapshot);
+      setBulkPassManualEdits(new Set());
+    }
     setSavingItemId(null);
   }
 
@@ -220,7 +326,18 @@ export default function ApparatusChecklistWorkspace({
           </p>
         </div>
       ) : (
-        groupedItems.map((group) => (
+        <>
+          <div className="flex justify-end">
+            <button
+              type="button"
+              disabled={savingItemId !== null || items.length === 0}
+              onClick={() => void markAllPass()}
+              className="min-h-10 rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-4 py-2 text-xs font-bold uppercase tracking-wide text-emerald-100 transition hover:bg-emerald-500/20 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {bulkPassSnapshot ? "Undo Mark All Pass" : "Mark All Pass"}
+            </button>
+          </div>
+          {groupedItems.map((group) => (
           <section key={group.sectionName} className="rounded-2xl border border-neutral-800 bg-[#2E2E2E] p-5">
             <h2 className="text-xl font-bold text-white">{group.sectionName}</h2>
 
@@ -246,7 +363,7 @@ export default function ApparatusChecklistWorkspace({
 
                     <button
                       type="button"
-                      disabled={isSaving}
+                      disabled={isSaving || savingItemId === "all"}
                       aria-label={`${item.itemLabel}: ${getStatusLabel(currentStatus)}. Tap to change status.`}
                       onClick={() => void saveItemStatus(item.id, getNextStatus(currentStatus))}
                       className={`mt-2 min-h-9 w-full rounded-lg border px-3 py-1.5 text-xs font-bold uppercase tracking-wide transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-60 ${currentStatus ? STATUS_STYLES[currentStatus] : "border-white/15 bg-white/[0.03] text-neutral-300"}`}
@@ -258,7 +375,8 @@ export default function ApparatusChecklistWorkspace({
               })}
             </div>
           </section>
-        ))
+          ))}
+        </>
       )}
 
       <div className="flex justify-end pb-2">
