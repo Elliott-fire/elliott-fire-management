@@ -477,19 +477,19 @@ export default function MobileApparatusCheck({
               </button>
             </div>
           {Array.from(groupedItems.entries()).map(([section, items]) => (
-            <section key={section} className="rounded-xl border border-white/10 bg-[#1b1b1b] p-3 sm:p-4">
-              <h2 className="text-xl font-black">{section}</h2>
-              <div className="mt-2 space-y-2">
+            <section key={section} className="rounded-xl border border-white/10 bg-[#1b1b1b] p-2 sm:p-3">
+              <h2 className="text-base font-black sm:text-lg">{section}</h2>
+              <div className="mt-2 grid grid-cols-2 gap-2">
                 {items.sort((left, right) => left.displayOrder - right.displayOrder).map((item) => {
                   const currentStatus = progress.get(item.id);
                   return (
-                    <article key={item.id} className="rounded-lg border border-white/10 bg-[#101010] p-2.5 sm:p-3">
-                      <div className="flex items-start justify-between gap-3">
+                    <article key={item.id} className="min-w-0 rounded-lg border border-white/10 bg-[#101010] p-2">
+                      <div className="flex min-w-0 items-start justify-between gap-1.5">
                         <div>
-                          <p className="text-sm font-bold leading-snug sm:text-base">{item.itemLabel}</p>
-                          {item.isRequired ? <p className="mt-1 text-[11px] font-bold uppercase tracking-[0.15em] text-white/45">Required</p> : null}
+                          <p className="min-w-0 break-words text-xs font-bold leading-snug sm:text-sm">{item.itemLabel}</p>
+                          {item.isRequired ? <p className="mt-1 text-[10px] font-bold uppercase tracking-[0.12em] text-white/45">Required</p> : null}
                         </div>
-                        <span className="text-xs font-bold uppercase text-white/45">{currentStatus === "checked" ? "Pass" : currentStatus === "deficiency" ? "Deficiency" : currentStatus === "not_applicable" ? "N/A" : "Open"}</span>
+                        <span className="shrink-0 text-[10px] font-bold uppercase text-white/45">{currentStatus === "checked" ? "Pass" : currentStatus === "deficiency" ? "Deficiency" : currentStatus === "not_applicable" ? "N/A" : "Open"}</span>
                       </div>
                       <button
                         type="button"
@@ -504,7 +504,7 @@ export default function MobileApparatusCheck({
                                 : "not_applicable";
                           void saveChecklistStatus(item, nextStatus);
                         }}
-                        className={`mt-2 min-h-10 w-full rounded-lg border px-3 py-1.5 text-xs font-black uppercase tracking-wide transition active:scale-[0.99] disabled:opacity-60 ${
+                        className={`mt-2 min-h-9 w-full rounded-lg border px-1.5 py-1 text-[10px] font-black uppercase leading-tight tracking-wide transition active:scale-[0.99] disabled:opacity-60 sm:px-2 sm:text-xs ${
                           currentStatus === "checked"
                             ? "border-emerald-400/60 bg-emerald-500/20 text-emerald-100"
                             : currentStatus === "deficiency"
