@@ -255,7 +255,7 @@ export default function ResolveDeficiencyPage() {
     return () => {
       isMounted = false;
     };
-  }, [deficiencyId]);
+  }, [deficiencyId, departmentId]);
 
   async function handleResolve() {
     if (!resolvedStatusId || !selectedResolvedByMemberId) {
