@@ -158,6 +158,18 @@ export default function AuthProvider({ children }: { children: ReactNode }) {
 	}
 
 	async function signOut() {
+		// Clear the department cookie before ending the auth session. Otherwise a
+		// different person signing in on this browser could inherit a stale
+		// department selection and be blocked from their own department.
+		try {
+			await fetch("/api/auth/set-active-department", {
+				method: "DELETE",
+				cache: "no-store",
+			});
+		} catch (error) {
+			console.error("[auth] unable to clear active department cookie", error);
+		}
+
 		const { error } = await supabase.auth.signOut();
 
 		if (!error) {
