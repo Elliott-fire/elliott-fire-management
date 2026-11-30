@@ -6,7 +6,11 @@ import {
   calculateOverallApparatusReadiness,
   type ApparatusReadinessInput,
 } from "./apparatus-readiness";
-import { ensureApparatusReadinessRowContract, getStatusLabelForReadinessRow } from "./apparatus-readiness-data";
+import {
+  ensureApparatusReadinessRowContract,
+  getNextBayCheckDueDate,
+  getStatusLabelForReadinessRow,
+} from "./apparatus-readiness-data";
 import {
   getApparatusStateAfterDeficiencyResolution,
   getOutOfServiceSourceForInspectionStatus,
@@ -142,6 +146,30 @@ test("C. Apparatus Check overdue progression", () => {
 
   input.apparatusCheck.lastCompletedAt = "2026-08-14T06:00:00.000Z";
   assert.equal(calculateOverallApparatusReadiness(input).bucketScores.apparatusChecks, 0);
+});
+
+test("Bay schedules with no inspection history become overdue after their scheduled weekday", () => {
+  const dueAt = getNextBayCheckDueDate(
+    new Date("2026-11-30T18:00:00.000Z"),
+    [],
+    3,
+    "America/Chicago",
+    "2026-10-20T17:26:58.427005Z",
+  );
+
+  assert.equal(dueAt, "2026-11-25");
+
+  const input = buildBaseInput();
+  input.now = new Date("2026-11-30T18:00:00.000Z");
+  input.apparatusCheck = {
+    lastCompletedAt: null,
+    intervalDays: 7,
+    scoreProfile: "daily",
+    scheduledDueAt: dueAt,
+    scheduledTimeZone: "America/Chicago",
+  };
+
+  assert.equal(calculateOverallApparatusReadiness(input).bucketScores.apparatusChecks, 5);
 });
 
 test("C2. Monthly profile overdue progression", () => {
@@ -1551,4 +1579,84 @@ test("U10. Only one inspection row is produced regardless of helper count (rule 
   assert.equal(oneHelper.inspectionRowsCreated, 1);
   assert.equal(twoHelpers.inspectionRowsCreated, 1);
   assert.equal(twoHelpers.retainedHelperRows, 2);
+});
+
+
+test("Bay weekday cadence ignores an extra inspection recorded on another day", () => {
+  const dueAt = getNextBayCheckDueDate(
+    new Date("2026-11-29T18:00:00.000Z"),
+    [
+      { created_at: "2026-11-28T16:00:00.000Z" }, // Saturday operational check
+      { created_at: "2026-11-25T16:00:00.000Z" }, // Wednesday scheduled check
+    ],
+    3,
+    "America/Chicago",
+    "2026-10-20T17:26:58.427005Z",
+  );
+
+  assert.equal(dueAt, "2026-12-02");
+});
+
+test("Bay weekday cadence without history is due on its assigned weekday", () => {
+  const dueAt = getNextBayCheckDueDate(
+    new Date("2026-11-25T18:00:00.000Z"),
+    [],
+    3,
+    "America/Chicago",
+    "2026-10-20T17:26:58.427005Z",
+  );
+
+  assert.equal(dueAt, "2026-11-25");
+});
+
+test("A scheduled bay check uses its fixed due date even without a prior inspection", () => {
+  const input = buildBaseInput();
+  input.now = new Date("2026-11-25T18:00:00.000Z");
+  input.apparatusCheck = {
+    lastCompletedAt: null,
+    intervalDays: 7,
+    scoreProfile: "daily",
+    scheduledDueAt: "2026-11-25",
+    scheduledTimeZone: "America/Chicago",
+  };
+
+  assert.equal(calculateOverallApparatusReadiness(input).bucketScores.apparatusChecks, 15);
+});
+
+test("An extra Saturday inspection cannot reset a Wednesday bay check's due date", () => {
+  const input = buildBaseInput();
+  input.now = new Date("2026-11-28T18:00:00.000Z");
+  input.apparatusCheck = {
+    lastCompletedAt: null,
+    intervalDays: 7,
+    scoreProfile: "daily",
+    scheduledDueAt: "2026-11-25",
+    scheduledTimeZone: "America/Chicago",
+  };
+
+  assert.equal(calculateOverallApparatusReadiness(input).bucketScores.apparatusChecks, 5);
+});
+
+test("Bay schedules with no inspection history become overdue after their scheduled weekday", () => {
+  const dueAt = getNextBayCheckDueDate(
+    new Date("2026-11-30T18:00:00.000Z"),
+    [],
+    3,
+    "America/Chicago",
+    "2026-10-20T17:26:58.427005Z",
+  );
+
+  assert.equal(dueAt, "2026-11-25");
+
+  const input = buildBaseInput();
+  input.now = new Date("2026-11-30T18:00:00.000Z");
+  input.apparatusCheck = {
+    lastCompletedAt: null,
+    intervalDays: 7,
+    scoreProfile: "daily",
+    scheduledDueAt: dueAt,
+    scheduledTimeZone: "America/Chicago",
+  };
+
+  assert.equal(calculateOverallApparatusReadiness(input).bucketScores.apparatusChecks, 5);
 });

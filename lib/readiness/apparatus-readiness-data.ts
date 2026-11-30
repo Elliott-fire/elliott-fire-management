@@ -12,6 +12,7 @@ type ApparatusRow = {
   name: string;
   type: string | null;
   include_in_department_readiness: boolean | null;
+  bay_schedule_id?: string | null;
   lifecycle_status?: string | null;
   status: string | null;
   last_inspection_at: string | null;
@@ -54,6 +55,82 @@ type DepartmentCheckDefaultRow = {
   effective_start_at: string | null;
   effective_end_at: string | null;
 };
+
+type BayScheduleRow = {
+  check_weekday: number;
+  is_active: boolean;
+  created_at: string;
+};
+
+const BAY_SCHEDULE_TIME_ZONE = "America/Chicago";
+
+function dateKeyInTimeZone(date: Date, timeZone: string) {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(date);
+  const values = Object.fromEntries(parts.map((part) => [part.type, part.value]));
+  return `${values.year}-${values.month}-${values.day}`;
+}
+
+function weekdayInTimeZone(date: Date, timeZone: string) {
+  const weekday = new Intl.DateTimeFormat("en-US", {
+    timeZone,
+    weekday: "short",
+  }).format(date);
+  return ({ Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6, Sun: 7 } as const)[
+    weekday as "Mon" | "Tue" | "Wed" | "Thu" | "Fri" | "Sat" | "Sun"
+  ];
+}
+
+function addDaysToDateKey(dateKey: string, days: number) {
+  const date = new Date(`${dateKey}T00:00:00.000Z`);
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().slice(0, 10);
+}
+
+export function getNextBayCheckDueDate(
+  now: Date,
+  inspections: Array<{ created_at: string | null }>,
+  scheduledWeekday: number,
+  timeZone: string,
+  scheduleCreatedAt: string,
+) {
+  const latestScheduledInspection = inspections.find((inspection) => {
+    if (!inspection.created_at) return false;
+    const inspectedAt = new Date(inspection.created_at);
+    const scheduleStart = new Date(scheduleCreatedAt);
+    return (
+      !Number.isNaN(inspectedAt.getTime()) &&
+      !Number.isNaN(scheduleStart.getTime()) &&
+      inspectedAt.getTime() >= scheduleStart.getTime() &&
+      weekdayInTimeZone(inspectedAt, timeZone) === scheduledWeekday
+    );
+  });
+
+  if (latestScheduledInspection?.created_at) {
+    return addDaysToDateKey(dateKeyInTimeZone(new Date(latestScheduledInspection.created_at), timeZone), 7);
+  }
+
+  const todayKey = dateKeyInTimeZone(now, timeZone);
+  const scheduleStartKey = dateKeyInTimeZone(new Date(scheduleCreatedAt), timeZone);
+  const scheduleStartWeekday = weekdayInTimeZone(new Date(scheduleCreatedAt), timeZone);
+  const daysUntilFirstScheduledDay = (scheduledWeekday - scheduleStartWeekday + 7) % 7;
+  const firstScheduledDay = addDaysToDateKey(scheduleStartKey, daysUntilFirstScheduledDay);
+
+  if (todayKey < firstScheduledDay) {
+    return firstScheduledDay;
+  }
+
+  const elapsedDays = Math.floor(
+    (Date.parse(`${todayKey}T00:00:00.000Z`) -
+      Date.parse(`${firstScheduledDay}T00:00:00.000Z`)) /
+      (24 * 60 * 60 * 1000),
+  );
+  return addDaysToDateKey(firstScheduledDay, Math.floor(elapsedDays / 7) * 7);
+}
 
 type RequirementMethodRow = {
   apparatus_maintenance_requirement_id: string;
@@ -356,7 +433,7 @@ export async function calculateApparatusReadinessForApparatusId(apparatusId: str
 
   const { data: apparatusRowData } = await supabase
     .from("apparatus")
-    .select("id, department_id, name, type, include_in_department_readiness, lifecycle_status, status, last_inspection_at, mileage, engine_hours")
+    .select("id, department_id, name, type, include_in_department_readiness, bay_schedule_id, lifecycle_status, status, last_inspection_at, mileage, engine_hours")
     .eq("id", apparatusId)
     .maybeSingle();
 
@@ -393,13 +470,45 @@ export async function calculateApparatusReadinessForApparatusId(apparatusId: str
     isEffectiveNow(evaluationNow, row.effective_start_at, row.effective_end_at)
   );
 
-  const { data: inspectionData } = await supabase
+  const { data: inspectionRowsData } = await supabase
     .from("apparatus_inspections")
     .select("created_at, mileage, engine_hours")
     .eq("apparatus_id", apparatus.id)
-    .order("created_at", { ascending: false })
-    .limit(1)
-    .maybeSingle();
+    .order("created_at", { ascending: false });
+
+  const inspectionRows = (inspectionRowsData ?? []) as Array<{
+    created_at: string | null;
+    mileage: number | null;
+    engine_hours: number | null;
+  }>;
+  const inspectionData = inspectionRows[0] ?? null;
+
+  let scheduledBayDueAt: string | null = null;
+  if (apparatus.include_in_department_readiness !== false && apparatus.bay_schedule_id) {
+    const { data: bayScheduleData } = await supabase
+      .from("department_bay_schedules")
+      .select("check_weekday, is_active, created_at")
+      .eq("id", apparatus.bay_schedule_id)
+      .eq("department_id", apparatus.department_id)
+      .eq("is_active", true)
+      .maybeSingle();
+
+    const baySchedule = bayScheduleData as BayScheduleRow | null;
+    if (
+      baySchedule?.is_active &&
+      Number.isInteger(baySchedule.check_weekday) &&
+      baySchedule.check_weekday >= 1 &&
+      baySchedule.check_weekday <= 7
+    ) {
+      scheduledBayDueAt = getNextBayCheckDueDate(
+        evaluationNow,
+        inspectionRows,
+        baySchedule.check_weekday,
+        BAY_SCHEDULE_TIME_ZONE,
+        baySchedule.created_at,
+      );
+    }
+  }
 
   const { data: deficienciesData } = await supabase
     .from("deficiencies")
@@ -571,22 +680,30 @@ export async function calculateApparatusReadinessForApparatusId(apparatusId: str
     now: evaluationNow,
     explicitOutOfService: (apparatus.status ?? "").trim().toLowerCase() === "out_of_service",
     apparatusCheck: {
-      lastCompletedAt: inspectionData?.created_at ?? apparatus.last_inspection_at,
-      intervalDays:
-        typeof activeApparatusCheckRequirement?.interval_days === "number"
+      lastCompletedAt: apparatus.include_in_department_readiness === false
+        ? evaluationNow.toISOString()
+        : scheduledBayDueAt
+          ? null
+          : inspectionData?.created_at ?? apparatus.last_inspection_at,
+      intervalDays: apparatus.include_in_department_readiness === false || scheduledBayDueAt
+        ? 7
+        : typeof activeApparatusCheckRequirement?.interval_days === "number"
           ? activeApparatusCheckRequirement.interval_days
           : typeof activeDepartmentCheckDefault?.interval_days === "number"
             ? activeDepartmentCheckDefault.interval_days
-          : null,
-      scoreProfile:
-        activeApparatusCheckRequirement?.score_profile === "daily" ||
-        activeApparatusCheckRequirement?.score_profile === "monthly"
+            : null,
+      scoreProfile: apparatus.include_in_department_readiness === false || scheduledBayDueAt
+        ? "daily"
+        : activeApparatusCheckRequirement?.score_profile === "daily" ||
+            activeApparatusCheckRequirement?.score_profile === "monthly"
           ? activeApparatusCheckRequirement.score_profile
           : activeDepartmentCheckDefault
             ? activeDepartmentCheckDefault.interval_days >= 30
               ? "monthly"
               : "daily"
-          : null,
+            : null,
+      scheduledDueAt: scheduledBayDueAt,
+      scheduledTimeZone: scheduledBayDueAt ? BAY_SCHEDULE_TIME_ZONE : undefined,
     },
     conditionDeficiencies: unresolvedDeficiencies.map((row) => {
       const priorityName = row.priority ? priorityNameById[row.priority] ?? "" : "";
