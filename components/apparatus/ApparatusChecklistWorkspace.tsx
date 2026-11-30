@@ -168,6 +168,11 @@ export default function ApparatusChecklistWorkspace({
         </Link>
       </div>
 
+      <div className="rounded-xl border border-red-500/20 bg-red-500/[0.06] px-4 py-3 text-sm leading-relaxed text-neutral-200">
+        <p className="font-bold text-white">Inspection acknowledgment</p>
+        <p className="mt-1">By marking the checklist items as Pass, you confirm that the apparatus and its listed equipment have been inspected and are in proper working condition and at appropriate operating levels. This includes oil and other fluid levels, fuel, warning and emergency lights, tires, portable equipment, water tanks, SCBA equipment, hose beds, and aerial equipment where applicable. Document any item that is not in proper condition as a deficiency.</p>
+      </div>
+
       <div className="rounded-xl border border-neutral-800 bg-[#2E2E2E] p-3 sm:rounded-2xl sm:p-5">
         <div className="grid gap-4 sm:grid-cols-3">
           <div className="rounded-xl border border-white/10 bg-[#1b1b1b] px-4 py-3">
