@@ -495,6 +495,7 @@ export default async function PersonnelProfilePage({
       .select(
         "id, deficiency_number, description, assigned_to, created_at, reported_at, status_info:deficiency_statuses!fk_deficiencies_status(name, active), priority_info:deficiency_priorities!fk_deficiencies_priority(name)",
       )
+      .eq("department_id", currentMember.departmentId)
       .eq("assigned_to", id),
     supabase
       .from("app_permissions")
