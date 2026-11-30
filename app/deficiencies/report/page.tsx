@@ -1014,7 +1014,7 @@ function ReportDeficiencyPageContent() {
       if (isFireHoseDeficiency && failedHoseIds.length > 0 && failedIndex < failedHoseIds.length - 1) {
         const nextIndex = failedIndex + 1;
         const nextHoseId = failedHoseIds[nextIndex];
-        const nextLabel = await resolveInventoryItemLabelForRoute("fire-hose", nextHoseId, departmentId);
+        const nextLabel = await resolveInventoryItemLabelForRoute("fire-hose", nextHoseId);
         const params = new URLSearchParams();
 
         if (safeReturnTo) {
@@ -1044,7 +1044,7 @@ function ReportDeficiencyPageContent() {
       if (isRopeDeficiency && failedRopeIds.length > 0 && failedIndex < failedRopeIds.length - 1) {
         const nextIndex = failedIndex + 1;
         const nextRopeId = failedRopeIds[nextIndex];
-        const nextLabel = await resolveInventoryItemLabelForRoute("rope", nextRopeId, departmentId);
+        const nextLabel = await resolveInventoryItemLabelForRoute("rope", nextRopeId);
         const params = new URLSearchParams();
 
         if (safeReturnTo) {
@@ -1074,7 +1074,7 @@ function ReportDeficiencyPageContent() {
       if (isGroundLadderDeficiency && failedLadderIds.length > 0 && failedIndex < failedLadderIds.length - 1) {
         const nextIndex = failedIndex + 1;
         const nextLadderId = failedLadderIds[nextIndex];
-        const nextLabel = await resolveInventoryItemLabelForRoute("ground-ladders", nextLadderId, departmentId);
+        const nextLabel = await resolveInventoryItemLabelForRoute("ground-ladders", nextLadderId);
         const params = new URLSearchParams();
 
         if (safeReturnTo) {
@@ -1147,7 +1147,7 @@ function ReportDeficiencyPageContent() {
     }
 
     if (isPagerDeficiencyLaunch && !resolvedInventoryItemLabel) {
-      const resolvedPagerLabel = await resolvePagerInventoryItemLabel(formState.pagerId, departmentId);
+      const resolvedPagerLabel = await resolvePagerInventoryItemLabel(formState.pagerId);
       if (resolvedPagerLabel) {
         setResolvedInventoryItemLabel(resolvedPagerLabel);
       }
