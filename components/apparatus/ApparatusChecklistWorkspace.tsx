@@ -107,7 +107,6 @@ export default function ApparatusChecklistWorkspace({
   }, [items, progressState]);
 
   const requiredComplete = progress.requiredCount > 0 && progress.completedRequired >= progress.requiredCount;
-  const allItemsPass = items.length > 0 && items.every((item) => statusByItemId.get(item.id) === "checked");
 
   async function saveItemStatus(itemId: string, status: ApparatusChecklistResultStatus) {
     setSaveError(null);
@@ -151,36 +150,41 @@ export default function ApparatusChecklistWorkspace({
   }
 
   async function markAllPass() {
+    if (items.length === 0) return;
     setSaveError(null);
     setSavingItemId("all");
 
-    if (allItemsPass) {
-      const results = await Promise.all(items.map((item) =>
-        supabase.from("apparatus_inspection_checklist_progress").delete()
-          .eq("department_id", departmentId).eq("apparatus_id", apparatusId)
-          .eq("member_id", currentMemberId).eq("checklist_item_id", item.id)
-          .select("checklist_item_id")
-      ));
-      const failed = results.find((result) => result.error);
-      if (failed?.error) setSaveError(failed.error.message || "Unable to clear all checklist items.");
-      else {
-        setProgressState((current) => current.filter((row) => !items.some((item) => item.id === row.checklistItemId)));
-      }
+    const payload = items.map((item) => ({
+      department_id: departmentId,
+      apparatus_id: apparatusId,
+      member_id: currentMemberId,
+      checklist_item_id: item.id,
+      status: "checked" as const,
+      note: null,
+    }));
+
+    const { data, error } = await supabase
+      .from("apparatus_inspection_checklist_progress")
+      .upsert(payload, { onConflict: "department_id,apparatus_id,member_id,checklist_item_id" })
+      .select("checklist_item_id, status, note");
+
+    if (error) {
+      setSaveError(error.message || "Unable to mark all checklist items as pass.");
+    } else if (!data || data.length !== items.length) {
+      setSaveError("Not all checklist items were saved. Please try again.");
     } else {
-      const results = await Promise.all(items.map((item) =>
-        supabase.from("apparatus_inspection_checklist_progress").upsert({
-          department_id: departmentId, apparatus_id: apparatusId, member_id: currentMemberId,
-          checklist_item_id: item.id, status: "checked", note: null,
-        }, { onConflict: "department_id,apparatus_id,member_id,checklist_item_id" })
-      ));
-      const failed = results.find((result) => result.error);
-      if (failed?.error) setSaveError(failed.error.message || "Unable to mark all checklist items as pass.");
-      else setProgressState((current) => {
-        const next = new Map(current.map((row) => [row.checklistItemId, row]));
-        for (const item of items) next.set(item.id, { checklistItemId: item.id, status: "checked", note: null });
-        return Array.from(next.values());
+      const savedRows: ChecklistProgressStateRow[] = data.map((row) => ({
+        checklistItemId: row.checklist_item_id,
+        status: row.status as ApparatusChecklistResultStatus,
+        note: row.note,
+      }));
+      setProgressState((current) => {
+        const nextById = new Map(current.map((row) => [row.checklistItemId, row]));
+        for (const row of savedRows) nextById.set(row.checklistItemId, row);
+        return Array.from(nextById.values());
       });
     }
+
     setSavingItemId(null);
   }
 
@@ -263,7 +267,7 @@ export default function ApparatusChecklistWorkspace({
               onClick={() => void markAllPass()}
               className="min-h-10 rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-4 py-2 text-xs font-bold uppercase tracking-wide text-emerald-100 transition hover:bg-emerald-500/20 disabled:cursor-not-allowed disabled:opacity-50"
             >
-              {allItemsPass ? "Clear All Pass" : "Mark All Pass"}
+              {"Mark All Pass"}
             </button>
           </div>
           {groupedItems.map((group) => (

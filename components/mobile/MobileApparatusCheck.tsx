@@ -118,7 +118,6 @@ export default function MobileApparatusCheck({
   const requiredItems = checklistItems.filter((item) => item.isRequired);
   const completedRequired = requiredItems.filter((item) => progress.has(item.id)).length;
   const requiredComplete = !checklistRequired || (requiredItems.length > 0 && completedRequired === requiredItems.length);
-  const allItemsPass = checklistItems.length > 0 && checklistItems.every((item) => progress.get(item.id) === "checked");
   const availableMemberOptions = uniqueParticipants([
     ...availableHelpers,
     ...locallyRemovedHelpers,
@@ -186,38 +185,36 @@ export default function MobileApparatusCheck({
   }
 
   async function markAllPass() {
+    if (checklistItems.length === 0) return;
     setError(null);
     setSavingItemId("all");
 
-    if (allItemsPass) {
-      const results = await Promise.all(checklistItems.map((item) =>
-        supabase.from("apparatus_inspection_checklist_progress").delete()
-          .eq("department_id", departmentId).eq("apparatus_id", apparatusId)
-          .eq("member_id", memberId).eq("checklist_item_id", item.id)
-          .select("checklist_item_id")
-      ));
-      const failed = results.find((result) => result.error);
-      if (failed?.error) setError(failed.error.message || "Unable to clear all checklist items.");
-      else setProgress((current) => {
-        const next = new Map(current);
-        for (const item of checklistItems) next.delete(item.id);
-        return next;
-      });
+    const payload = checklistItems.map((item) => ({
+      department_id: departmentId,
+      apparatus_id: apparatusId,
+      member_id: memberId,
+      checklist_item_id: item.id,
+      status: "checked" as const,
+      note: null,
+    }));
+
+    const { data, error: saveError } = await supabase
+      .from("apparatus_inspection_checklist_progress")
+      .upsert(payload, { onConflict: "department_id,apparatus_id,member_id,checklist_item_id" })
+      .select("checklist_item_id, status");
+
+    if (saveError) {
+      setError(saveError.message || "Unable to mark all checklist items as pass.");
+    } else if (!data || data.length !== checklistItems.length) {
+      setError("Not all checklist items were saved. Please try again.");
     } else {
-      const results = await Promise.all(checklistItems.map((item) =>
-        supabase.from("apparatus_inspection_checklist_progress").upsert({
-          department_id: departmentId, apparatus_id: apparatusId, member_id: memberId,
-          checklist_item_id: item.id, status: "checked", note: null,
-        }, { onConflict: "department_id,apparatus_id,member_id,checklist_item_id" })
-      ));
-      const failed = results.find((result) => result.error);
-      if (failed?.error) setError(failed.error.message || "Unable to mark all checklist items as pass.");
-      else setProgress((current) => {
+      setProgress((current) => {
         const next = new Map(current);
-        for (const item of checklistItems) next.set(item.id, "checked");
+        for (const row of data) next.set(row.checklist_item_id, row.status as ApparatusChecklistResultStatus);
         return next;
       });
     }
+
     setSavingItemId(null);
   }
 
@@ -405,7 +402,7 @@ export default function MobileApparatusCheck({
           <div className="mt-3 grid gap-3 lg:grid-cols-2">
             <div className="lg:col-span-2 flex justify-end">
               <button type="button" disabled={savingItemId !== null || checklistItems.length === 0} onClick={() => void markAllPass()} className="min-h-12 rounded-xl border border-emerald-400/40 bg-emerald-500/10 px-4 text-xs font-black uppercase tracking-wide text-emerald-100 disabled:opacity-50">
-                {allItemsPass ? "Clear All Pass" : "Mark All Pass"}
+                {"Mark All Pass"}
               </button>
             </div>
           {Array.from(groupedItems.entries()).map(([section, items]) => (
@@ -425,7 +422,7 @@ export default function MobileApparatusCheck({
                       </div>
                       <button
                         type="button"
-                        disabled={savingItemId === item.id}
+                        disabled={savingItemId !== null}
                         aria-label={`${item.itemLabel}: ${currentStatus === "checked" ? "Pass" : currentStatus === "deficiency" ? "Deficiency" : currentStatus === "not_applicable" ? "Not applicable" : "Not marked"}. Tap to change status.`}
                         onClick={() => {
                           const nextStatus: ApparatusChecklistResultStatus =
