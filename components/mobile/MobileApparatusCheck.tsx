@@ -461,6 +461,10 @@ export default function MobileApparatusCheck({
                 {isChecklistOpen ? "Close Checklist" : "Open Checklist"}
               </button>
             </div>
+            <div className="mt-3 rounded-xl border border-red-400/20 bg-red-500/[0.06] px-3 py-3 text-sm leading-relaxed text-white/75">
+              <p className="font-black text-white">Inspection acknowledgment</p>
+              <p className="mt-1">By marking the checklist items as Pass, you confirm that the apparatus and its listed equipment have been inspected and are in proper working condition and at appropriate operating levels. This includes oil and other fluid levels, fuel, warning and emergency lights, tires, portable equipment, water tanks, SCBA equipment, hose beds, and aerial equipment where applicable. Document any item that is not in proper condition as a deficiency.</p>
+            </div>
             {!requiredComplete ? <p className="mt-3 text-sm font-semibold text-amber-200">Complete every required item before submitting.</p> : null}
           </section>
         ) : null}
