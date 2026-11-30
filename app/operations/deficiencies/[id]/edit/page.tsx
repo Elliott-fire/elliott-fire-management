@@ -207,7 +207,7 @@ export default function EditDeficiencyPage() {
     return () => {
       isMounted = false;
     };
-  }, [deficiencyId]);
+  }, [deficiencyId, departmentId]);
 
   async function handleSave(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
