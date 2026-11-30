@@ -8,6 +8,7 @@ import {
 } from "@/lib/maintenance";
 import { getActiveApparatusOptions } from "@/lib/database";
 import { supabase } from "@/lib/supabase";
+import { useAuth } from "@/components/auth/AuthProvider";
 
 type SelectOption = {
   id: string;
@@ -186,7 +187,8 @@ export default function MaintenanceFormModal({
   const [isLoadingOptions, setIsLoadingOptions] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [departmentId, setDepartmentId] = useState<string | null>(null);
+  const { department } = useAuth();
+  const departmentId = department?.id ?? null;
   const [apparatusOptions, setApparatusOptions] = useState<SelectOption[]>([]);
   const [memberOptions, setMemberOptions] = useState<SelectOption[]>([]);
   const [serviceSpecifications, setServiceSpecifications] = useState<ServiceSpecificationReference | null>(null);
@@ -229,48 +231,7 @@ export default function MaintenanceFormModal({
     return match?.label ?? "";
   }, [apparatusOptions, formState.apparatusId]);
 
-  useEffect(() => {
-    if (!isOpen || departmentId) {
-      return;
-    }
 
-    let isMounted = true;
-
-    async function loadDepartmentId() {
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
-
-      if (!user) {
-        return;
-      }
-
-      // Resolve the active department server-side; a client-side members lookup by
-      // auth_user_id/email is ambiguous across multiple departments.
-      const response = await fetch("/api/auth/current-member", { cache: "no-store" });
-      const result = (await response.json().catch(() => null)) as {
-        ok?: boolean;
-        member?: { department_id?: string | null } | null;
-      } | null;
-
-      if (!isMounted || !result?.ok) {
-        return;
-      }
-
-      const nextDepartmentId =
-        typeof result.member?.department_id === "string" ? result.member.department_id : null;
-
-      if (nextDepartmentId) {
-        setDepartmentId(nextDepartmentId);
-      }
-    }
-
-    void loadDepartmentId();
-
-    return () => {
-      isMounted = false;
-    };
-  }, [isOpen, departmentId]);
 
   useEffect(() => {
     if (!isOpen) {
