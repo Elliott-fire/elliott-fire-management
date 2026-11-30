@@ -11,6 +11,20 @@ where d.id = i.department_id
   and i.item_label = '141'
   and i.section_name = 'Apparatus';
 
+-- Clear the one stale Red Oak test session and its draft checklist marks.
+with expired_test_session as (
+  update public.apparatus_check_sessions
+  set state = 'expired', expired_at = now(), updated_at = now()
+  where id = 'fd9f6ae2-0fab-4c1d-bf30-d2023f079bda'
+    and state = 'in_progress'
+  returning department_id, apparatus_id, member_id
+)
+delete from public.apparatus_inspection_checklist_progress p
+using expired_test_session s
+where p.department_id = s.department_id
+  and p.apparatus_id = s.apparatus_id
+  and p.member_id = s.member_id;
+
 create or replace function public.get_or_create_apparatus_check_session(
   p_apparatus_id uuid,
   p_existing_session_id uuid default null,
