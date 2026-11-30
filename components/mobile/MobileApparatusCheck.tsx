@@ -85,7 +85,6 @@ export default function MobileApparatusCheck({
   const [progress, setProgress] = useState(new Map(initialProgress.map((row) => [row.checklistItemId, row.status])));
   const [selectedResult, setSelectedResult] = useState<string | null>(null);
   const [isChecklistOpen, setIsChecklistOpen] = useState(false);
-  const [bulkPassManualEdits, setBulkPassManualEdits] = useState<Set<string>>(new Set());
   const [currentHelpers, setCurrentHelpers] = useState(() => uniqueParticipants(helperParticipants));
   const [locallyAddedHelperIds, setLocallyAddedHelperIds] = useState<Set<string>>(() => new Set());
   const [locallyRemovedHelpers, setLocallyRemovedHelpers] = useState<Participant[]>([]);
@@ -179,9 +178,6 @@ export default function MobileApparatusCheck({
       return;
     }
     setProgress((current) => new Map(current).set(item.id, status));
-    if (bulkPassSnapshot) {
-      setBulkPassManualEdits((current) => new Set(current).add(item.id));
-    }
     setSavingItemId(null);
     if (status === "deficiency") {
       setDeficiencyItem(item);
@@ -409,7 +405,7 @@ export default function MobileApparatusCheck({
           <div className="mt-3 grid gap-3 lg:grid-cols-2">
             <div className="lg:col-span-2 flex justify-end">
               <button type="button" disabled={savingItemId !== null || checklistItems.length === 0} onClick={() => void markAllPass()} className="min-h-12 rounded-xl border border-emerald-400/40 bg-emerald-500/10 px-4 text-xs font-black uppercase tracking-wide text-emerald-100 disabled:opacity-50">
-                {bulkPassSnapshot ? "Undo Mark All Pass" : "Mark All Pass"}
+                {allItemsPass ? "Clear All Pass" : "Mark All Pass"}
               </button>
             </div>
           {Array.from(groupedItems.entries()).map(([section, items]) => (
