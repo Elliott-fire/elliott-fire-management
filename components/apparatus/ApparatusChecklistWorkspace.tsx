@@ -33,23 +33,17 @@ type ApparatusChecklistWorkspaceProps = {
   progressRows: ChecklistProgressStateRow[];
 };
 
-const STATUS_BUTTONS: Array<{ value: ApparatusChecklistResultStatus; label: string; className: string }> = [
-  {
-    value: "checked",
-    label: "Pass / Checked",
-    className: "border-emerald-500/35 bg-emerald-500/15 text-emerald-200",
-  },
-  {
-    value: "deficiency",
-    label: "Deficiency / Failed",
-    className: "border-amber-500/35 bg-amber-500/15 text-amber-100",
-  },
-  {
-    value: "not_applicable",
-    label: "Not Applicable",
-    className: "border-sky-500/35 bg-sky-500/15 text-sky-100",
-  },
-];
+const STATUS_STYLES: Record<ApparatusChecklistResultStatus, string> = {
+  checked: "border-emerald-500/50 bg-emerald-500/15 text-emerald-200",
+  deficiency: "border-amber-500/50 bg-amber-500/15 text-amber-100",
+  not_applicable: "border-sky-500/50 bg-sky-500/15 text-sky-100",
+};
+
+function getNextStatus(current: ApparatusChecklistResultStatus | null): ApparatusChecklistResultStatus {
+  if (current === null || current === "not_applicable") return "checked";
+  if (current === "checked") return "deficiency";
+  return "not_applicable";
+}
 
 function getStatusLabel(value: ApparatusChecklistResultStatus | null) {
   if (value === "checked") {
@@ -156,7 +150,7 @@ export default function ApparatusChecklistWorkspace({
   }
 
   return (
-    <div className="mx-auto max-w-4xl space-y-6">
+    <div className="mx-auto max-w-4xl space-y-3 sm:space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <p className="text-xs font-semibold uppercase tracking-[0.18em] text-red-500">Apparatus Check Checklist</p>
@@ -174,7 +168,7 @@ export default function ApparatusChecklistWorkspace({
         </Link>
       </div>
 
-      <div className="rounded-2xl border border-neutral-800 bg-[#2E2E2E] p-5">
+      <div className="rounded-xl border border-neutral-800 bg-[#2E2E2E] p-3 sm:rounded-2xl sm:p-5">
         <div className="grid gap-4 sm:grid-cols-3">
           <div className="rounded-xl border border-white/10 bg-[#1b1b1b] px-4 py-3">
             <p className="text-[11px] uppercase tracking-[0.16em] text-neutral-500">Required Items</p>
@@ -225,16 +219,16 @@ export default function ApparatusChecklistWorkspace({
           <section key={group.sectionName} className="rounded-2xl border border-neutral-800 bg-[#2E2E2E] p-5">
             <h2 className="text-xl font-bold text-white">{group.sectionName}</h2>
 
-            <div className="mt-4 space-y-3">
+            <div className="mt-2 space-y-2">
               {group.items.map((item) => {
                 const currentStatus = statusByItemId.get(item.id) ?? null;
                 const isSaving = savingItemId === item.id;
 
                 return (
-                  <article key={item.id} className="rounded-xl border border-white/10 bg-[#1b1b1b] p-4">
+                  <article key={item.id} className="rounded-lg border border-white/10 bg-[#1b1b1b] p-2.5 sm:rounded-xl sm:p-3">
                     <div className="flex flex-wrap items-start justify-between gap-3">
                       <div>
-                        <p className="text-base font-semibold text-white">{item.itemLabel}</p>
+                        <p className="text-sm font-semibold leading-snug text-white sm:text-base">{item.itemLabel}</p>
                         <p className="mt-1 text-xs uppercase tracking-[0.16em] text-neutral-400">
                           {item.isRequired ? "Required" : "Optional"}
                         </p>
@@ -245,28 +239,15 @@ export default function ApparatusChecklistWorkspace({
                       </span>
                     </div>
 
-                    <div className="mt-3 grid gap-2 sm:grid-cols-3">
-                      {STATUS_BUTTONS.map((button) => {
-                        const isSelected = currentStatus === button.value;
-                        return (
-                          <button
-                            key={button.value}
-                            type="button"
-                            disabled={isSaving}
-                            onClick={() => {
-                              void saveItemStatus(item.id, button.value);
-                            }}
-                            className={`rounded-lg border px-3 py-2 text-xs font-semibold uppercase tracking-[0.12em] transition ${
-                              isSelected
-                                ? button.className
-                                : "border-white/15 bg-white/[0.03] text-neutral-200 hover:bg-white/[0.08]"
-                            } disabled:cursor-not-allowed disabled:opacity-60`}
-                          >
-                            {button.label}
-                          </button>
-                        );
-                      })}
-                    </div>
+                    <button
+                      type="button"
+                      disabled={isSaving}
+                      aria-label={`${item.itemLabel}: ${getStatusLabel(currentStatus)}. Tap to change status.`}
+                      onClick={() => void saveItemStatus(item.id, getNextStatus(currentStatus))}
+                      className={`mt-2 min-h-9 w-full rounded-lg border px-3 py-1.5 text-xs font-bold uppercase tracking-wide transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-60 ${currentStatus ? STATUS_STYLES[currentStatus] : "border-white/15 bg-white/[0.03] text-neutral-300"}`}
+                    >
+                      {currentStatus ? getStatusLabel(currentStatus) : "Tap to Mark"} · Tap to Change
+                    </button>
                   </article>
                 );
               })}

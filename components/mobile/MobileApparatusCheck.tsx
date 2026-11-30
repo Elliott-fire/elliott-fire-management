@@ -466,34 +466,53 @@ export default function MobileApparatusCheck({
         ) : null}
 
         {checklistRequired && isChecklistOpen ? (
-          <div className="mt-5 grid gap-5 lg:grid-cols-2">
+          <div className="mt-3 grid gap-3 lg:grid-cols-2">
             <div className="lg:col-span-2 flex justify-end">
               <button type="button" disabled={savingItemId !== null || checklistItems.length === 0} onClick={() => void markAllPass()} className="min-h-12 rounded-xl border border-emerald-400/40 bg-emerald-500/10 px-4 text-xs font-black uppercase tracking-wide text-emerald-100 disabled:opacity-50">
                 {bulkPassSnapshot ? "Undo Mark All Pass" : "Mark All Pass"}
               </button>
             </div>
           {Array.from(groupedItems.entries()).map(([section, items]) => (
-            <section key={section} className="rounded-2xl border border-white/10 bg-[#1b1b1b] p-4 sm:p-5">
+            <section key={section} className="rounded-xl border border-white/10 bg-[#1b1b1b] p-3 sm:p-4">
               <h2 className="text-xl font-black">{section}</h2>
-              <div className="mt-4 space-y-3">
+              <div className="mt-2 space-y-2">
                 {items.sort((left, right) => left.displayOrder - right.displayOrder).map((item) => {
                   const currentStatus = progress.get(item.id);
                   return (
-                    <article key={item.id} className="rounded-xl border border-white/10 bg-[#101010] p-4">
+                    <article key={item.id} className="rounded-lg border border-white/10 bg-[#101010] p-2.5 sm:p-3">
                       <div className="flex items-start justify-between gap-3">
                         <div>
-                          <p className="text-base font-bold leading-6">{item.itemLabel}</p>
+                          <p className="text-sm font-bold leading-snug sm:text-base">{item.itemLabel}</p>
                           {item.isRequired ? <p className="mt-1 text-[11px] font-bold uppercase tracking-[0.15em] text-white/45">Required</p> : null}
                         </div>
                         <span className="text-xs font-bold uppercase text-white/45">{currentStatus === "checked" ? "Pass" : currentStatus === "deficiency" ? "Deficiency" : currentStatus === "not_applicable" ? "N/A" : "Open"}</span>
                       </div>
-                      <div className="mt-3 grid grid-cols-3 gap-2">
-                        {statusOptions.map((option) => (
-                          <button key={option.value} type="button" disabled={savingItemId === item.id} onClick={() => void saveChecklistStatus(item, option.value)} className={`min-h-14 rounded-lg border px-2 text-[11px] font-black leading-tight tracking-wide transition active:scale-[0.98] ${currentStatus === option.value ? option.tone : "border-white/15 bg-white/[0.04] text-white/75"}`}>
-                            {option.label}
-                          </button>
-                        ))}
-                      </div>
+                      <button
+                        type="button"
+                        disabled={savingItemId === item.id}
+                        aria-label={`${item.itemLabel}: ${currentStatus === "checked" ? "Pass" : currentStatus === "deficiency" ? "Deficiency" : currentStatus === "not_applicable" ? "Not applicable" : "Not marked"}. Tap to change status.`}
+                        onClick={() => {
+                          const nextStatus: ApparatusChecklistResultStatus =
+                            !currentStatus || currentStatus === "not_applicable"
+                              ? "checked"
+                              : currentStatus === "checked"
+                                ? "deficiency"
+                                : "not_applicable";
+                          void saveChecklistStatus(item, nextStatus);
+                        }}
+                        className={`mt-2 min-h-10 w-full rounded-lg border px-3 py-1.5 text-xs font-black uppercase tracking-wide transition active:scale-[0.99] disabled:opacity-60 ${
+                          currentStatus === "checked"
+                            ? "border-emerald-400/60 bg-emerald-500/20 text-emerald-100"
+                            : currentStatus === "deficiency"
+                              ? "border-amber-400/60 bg-amber-500/20 text-amber-100"
+                              : currentStatus === "not_applicable"
+                                ? "border-sky-400/60 bg-sky-500/20 text-sky-100"
+                                : "border-white/15 bg-white/[0.04] text-white/75"
+                        }`}
+                      >
+                        {currentStatus === "checked" ? "Pass" : currentStatus === "deficiency" ? "Deficiency" : currentStatus === "not_applicable" ? "Not Applicable" : "Tap to Mark"}
+                        {" · Tap to Change"}
+                      </button>
                     </article>
                   );
                 })}
