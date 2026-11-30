@@ -359,6 +359,7 @@ async function resolveCurrentInventoryApparatusDefault(
     const { data, error } = await supabase
       .from("misc_fire_equipment")
       .select("location_type, apparatus_id")
+      .eq("department_id", departmentId)
       .eq("id", inventoryItemId)
       .maybeSingle();
 
@@ -386,6 +387,7 @@ async function resolveCurrentInventoryApparatusDefault(
     const { data, error } = await supabase
       .from("ems_equipment")
       .select("location")
+      .eq("department_id", departmentId)
       .eq("id", inventoryItemId)
       .maybeSingle();
 
@@ -441,7 +443,6 @@ async function resolveCurrentInventoryApparatusDefault(
   const { data, error } = await supabase
     .from(tableName)
     .select("assignment_type, apparatus_id")
-    .eq("department_id", departmentId)
     .eq("department_id", departmentId)
     .eq(foreignKeyName, inventoryItemId)
     .is("ended_at", null)
