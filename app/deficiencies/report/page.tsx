@@ -739,7 +739,7 @@ function ReportDeficiencyPageContent() {
       photo: null,
       apparatusId: current.apparatusId || STATION_SUPPLY_OPTION.id,
     }));
-  }, [isInventoryDeficiencyLaunch, normalizedInventoryCategory, inventoryItemId]);
+  }, [isInventoryDeficiencyLaunch, normalizedInventoryCategory, inventoryItemId, departmentId]);
 
   const resolvePagerInventoryItemLabel = async (pagerId: string): Promise<string> => {
     if (!pagerId) {
@@ -749,6 +749,7 @@ function ReportDeficiencyPageContent() {
     const { data, error } = await supabase
       .from("pagers")
       .select("pager_number")
+      .eq("department_id", departmentId)
       .eq("id", pagerId)
       .maybeSingle();
 
@@ -779,6 +780,7 @@ function ReportDeficiencyPageContent() {
     const { data, error } = await supabase
       .from(config.table)
       .select(`${config.column}${config.fallbackColumn ? `, ${config.fallbackColumn}` : ""}`)
+      .eq("department_id", departmentId)
       .eq("id", itemId)
       .maybeSingle();
 
@@ -881,6 +883,7 @@ function ReportDeficiencyPageContent() {
         const { data } = await supabase
           .from("apparatus")
           .select("id, name")
+          .eq("department_id", departmentId)
           .eq("id", normalizedId)
           .maybeSingle();
 
@@ -932,6 +935,7 @@ function ReportDeficiencyPageContent() {
           const { data: pagerRows } = await supabase
             .from("pagers")
             .select("id, pager_number")
+            .eq("department_id", departmentId)
             .order("pager_number", { ascending: true });
           setPagerOptions(
             (pagerRows ?? []).map((row) => ({
@@ -963,7 +967,7 @@ function ReportDeficiencyPageContent() {
     return () => {
       isMounted = false;
     };
-  }, [isInventoryDeficiencyLaunch, normalizedInventoryCategory]);
+  }, [isInventoryDeficiencyLaunch, normalizedInventoryCategory, departmentId]);
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -1010,7 +1014,7 @@ function ReportDeficiencyPageContent() {
       if (isFireHoseDeficiency && failedHoseIds.length > 0 && failedIndex < failedHoseIds.length - 1) {
         const nextIndex = failedIndex + 1;
         const nextHoseId = failedHoseIds[nextIndex];
-        const nextLabel = await resolveInventoryItemLabelForRoute("fire-hose", nextHoseId);
+        const nextLabel = await resolveInventoryItemLabelForRoute("fire-hose", nextHoseId, departmentId);
         const params = new URLSearchParams();
 
         if (safeReturnTo) {
@@ -1040,7 +1044,7 @@ function ReportDeficiencyPageContent() {
       if (isRopeDeficiency && failedRopeIds.length > 0 && failedIndex < failedRopeIds.length - 1) {
         const nextIndex = failedIndex + 1;
         const nextRopeId = failedRopeIds[nextIndex];
-        const nextLabel = await resolveInventoryItemLabelForRoute("rope", nextRopeId);
+        const nextLabel = await resolveInventoryItemLabelForRoute("rope", nextRopeId, departmentId);
         const params = new URLSearchParams();
 
         if (safeReturnTo) {
@@ -1070,7 +1074,7 @@ function ReportDeficiencyPageContent() {
       if (isGroundLadderDeficiency && failedLadderIds.length > 0 && failedIndex < failedLadderIds.length - 1) {
         const nextIndex = failedIndex + 1;
         const nextLadderId = failedLadderIds[nextIndex];
-        const nextLabel = await resolveInventoryItemLabelForRoute("ground-ladders", nextLadderId);
+        const nextLabel = await resolveInventoryItemLabelForRoute("ground-ladders", nextLadderId, departmentId);
         const params = new URLSearchParams();
 
         if (safeReturnTo) {
@@ -1143,7 +1147,7 @@ function ReportDeficiencyPageContent() {
     }
 
     if (isPagerDeficiencyLaunch && !resolvedInventoryItemLabel) {
-      const resolvedPagerLabel = await resolvePagerInventoryItemLabel(formState.pagerId);
+      const resolvedPagerLabel = await resolvePagerInventoryItemLabel(formState.pagerId, departmentId);
       if (resolvedPagerLabel) {
         setResolvedInventoryItemLabel(resolvedPagerLabel);
       }
