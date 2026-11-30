@@ -43,6 +43,7 @@ export async function getCurrentMember(
     .from("members")
     .select("id, department_id, first_name, last_name, role")
     .eq("auth_user_id", authUserId)
+    .eq("active", true)
     .order("department_id", { ascending: true });
 
   if (error) return null;
