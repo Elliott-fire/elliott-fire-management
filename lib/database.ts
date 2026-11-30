@@ -14,8 +14,8 @@ export type ArchivedApparatusRow = {
   lifecycle_status: "active" | "archived" | null;
 };
 
-async function getOpenDeficiencyStatusId() {
-  const { data, error } = await supabase
+async function getOpenDeficiencyStatusId(client: SupabaseClient = supabase) {
+  const { data, error } = await client
     .from("deficiency_statuses")
     .select("id, name")
     .order("display_order", { ascending: true });
@@ -127,18 +127,21 @@ export async function getArchivedApparatus(
   }));
 }
 
-export async function getOpenDeficiencyCountsByApparatusIds(apparatusIds: string[]) {
+export async function getOpenDeficiencyCountsByApparatusIds(
+  apparatusIds: string[],
+  client: SupabaseClient = supabase,
+) {
   if (apparatusIds.length === 0) {
     return {};
   }
 
-  const openStatusId = await getOpenDeficiencyStatusId();
+  const openStatusId = await getOpenDeficiencyStatusId(client);
 
   if (!openStatusId) {
     return {};
   }
 
-  const { data, error } = await supabase
+  const { data, error } = await client
     .from("deficiencies")
     .select("apparatus_id")
     .eq("status", openStatusId)
