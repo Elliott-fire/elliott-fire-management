@@ -168,7 +168,7 @@ begin
 
   v_payload := new.note::jsonb;
   v_history_text := format(
-    E'Generator Log\\nDate: %s\\nTime On: %s\\nTime Off: %s\\nDetails: %s\\nFuel Level: %s',
+    E'Generator Log\nDate: %s\nTime On: %s\nTime Off: %s\nDetails: %s\nFuel Level: %s',
     v_payload->>'date',
     v_payload->>'timeOn',
     v_payload->>'timeOff',
@@ -177,7 +177,7 @@ begin
   );
 
   update public.apparatus_inspections
-  set notes = concat_ws(E'\\n\\n', nullif(btrim(notes), ''), v_history_text)
+  set notes = concat_ws(E'\n\n', nullif(btrim(notes), ''), v_history_text)
   where id = new.inspection_id;
 
   return new;
