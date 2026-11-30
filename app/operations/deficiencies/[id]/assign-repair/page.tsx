@@ -98,6 +98,10 @@ export default function AssignRepairPage() {
   }, []);
 
   async function handleAssign() {
+    if (!departmentId) {
+      setAssignError("Choose an active department first.");
+      return;
+    }
     if (!selectedMemberId) {
       setAssignError("Select a member before assigning.");
       return;
