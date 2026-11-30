@@ -102,7 +102,7 @@ export default function ApparatusChecklistWorkspace({
 
   const progress = useMemo(() => {
     return getChecklistProgress(
-      items.map((item) => ({ id: item.id, isRequired: item.isRequired })),
+      items.map((item) => ({ id: item.id, isRequired: item.isRequired || (isSaturday && item.sectionName.trim().toLowerCase() === "saturday only") })),
       progressState,
     );
   }, [items, progressState]);
@@ -110,17 +110,9 @@ export default function ApparatusChecklistWorkspace({
   const requiredComplete = progress.requiredCount > 0 && progress.completedRequired >= progress.requiredCount;
 
   useEffect(() => {
-    const saturday = new Date().getDay() === 6;
-    setIsSaturday(saturday);
-    if (saturday) return;
-    const saturdayItems = items.filter((item) => item.sectionName.trim().toLowerCase() === "saturday only");
-    if (!saturdayItems.length) return;
-    const payload = saturdayItems.map((item) => ({ department_id: departmentId, apparatus_id: apparatusId, member_id: currentMemberId, checklist_item_id: item.id, status: "not_applicable" as const, note: null }));
-    void supabase.from("apparatus_inspection_checklist_progress").upsert(payload, { onConflict: "department_id,apparatus_id,member_id,checklist_item_id" }).then(({ error }) => {
-      if (error) { setSaveError(error.message || "Unable to set Saturday-only items to N/A."); return; }
-      setProgressState((current) => { const next = new Map(current.map((row) => [row.checklistItemId, row])); for (const item of saturdayItems) next.set(item.id, { checklistItemId: item.id, status: "not_applicable", note: null }); return Array.from(next.values()); });
-    });
-  }, [items, departmentId, apparatusId, currentMemberId]);
+    const weekday = new Intl.DateTimeFormat("en-US", { timeZone: "America/Chicago", weekday: "short" }).format(new Date());
+    setIsSaturday(weekday === "Sat");
+  }, []);
 
   async function saveItemStatus(itemId: string, status: ApparatusChecklistResultStatus) {
     setSaveError(null);
@@ -163,43 +155,20 @@ export default function ApparatusChecklistWorkspace({
     setSavingItemId(null);
   }
 
-  async function markAllPass() {
-    if (items.length === 0) return;
+  function markAllPass() {
+    if (items.length === 0 || savingItemId !== null) return;
     setSaveError(null);
-    setSavingItemId("all");
-
-    const payload = items.map((item) => ({
-      department_id: departmentId,
-      apparatus_id: apparatusId,
-      member_id: currentMemberId,
-      checklist_item_id: item.id,
-      status: (item.sectionName.trim().toLowerCase() === "saturday only" && !isSaturday ? "not_applicable" : "checked") as ApparatusChecklistResultStatus,
-      note: null,
-    }));
-
-    const { data, error } = await supabase
-      .from("apparatus_inspection_checklist_progress")
-      .upsert(payload, { onConflict: "department_id,apparatus_id,member_id,checklist_item_id" })
-      .select("checklist_item_id, status, note");
-
-    if (error) {
-      setSaveError(error.message || "Unable to mark all checklist items as pass.");
-    } else if (!data || data.length !== items.length) {
-      setSaveError("Not all checklist items were saved. Please try again.");
-    } else {
-      const savedRows: ChecklistProgressStateRow[] = data.map((row) => ({
-        checklistItemId: row.checklist_item_id,
-        status: row.status as ApparatusChecklistResultStatus,
-        note: row.note,
-      }));
-      setProgressState((current) => {
-        const nextById = new Map(current.map((row) => [row.checklistItemId, row]));
-        for (const row of savedRows) nextById.set(row.checklistItemId, row);
-        return Array.from(nextById.values());
-      });
+    const applicableItems = items.filter((item) => isSaturday || item.sectionName.trim().toLowerCase() !== "saturday only");
+    const alreadyAllPass = applicableItems.length > 0 && applicableItems.every((item) => statusByItemId.get(item.id) === "checked");
+    if (alreadyAllPass) {
+      setProgressState([]);
+      return;
     }
-
-    setSavingItemId(null);
+    setProgressState((current) => {
+      const nextById = new Map(current.map((row) => [row.checklistItemId, row]));
+      for (const item of applicableItems) nextById.set(item.id, { checklistItemId: item.id, status: "checked", note: null });
+      return Array.from(nextById.values());
+    });
   }
 
   return (
@@ -278,7 +247,7 @@ export default function ApparatusChecklistWorkspace({
             <button
               type="button"
               disabled={savingItemId !== null || items.length === 0}
-              onClick={() => void markAllPass()}
+              onClick={markAllPass}
               className="min-h-10 rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-4 py-2 text-xs font-bold uppercase tracking-wide text-emerald-100 transition hover:bg-emerald-500/20 disabled:cursor-not-allowed disabled:opacity-50"
             >
               {"Mark All Pass"}
