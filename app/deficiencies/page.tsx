@@ -7,6 +7,7 @@ import { getActiveApparatusOptions } from "@/lib/database";
 import { deficiencyReportedOrder } from "@/lib/deficiencies/list-order";
 import { supabase } from "@/lib/supabase";
 import PageLayout from "@/components/layout/PageLayout";
+import { useAuth } from "@/components/auth/AuthProvider";
 
 type Deficiency = {
 	id: string;
@@ -155,30 +156,10 @@ function normalizeApparatusOption(record: Record<string, unknown>): ApparatusOpt
 	return { id, name };
 }
 
-async function resolveCurrentReporter() {
-	const {
-		data: { user },
-	} = await supabase.auth.getUser();
-
-	const email = user?.email?.trim();
-	if (!email) {
-		return null;
-	}
-
-	const { data, error } = await supabase
-		.from("members")
-		.select("id")
-		.eq("email", email)
-		.maybeSingle();
-
-	if (error || !data) {
-		return null;
-	}
-
-	const row = data as Record<string, unknown>;
-	const memberId = typeof row.id === "string" ? row.id : "";
-
-	return memberId ? { memberId } : null;
+async function resolveCurrentReporter(memberId: string | null | undefined) {
+	return typeof memberId === "string" && memberId.trim()
+		? { memberId: memberId.trim() }
+		: null;
 }
 
 function normalizeDeficiencyRelation(value: unknown): { name: string | null } | null {
@@ -583,12 +564,13 @@ function getDeficiencyEquipmentCategoryLabel(deficiency: Deficiency) {
 
 type DeficiencyStatusFilter = "all" | "open" | "in progress" | "resolved";
 
-async function fetchDeficiencies() {
+async function fetchDeficiencies(departmentId: string) {
 	const result = await supabase
 		.from("deficiencies")
 		.select(
 			"id, deficiency_number, description, reported_at, fire_hose_id, scba_cylinder_id, scba_pack_id, pager_id, pie_equipment_id, ems_equipment_id, ppe_item_id, rope_item_id, fire_extinguisher_id, misc_fire_equipment_id, fire_hose:fire_hose_id(inventory_number), scba_cylinder:scba_cylinder_id(cylinder_number), scba_pack:scba_pack_id(pack_number), pager:pager_id(pager_number), pie_equipment:pie_equipment_id(equipment_number), ems_equipment:ems_equipment_id(equipment_name), ppe_item:ppe_item_id(item_name), rope_item:rope_item_id(rope_name, rope_identifier), fire_extinguisher:fire_extinguisher_id(extinguisher_number, extinguisher_type), misc_fire_equipment:misc_fire_equipment_id(equipment_name, asset_number), category:deficiency_categories!fk_deficiencies_category(name), priority:deficiency_priorities!fk_deficiencies_priority(name), status:deficiency_statuses!fk_deficiencies_status(name), apparatus:apparatus!fk_deficiencies_apparatus(name)"
 		)
+		.eq("department_id", departmentId)
 		.order("reported_at", deficiencyReportedOrder);
 
 	if (result.error) {
@@ -602,11 +584,11 @@ async function fetchDeficiencies() {
 	return result;
 }
 
-async function fetchModalOptions() {
+async function fetchModalOptions(departmentId: string) {
   const [categoriesResult, prioritiesResult, activeApparatusOptions] = await Promise.all([
-		supabase.from("deficiency_categories").select("*").order("display_order"),
-		supabase.from("deficiency_priorities").select("*").order("display_order"),
-		getActiveApparatusOptions(),
+		supabase.from("deficiency_categories").select("*").eq("department_id", departmentId).order("display_order"),
+		supabase.from("deficiency_priorities").select("*").eq("department_id", departmentId).order("display_order"),
+		getActiveApparatusOptions({ departmentId }),
 	]);
 
 	return {
@@ -616,10 +598,11 @@ async function fetchModalOptions() {
 	};
 }
 
-async function fetchDeficiencyStatuses() {
+async function fetchDeficiencyStatuses(departmentId: string) {
 	return supabase
 		.from("deficiency_statuses")
 		.select("*")
+		.eq("department_id", departmentId)
 		.order("display_order");
 }
 
@@ -687,6 +670,9 @@ function getPriorityBadgeClasses(priority: string) {
 
 function DeficienciesPageContent() {
 	const router = useRouter();
+	const { member, department } = useAuth();
+	const departmentId = department?.id ?? (typeof member?.department_id === "string" ? member.department_id : "");
+	const currentMemberId = typeof member?.id === "string" ? member.id : "";
 	const searchParams = useSearchParams();
 	const returnToParam = searchParams.get("returnTo");
 	const apparatusIdParam = searchParams.get("apparatusId");
@@ -767,7 +753,8 @@ function DeficienciesPageContent() {
 		let isMounted = true;
 
 		async function loadDeficiencyStatuses() {
-			const { data, error } = await fetchDeficiencyStatuses();
+			if (!departmentId) return;
+			const { data, error } = await fetchDeficiencyStatuses(departmentId);
 
 			if (!isMounted) {
 				return;
@@ -794,6 +781,7 @@ function DeficienciesPageContent() {
 				.from("deficiency_statuses")
 				.select("id, name")
 				.eq("name", "Open")
+				.eq("department_id", departmentId)
 				.maybeSingle();
 
 			if (openStatusError) {
@@ -823,13 +811,18 @@ function DeficienciesPageContent() {
 		return () => {
 			isMounted = false;
 		};
-	}, []);
+	}, [departmentId]);
 
 	async function reloadDeficiencies() {
 		setIsLoading(true);
 		setErrorMessage(null);
 
-		const { data, error } = await fetchDeficiencies();
+		if (!departmentId) {
+			setDeficiencies([]);
+			setIsLoading(false);
+			return;
+		}
+		const { data, error } = await fetchDeficiencies(departmentId);
 
 		if (error) {
 			console.error("Code:", error.code);
@@ -891,7 +884,12 @@ function DeficienciesPageContent() {
 			setIsLoading(true);
 			setErrorMessage(null);
 
-			const { data, error } = await fetchDeficiencies();
+			if (!departmentId) {
+				setDeficiencies([]);
+				setIsLoading(false);
+				return;
+			}
+			const { data, error } = await fetchDeficiencies(departmentId);
 
 			if (error) {
 				console.error("Code:", error.code);
@@ -920,10 +918,10 @@ function DeficienciesPageContent() {
 		return () => {
 			isMounted = false;
 		};
-	}, []);
+	}, [departmentId]);
 
 	useEffect(() => {
-		if (!isModalOpen) {
+		if (!isModalOpen || !departmentId) {
 			return;
 		}
 
@@ -934,7 +932,7 @@ function DeficienciesPageContent() {
 			setOptionsErrorMessage(null);
 
 			const { categoriesResult, prioritiesResult, activeApparatusOptions } =
-				await fetchModalOptions();
+				await fetchModalOptions(departmentId);
 
 			if (!isMounted) {
 				return;
@@ -983,12 +981,12 @@ function DeficienciesPageContent() {
 		return () => {
 			isMounted = false;
 		};
-	}, [isModalOpen, apparatusIdParam]);
+	}, [isModalOpen, apparatusIdParam, departmentId]);
 
 	async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
 		event.preventDefault();
 
-		const reporter = await resolveCurrentReporter();
+		const reporter = await resolveCurrentReporter(currentMemberId);
 		if (!reporter) {
 			setSubmitErrorMessage("Unable to determine your Redline HQ member identity.");
 			return;
@@ -1033,6 +1031,7 @@ function DeficienciesPageContent() {
 		const now = new Date().toISOString();
 		const payload = {
 			id: deficiencyId,
+			department_id: departmentId,
 			category_id: formState.categoryId,
 			priority: formState.priorityId,
 			apparatus_id: formState.apparatusId,
