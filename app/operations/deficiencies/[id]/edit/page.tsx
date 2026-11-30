@@ -6,6 +6,7 @@ import { useParams, useRouter } from "next/navigation";
 import PageLayout from "@/components/layout/PageLayout";
 import { getActiveApparatusOptions } from "@/lib/database";
 import { supabase } from "@/lib/supabase";
+import { useAuth } from "@/components/auth/AuthProvider";
 
 type SelectOption = {
   id: string;
@@ -73,6 +74,8 @@ export default function EditDeficiencyPage() {
   const router = useRouter();
   const params = useParams<{ id: string }>();
   const deficiencyId = params.id;
+  const { member, department } = useAuth();
+  const departmentId = department?.id ?? (typeof member?.department_id === "string" ? member.department_id : "");
 
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
@@ -91,17 +94,23 @@ export default function EditDeficiencyPage() {
     async function loadContext() {
       setIsLoading(true);
       setOptionsError(null);
+      if (!departmentId) {
+        setOptionsError("Choose an active department before editing a deficiency.");
+        setIsLoading(false);
+        return;
+      }
 
       const [permissionResult, apparatusResult, categoriesResult, prioritiesResult, statusesResult, deficiencyResult] =
         await Promise.all([
           supabase.rpc("can_edit_deficiency", { p_deficiency_id: deficiencyId }),
-          getActiveApparatusOptions(),
+          getActiveApparatusOptions({ departmentId }),
           supabase.from("deficiency_categories").select("*").order("display_order"),
           supabase.from("deficiency_priorities").select("*").order("display_order"),
           supabase.from("deficiency_statuses").select("*").order("display_order"),
           supabase
             .from("deficiencies")
             .select("apparatus_id, description, location, category_id, priority, status, photo_path")
+            .eq("department_id", departmentId)
             .eq("id", deficiencyId)
             .maybeSingle(),
         ]);
