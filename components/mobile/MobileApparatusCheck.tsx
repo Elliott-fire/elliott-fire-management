@@ -194,7 +194,7 @@ export default function MobileApparatusCheck({
   function markAllPass() {
     if (checklistItems.length === 0 || savingItemId !== null) return;
     setError(null);
-    const applicableItems = checklistItems.filter((item) => isSaturday || item.sectionName.trim().toLowerCase() !== "saturday only");
+    const applicableItems = checklistItems.filter((item) => item.itemLabel.trim().toLowerCase() !== "generator log" && (isSaturday || item.sectionName.trim().toLowerCase() !== "saturday only"));
     const alreadyAllPass = applicableItems.length > 0 && applicableItems.every((item) => progress.get(item.id) === "checked");
     if (alreadyAllPass) {
       setProgress(new Map());
