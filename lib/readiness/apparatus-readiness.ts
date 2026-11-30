@@ -24,6 +24,9 @@ export type ApparatusCheckInput = {
   lastCompletedAt: string | null;
   intervalDays: number | null;
   scoreProfile: ApparatusCheckScoreProfile | null;
+  // Date-only next due date for fixed weekday bay schedules (YYYY-MM-DD).
+  scheduledDueAt?: string | null;
+  scheduledTimeZone?: string;
 };
 
 type ApparatusCheckCadenceMode = "daily" | "scaled_custom" | "extended";
@@ -93,15 +96,30 @@ function clamp(value: number, min: number, max: number) {
   return Math.min(max, Math.max(min, value));
 }
 
-function getDaysOverdue(now: Date, dueAt: Date): number {
-  const millisPerDay = 24 * 60 * 60 * 1000;
-  const dueStart = new Date(dueAt);
-  dueStart.setHours(0, 0, 0, 0);
+function dateKeyInTimeZone(date: Date, timeZone?: string) {
+  if (!timeZone) {
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, "0");
+    const day = String(date.getDate()).padStart(2, "0");
+    return `${year}-${month}-${day}`;
+  }
 
-  const nowStart = new Date(now);
-  nowStart.setHours(0, 0, 0, 0);
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(date);
+  const values = Object.fromEntries(parts.map((part) => [part.type, part.value]));
+  return `${values.year}-${values.month}-${values.day}`;
+}
 
-  return Math.floor((nowStart.getTime() - dueStart.getTime()) / millisPerDay);
+function getDaysOverdue(now: Date, dueAt: Date, timeZone?: string): number {
+  const nowKey = dateKeyInTimeZone(now, timeZone);
+  const dueKey = timeZone ? dueAt.toISOString().slice(0, 10) : dateKeyInTimeZone(dueAt);
+  const nowDay = Date.parse(`${nowKey}T00:00:00.000Z`);
+  const dueDay = Date.parse(`${dueKey}T00:00:00.000Z`);
+  return Math.floor((nowDay - dueDay) / (24 * 60 * 60 * 1000));
 }
 
 function resolveCadenceMode(intervalDays: number): ApparatusCheckCadenceMode {
@@ -160,10 +178,14 @@ export function calculateApparatusChecksBucketScore(input: ApparatusCheckInput, 
     };
   }
 
-  const dueAt = new Date(completedAt);
-  dueAt.setDate(dueAt.getDate() + input.intervalDays);
+  const dueAt = input.scheduledDueAt
+    ? new Date(`${input.scheduledDueAt}T00:00:00.000Z`)
+    : new Date(completedAt);
+  if (!input.scheduledDueAt) {
+    dueAt.setDate(dueAt.getDate() + input.intervalDays);
+  }
 
-  const daysOverdue = getDaysOverdue(now, dueAt);
+  const daysOverdue = getDaysOverdue(now, dueAt, input.scheduledTimeZone);
   const cadenceMode = resolveCadenceMode(input.intervalDays);
 
   if (daysOverdue < 0) {
