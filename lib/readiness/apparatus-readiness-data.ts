@@ -90,7 +90,7 @@ function addDaysToDateKey(dateKey: string, days: number) {
   return date.toISOString().slice(0, 10);
 }
 
-function getNextBayCheckDueDate(
+export function getNextBayCheckDueDate(
   now: Date,
   inspections: Array<{ created_at: string | null }>,
   scheduledWeekday: number,
