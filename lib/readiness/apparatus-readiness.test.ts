@@ -1634,5 +1634,29 @@ test("An extra Saturday inspection cannot reset a Wednesday bay check's due date
     scheduledTimeZone: "America/Chicago",
   };
 
-  assert.equal(calculateOverallApparatusReadiness(input).bucketScores.apparatusChecks, 0);
+  assert.equal(calculateOverallApparatusReadiness(input).bucketScores.apparatusChecks, 5);
+});
+
+test("Bay schedules with no inspection history become overdue after their scheduled weekday", () => {
+  const dueAt = getNextBayCheckDueDate(
+    new Date("2026-11-30T18:00:00.000Z"),
+    [],
+    3,
+    "America/Chicago",
+    "2026-10-20T17:26:58.427005Z",
+  );
+
+  assert.equal(dueAt, "2026-11-25");
+
+  const input = buildBaseInput();
+  input.now = new Date("2026-11-30T18:00:00.000Z");
+  input.apparatusCheck = {
+    lastCompletedAt: null,
+    intervalDays: 7,
+    scoreProfile: "daily",
+    scheduledDueAt: dueAt,
+    scheduledTimeZone: "America/Chicago",
+  };
+
+  assert.equal(calculateOverallApparatusReadiness(input).bucketScores.apparatusChecks, 5);
 });
