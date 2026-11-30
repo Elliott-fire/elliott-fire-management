@@ -22,12 +22,13 @@ export async function POST(request: Request) {
 
     const {
       data: { user },
+      error: authError,
     } = await supabase.auth.getUser();
 
+    // Department selection must be tied to a verified Supabase auth identity.
+    // Email is not a safe substitute for the immutable auth user id.
     const authUserId = typeof user?.id === "string" ? user.id : "";
-    const email = user?.email?.trim() ?? "";
-
-    if (!authUserId && !email) {
+    if (authError || !authUserId) {
       return jsonResponse({ ok: false, error: "Not authenticated." }, 401);
     }
 
@@ -39,17 +40,13 @@ export async function POST(request: Request) {
       return jsonResponse({ ok: false, error: "A department is required." }, 400);
     }
 
-    // Resolve every department membership for this user. RLS on members already
-    // restricts this to the user's own rows; we additionally scope by identity.
-    let membershipQuery = supabase.from("members").select("department_id");
-
-    if (authUserId) {
-      membershipQuery = membershipQuery.eq("auth_user_id", authUserId);
-    } else {
-      membershipQuery = membershipQuery.eq("email", email);
-    }
-
-    const { data: membershipRows, error: membershipError } = await membershipQuery;
+    // RLS plus the immutable auth user id determine the memberships available
+    // to this session. Never use a client-supplied department id as authority.
+    const { data: membershipRows, error: membershipError } = await supabase
+      .from("members")
+      .select("department_id")
+      .eq("auth_user_id", authUserId)
+      .eq("active", true);
 
     if (membershipError) {
       return jsonResponse({ ok: false, error: "Unable to verify department membership." }, 400);
@@ -61,7 +58,6 @@ export async function POST(request: Request) {
         .filter((id) => id.length > 0),
     );
 
-    // Never trust a browser-supplied department id — verify membership server-side.
     if (!allowedDepartmentIds.has(requestedDepartmentId)) {
       return jsonResponse({ ok: false, error: "You are not a member of that department." }, 403);
     }
@@ -81,4 +77,18 @@ export async function POST(request: Request) {
     const message = error instanceof Error ? error.message : "Unable to switch department.";
     return jsonResponse({ ok: false, error: message }, 400);
   }
+}
+
+
+export async function DELETE(request: Request) {
+  const requestUrl = new URL(request.url);
+  const response = jsonResponse({ ok: true });
+  response.cookies.set(activeDepartmentCookieName, "", {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: shouldUseSecureCookie(requestUrl),
+    path: "/",
+    maxAge: 0,
+  });
+  return response;
 }

@@ -8,6 +8,7 @@ import {
 } from "@/lib/maintenance";
 import { getActiveApparatusOptions } from "@/lib/database";
 import { supabase } from "@/lib/supabase";
+import { useAuth } from "@/components/auth/AuthProvider";
 
 type SelectOption = {
   id: string;
@@ -186,7 +187,8 @@ export default function MaintenanceFormModal({
   const [isLoadingOptions, setIsLoadingOptions] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [departmentId, setDepartmentId] = useState<string | null>(null);
+  const { department } = useAuth();
+  const departmentId = department?.id ?? null;
   const [apparatusOptions, setApparatusOptions] = useState<SelectOption[]>([]);
   const [memberOptions, setMemberOptions] = useState<SelectOption[]>([]);
   const [serviceSpecifications, setServiceSpecifications] = useState<ServiceSpecificationReference | null>(null);
@@ -229,48 +231,7 @@ export default function MaintenanceFormModal({
     return match?.label ?? "";
   }, [apparatusOptions, formState.apparatusId]);
 
-  useEffect(() => {
-    if (!isOpen || departmentId) {
-      return;
-    }
 
-    let isMounted = true;
-
-    async function loadDepartmentId() {
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
-
-      if (!user) {
-        return;
-      }
-
-      // Resolve the active department server-side; a client-side members lookup by
-      // auth_user_id/email is ambiguous across multiple departments.
-      const response = await fetch("/api/auth/current-member", { cache: "no-store" });
-      const result = (await response.json().catch(() => null)) as {
-        ok?: boolean;
-        member?: { department_id?: string | null } | null;
-      } | null;
-
-      if (!isMounted || !result?.ok) {
-        return;
-      }
-
-      const nextDepartmentId =
-        typeof result.member?.department_id === "string" ? result.member.department_id : null;
-
-      if (nextDepartmentId) {
-        setDepartmentId(nextDepartmentId);
-      }
-    }
-
-    void loadDepartmentId();
-
-    return () => {
-      isMounted = false;
-    };
-  }, [isOpen, departmentId]);
 
   useEffect(() => {
     if (!isOpen) {
@@ -282,10 +243,14 @@ export default function MaintenanceFormModal({
     async function loadContext() {
       setIsLoadingOptions(true);
       setErrorMessage(null);
+      if (!departmentId) {
+        setIsLoadingOptions(true);
+        return;
+      }
 
       const [activeApparatusOptions, membersResult] = await Promise.all([
-        getActiveApparatusOptions(),
-        supabase.from("members").select("id, first_name, last_name"),
+        getActiveApparatusOptions({ departmentId }),
+        supabase.from("members").select("id, first_name, last_name").eq("department_id", departmentId).eq("active", true),
       ]);
 
       if (!isMounted) {
@@ -330,6 +295,7 @@ export default function MaintenanceFormModal({
           const { data: defaultApparatusData } = await supabase
             .from("apparatus")
             .select("id, name")
+            .eq("department_id", departmentId)
             .eq("id", boundApparatusId)
             .maybeSingle();
 
@@ -411,6 +377,7 @@ export default function MaintenanceFormModal({
           const { data: deficiencyData } = await supabase
             .from("deficiencies")
             .select("id, apparatus_id, description")
+            .eq("department_id", departmentId)
             .eq("id", defaultDeficiencyId)
             .maybeSingle();
 
@@ -464,7 +431,7 @@ export default function MaintenanceFormModal({
     return () => {
       isMounted = false;
     };
-  }, [isOpen, mode, initialRecord, defaultDeficiencyId, defaultApparatusId]);
+  }, [isOpen, mode, initialRecord, defaultDeficiencyId, defaultApparatusId, departmentId]);
 
   useEffect(() => {
     if (!isOpen || !formState.apparatusId) {
@@ -478,6 +445,7 @@ export default function MaintenanceFormModal({
       const { data, error } = await supabase
         .from("apparatus")
         .select("oil_type, oil_capacity, oil_filter_part_number, fuel_filter_part_number, air_filter_part_number, hydraulic_fluid, transmission_fluid, coolant_type, pump_oil, generator_oil, belt_numbers, battery_type, tire_size, other_common_parts")
+        .eq("department_id", departmentId)
         .eq("id", formState.apparatusId)
         .maybeSingle();
 
@@ -522,7 +490,7 @@ export default function MaintenanceFormModal({
     return () => {
       isMounted = false;
     };
-  }, [isOpen, formState.apparatusId]);
+  }, [isOpen, formState.apparatusId, departmentId]);
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -640,6 +608,7 @@ export default function MaintenanceFormModal({
     const { error } = await supabase
       .from("maintenance_records")
       .update(payload)
+      .eq("department_id", departmentId)
       .eq("id", maintenanceRecordId);
 
     if (error) {

@@ -59,14 +59,14 @@ export default async function ApparatusDetailPage({
 }: ApparatusPageProps) {
   const { id } = await params;
   const supabase = await createSupabaseServerClient();
+  const currentMember = await getCurrentMember(supabase);
+  if (!currentMember?.departmentId) notFound();
 
   const truck = await getApparatusById(id, supabase);
 
-  if (!truck) {
+  if (!truck || truck.department_id !== currentMember.departmentId) {
     notFound();
   }
-
-  const currentMember = await getCurrentMember(supabase);
   const apparatusImageUrl = getApparatusImagePath(truck, currentMember?.departmentId);
   const readinessEvaluation = await calculateApparatusReadinessForApparatusId(truck.id);
   const readiness = readinessEvaluation?.readiness ?? null;
@@ -74,6 +74,7 @@ export default async function ApparatusDetailPage({
   const { data: inspectionHistoryData } = await supabase
     .from("apparatus_inspections")
     .select("id, created_at, status, notes, member_id")
+    .eq("department_id", currentMember.departmentId)
     .eq("apparatus_id", id)
     .order("created_at", { ascending: false });
 

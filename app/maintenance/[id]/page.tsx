@@ -94,10 +94,12 @@ export default async function MaintenanceDetailPage({
   const { id } = await params;
   const supabase = await createSupabaseServerClient();
   const currentMember = await getCurrentMember(supabase);
+  if (!currentMember?.departmentId) notFound();
 
   const { data, error } = await supabase
     .from("maintenance_records")
     .select("*")
+    .eq("department_id", currentMember.departmentId)
     .eq("id", id)
     .maybeSingle();
 
@@ -112,12 +114,13 @@ export default async function MaintenanceDetailPage({
 
   const [apparatusResult, deficiencyResult, memberResult] = await Promise.all([
     record.apparatus_id
-      ? supabase.from("apparatus").select("name").eq("id", record.apparatus_id).maybeSingle()
+      ? supabase.from("apparatus").select("name").eq("department_id", currentMember.departmentId).eq("id", record.apparatus_id).maybeSingle()
       : Promise.resolve({ data: null, error: null }),
     record.deficiency_id
       ? supabase
           .from("deficiencies")
           .select("id, deficiency_number")
+          .eq("department_id", currentMember.departmentId)
           .eq("id", record.deficiency_id)
           .maybeSingle()
       : Promise.resolve({ data: null, error: null }),
@@ -125,6 +128,7 @@ export default async function MaintenanceDetailPage({
       ? supabase
           .from("members")
           .select("first_name, last_name")
+          .eq("department_id", currentMember.departmentId)
           .eq("id", record.completed_by)
           .maybeSingle()
       : Promise.resolve({ data: null, error: null }),

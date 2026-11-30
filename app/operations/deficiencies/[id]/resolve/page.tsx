@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import PageLayout from "@/components/layout/PageLayout";
 import { supabase } from "@/lib/supabase";
+import { useAuth } from "@/components/auth/AuthProvider";
 
 type MemberOption = {
   id: string;
@@ -157,6 +158,8 @@ export default function ResolveDeficiencyPage() {
   const router = useRouter();
   const params = useParams<{ id: string }>();
   const deficiencyId = params.id;
+  const { member, department } = useAuth();
+  const departmentId = department?.id ?? (typeof member?.department_id === "string" ? member.department_id : "");
 
   const [repairNotes, setRepairNotes] = useState("");
   const [memberOptions, setMemberOptions] = useState<MemberOption[]>([]);
@@ -174,12 +177,18 @@ export default function ResolveDeficiencyPage() {
     async function loadContext() {
       setIsLoadingContext(true);
       setErrorMessage(null);
+      if (!departmentId) {
+        setErrorMessage("Choose an active department before resolving a deficiency.");
+        setIsLoadingContext(false);
+        return;
+      }
 
       const [permissionResult, membersResult, statusesResult, deficiencyResult] = await Promise.all([
         supabase.rpc("can_resolve_deficiency", { p_deficiency_id: deficiencyId }),
-        supabase.from("members").select("id, first_name, last_name").order("last_name").order("first_name"),
+        supabase.from("members").select("id, first_name, last_name").eq("department_id", departmentId).order("last_name").order("first_name"),
         supabase.from("deficiency_statuses").select("id, name").order("display_order"),
-        supabase.from("deficiencies").select("id, apparatus_id").eq("id", deficiencyId).maybeSingle(),
+        supabase.from("deficiencies").select("id, apparatus_id").eq("department_id", departmentId)
+        .eq("id", deficiencyId).maybeSingle(),
       ]);
 
       if (!isMounted) {
@@ -246,7 +255,7 @@ export default function ResolveDeficiencyPage() {
     return () => {
       isMounted = false;
     };
-  }, [deficiencyId]);
+  }, [deficiencyId, departmentId]);
 
   async function handleResolve() {
     if (!resolvedStatusId || !selectedResolvedByMemberId) {
@@ -272,7 +281,7 @@ export default function ResolveDeficiencyPage() {
       updated_at: now,
     };
 
-    const updateResult = await supabase.from("deficiencies").update(updatePayload).eq("id", deficiencyId);
+    const updateResult = await supabase.from("deficiencies").update(updatePayload).eq("department_id", departmentId).eq("id", deficiencyId);
 
     if (updateResult.error) {
       setErrorMessage(updateResult.error.message);
@@ -290,6 +299,7 @@ export default function ResolveDeficiencyPage() {
     const { data: deficiencyLinkData, error: deficiencyLinkError } = await supabase
       .from("deficiencies")
       .select("fire_hose_id, scba_cylinder_id, scba_pack_id, pie_equipment_id, ems_equipment_id, ppe_item_id, rope_item_id, gas_monitor_id, battery_id, thermal_imaging_camera_id, ground_ladder_id")
+      .eq("department_id", departmentId)
       .eq("id", deficiencyId)
       .maybeSingle();
 
@@ -311,6 +321,7 @@ export default function ResolveDeficiencyPage() {
       const { data: linkedDeficiencies, error: linkedDeficienciesError } = await supabase
         .from("deficiencies")
         .select("id, status_info:deficiency_statuses!fk_deficiencies_status(active, name)")
+        .eq("department_id", departmentId)
         .eq("fire_hose_id", linkedHoseId);
 
       if (linkedDeficienciesError) {
@@ -353,6 +364,7 @@ export default function ResolveDeficiencyPage() {
           const { data: hoseUpdateRow, error: hoseUpdateError } = await supabase
             .from("fire_hose")
             .update({ status: "Ready" })
+            .eq("department_id", departmentId)
             .eq("id", linkedHoseId)
             .select("id, status")
             .single();
@@ -377,6 +389,7 @@ export default function ResolveDeficiencyPage() {
       const { data: linkedDeficiencies, error: linkedDeficienciesError } = await supabase
         .from("deficiencies")
         .select("id, status_info:deficiency_statuses!fk_deficiencies_status(name)")
+        .eq("department_id", departmentId)
         .eq("scba_cylinder_id", linkedCylinderId);
 
       if (linkedDeficienciesError) {
@@ -403,7 +416,8 @@ export default function ResolveDeficiencyPage() {
           .select(
             "id, cylinder_number, cylinder_type, status, next_hydrostatic_test_due_date, service_life_end_date",
           )
-          .eq("id", linkedCylinderId)
+          .eq("department_id", departmentId)
+            .eq("id", linkedCylinderId)
           .maybeSingle();
 
         if (cylinderError || !cylinderRow) {
@@ -451,6 +465,7 @@ export default function ResolveDeficiencyPage() {
       const { data: linkedDeficiencies, error: linkedDeficienciesError } = await supabase
         .from("deficiencies")
         .select("id, status_info:deficiency_statuses!fk_deficiencies_status(active, name)")
+        .eq("department_id", departmentId)
         .eq("scba_pack_id", linkedPackId);
 
       if (linkedDeficienciesError) {
@@ -492,7 +507,8 @@ export default function ResolveDeficiencyPage() {
         const { data: packRow, error: packError } = await supabase
           .from("scba_packs")
           .select("id, status, next_flow_test_due_date")
-          .eq("id", linkedPackId)
+          .eq("department_id", departmentId)
+            .eq("id", linkedPackId)
           .maybeSingle();
 
         if (packError || !packRow) {
@@ -540,6 +556,7 @@ export default function ResolveDeficiencyPage() {
       const { data: linkedDeficiencies, error: linkedDeficienciesError } = await supabase
         .from("deficiencies")
         .select("id, status_info:deficiency_statuses!fk_deficiencies_status(name)")
+        .eq("department_id", departmentId)
         .eq("pie_equipment_id", linkedPieId);
 
       if (linkedDeficienciesError) {
@@ -591,7 +608,8 @@ export default function ResolveDeficiencyPage() {
         const { data: equipmentRow, error: equipmentError } = await supabase
           .from("pie_equipment")
           .select("id, status, in_service_date")
-          .eq("id", linkedPieId)
+          .eq("department_id", departmentId)
+            .eq("id", linkedPieId)
           .maybeSingle();
 
         if (equipmentError || !equipmentRow) {
@@ -642,6 +660,7 @@ export default function ResolveDeficiencyPage() {
       const { data: linkedDeficiencies, error: linkedDeficienciesError } = await supabase
         .from("deficiencies")
         .select("id, status_info:deficiency_statuses!fk_deficiencies_status(active, name)")
+        .eq("department_id", departmentId)
         .eq("gas_monitor_id", linkedMonitorId);
 
       if (linkedDeficienciesError) {
@@ -706,7 +725,8 @@ export default function ResolveDeficiencyPage() {
         const { data: monitorRow, error: monitorError } = await supabase
           .from("gas_monitors")
           .select("id, status")
-          .eq("id", linkedMonitorId)
+          .eq("department_id", departmentId)
+            .eq("id", linkedMonitorId)
           .maybeSingle();
 
         if (monitorError || !monitorRow) {
@@ -757,6 +777,7 @@ export default function ResolveDeficiencyPage() {
       const { data: linkedDeficiencies, error: linkedDeficienciesError } = await supabase
         .from("deficiencies")
         .select("id, status_info:deficiency_statuses!fk_deficiencies_status(active, name)")
+        .eq("department_id", departmentId)
         .eq("battery_id", linkedBatteryId);
 
       if (linkedDeficienciesError) {
@@ -821,7 +842,8 @@ export default function ResolveDeficiencyPage() {
         const { data: batteryRow, error: batteryError } = await supabase
           .from("batteries")
           .select("id, status")
-          .eq("id", linkedBatteryId)
+          .eq("department_id", departmentId)
+            .eq("id", linkedBatteryId)
           .maybeSingle();
 
         if (batteryError || !batteryRow) {
@@ -872,6 +894,7 @@ export default function ResolveDeficiencyPage() {
       const { data: linkedDeficiencies, error: linkedDeficienciesError } = await supabase
         .from("deficiencies")
         .select("id, status_info:deficiency_statuses!fk_deficiencies_status(active, name)")
+        .eq("department_id", departmentId)
         .eq("thermal_imaging_camera_id", linkedCameraId);
 
       if (linkedDeficienciesError) {
@@ -936,7 +959,8 @@ export default function ResolveDeficiencyPage() {
         const { data: cameraRow, error: cameraError } = await supabase
           .from("thermal_imaging_cameras")
           .select("id, status")
-          .eq("id", linkedCameraId)
+          .eq("department_id", departmentId)
+            .eq("id", linkedCameraId)
           .maybeSingle();
 
         if (cameraError || !cameraRow) {
@@ -987,6 +1011,7 @@ export default function ResolveDeficiencyPage() {
       const { data: linkedDeficiencies, error: linkedDeficienciesError } = await supabase
         .from("deficiencies")
         .select("id, status_info:deficiency_statuses!fk_deficiencies_status(active, name)")
+        .eq("department_id", departmentId)
         .eq("ground_ladder_id", linkedLadderId);
 
       if (linkedDeficienciesError) {
@@ -1051,7 +1076,8 @@ export default function ResolveDeficiencyPage() {
         const { data: ladderRow, error: ladderError } = await supabase
           .from("ground_ladders")
           .select("id, status")
-          .eq("id", linkedLadderId)
+          .eq("department_id", departmentId)
+            .eq("id", linkedLadderId)
           .maybeSingle();
 
         if (ladderError || !ladderRow) {

@@ -20,6 +20,7 @@ import {
 	Wrench,
 } from "lucide-react";
 import { getCurrentMember } from "@/lib/current-member";
+import MobileDepartmentSwitcher from "@/components/mobile/MobileDepartmentSwitcher";
 import { hasDepartmentPermission } from "@/lib/member-permissions";
 import { createSupabaseServerClient } from "@/lib/supabase-server";
 import {
@@ -256,7 +257,29 @@ export default async function MobilePage() {
 	const currentMember = await getCurrentMember(supabase);
 
 	if (!currentMember?.departmentId) {
-		redirect("/login");
+		const { data: { user } } = await supabase.auth.getUser();
+		if (!user) {
+			redirect("/login");
+		}
+
+		// Multi-department users have no active department until they explicitly
+		// choose one. Keep them inside the mobile app and show the selector here;
+		// redirecting to /login would make the selector in the More sheet
+		// unreachable and permanently strand them on mobile.
+		return (
+			<main className="flex min-h-screen items-center justify-center bg-[#050505] px-5 py-10 text-white">
+				<section className="w-full max-w-md rounded-3xl border border-white/10 bg-[#111111] p-6 shadow-2xl">
+					<p className="text-xs font-black uppercase tracking-[0.2em] text-[#ef2b2d]">Redline HQ</p>
+					<h1 className="mt-2 text-2xl font-black">Choose your department</h1>
+					<p className="mt-2 text-sm leading-6 text-white/60">
+						You belong to more than one department. Select which department you want to work in. Your department records will stay separate.
+					</p>
+					<div className="mt-5">
+						<MobileDepartmentSwitcher />
+					</div>
+				</section>
+			</main>
+		);
 	}
 
 	const hasMobileReportsAccess = await hasDepartmentPermission(
@@ -352,6 +375,7 @@ export default async function MobilePage() {
 			.select(
 				"id, deficiency_number, description, assigned_to, created_at, reported_at, status_info:deficiency_statuses!fk_deficiencies_status(name, active), priority_info:deficiency_priorities!fk_deficiencies_priority(name)",
 			)
+			.eq("department_id", currentMember.departmentId)
 			.eq("assigned_to", currentMember.id),
 		supabase
 			.from("training_assignment_members")
@@ -370,6 +394,7 @@ export default async function MobilePage() {
 		supabase
 			.from("notifications")
 			.select("id", { count: "exact", head: true })
+			.eq("department_id", currentMember.departmentId)
 			.eq("member_id", currentMember.id)
 			.is("read_at", null),
 	]);

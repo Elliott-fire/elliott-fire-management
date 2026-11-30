@@ -87,12 +87,13 @@ export default async function ApparatusInformationPage({
 }: ApparatusInformationPageProps) {
   const { id } = await params;
   const supabase = await createSupabaseServerClient();
+  const currentMember = await getCurrentMember(supabase);
+  if (!currentMember?.departmentId) notFound();
   const truck = await getApparatusById(id, supabase);
 
-  if (!truck) {
+  if (!truck || truck.department_id !== currentMember.departmentId) {
     notFound();
   }
-  const currentMember = await getCurrentMember(supabase);
   const apparatusImageUrl = getApparatusImagePath(truck, currentMember?.departmentId);
 
   const statusValue =
