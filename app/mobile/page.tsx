@@ -375,6 +375,7 @@ export default async function MobilePage() {
 			.select(
 				"id, deficiency_number, description, assigned_to, created_at, reported_at, status_info:deficiency_statuses!fk_deficiencies_status(name, active), priority_info:deficiency_priorities!fk_deficiencies_priority(name)",
 			)
+			.eq("department_id", currentMember.departmentId)
 			.eq("assigned_to", currentMember.id),
 		supabase
 			.from("training_assignment_members")
@@ -393,6 +394,7 @@ export default async function MobilePage() {
 		supabase
 			.from("notifications")
 			.select("id", { count: "exact", head: true })
+			.eq("department_id", currentMember.departmentId)
 			.eq("member_id", currentMember.id)
 			.is("read_at", null),
 	]);
