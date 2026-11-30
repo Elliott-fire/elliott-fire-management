@@ -159,7 +159,7 @@ export default function ApparatusChecklistWorkspace({
   function markAllPass() {
     if (items.length === 0 || savingItemId !== null) return;
     setSaveError(null);
-    const applicableItems = items.filter((item) => isSaturday || item.sectionName.trim().toLowerCase() !== "saturday only");
+    const applicableItems = items.filter((item) => item.itemLabel.trim().toLowerCase() !== "generator log" && (isSaturday || item.sectionName.trim().toLowerCase() !== "saturday only"));
     const alreadyAllPass = applicableItems.length > 0 && applicableItems.every((item) => statusByItemId.get(item.id) === "checked");
     if (alreadyAllPass) {
       setProgressState([]);
