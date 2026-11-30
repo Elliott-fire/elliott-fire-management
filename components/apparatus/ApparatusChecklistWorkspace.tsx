@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
+import GeneratorLogFields from "@/components/apparatus/GeneratorLogFields";
 import {
   getChecklistProgress,
   type ApparatusChecklistProgressRow,
@@ -114,7 +115,7 @@ export default function ApparatusChecklistWorkspace({
     setIsSaturday(weekday === "Sat");
   }, []);
 
-  async function saveItemStatus(itemId: string, status: ApparatusChecklistResultStatus) {
+  async function saveItemStatus(itemId: string, status: ApparatusChecklistResultStatus, note: string | null = null) {
     setSaveError(null);
     setSavingItemId(itemId);
 
@@ -124,7 +125,7 @@ export default function ApparatusChecklistWorkspace({
       member_id: currentMemberId,
       checklist_item_id: itemId,
       status,
-      note: null,
+      note,
     };
 
     const { data, error } = await supabase
@@ -278,15 +279,23 @@ export default function ApparatusChecklistWorkspace({
                       </span>
                     </div>
 
-                    <button
-                      type="button"
-                      disabled={isSaving || savingItemId === "all" || (saturdayOnly && !isSaturday)}
-                      aria-label={`${item.itemLabel}: ${getStatusLabel(currentStatus)}. Tap to change status.`}
-                      onClick={() => void saveItemStatus(item.id, getNextStatus(currentStatus))}
-                      className={`mt-2 min-h-9 w-full rounded-lg border px-3 py-1.5 text-xs font-bold uppercase tracking-wide transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-60 ${currentStatus ? STATUS_STYLES[currentStatus] : "border-white/15 bg-white/[0.03] text-neutral-300"}`}
-                    >
-                      {currentStatus ? getStatusLabel(currentStatus) : "Tap to Mark"} · Tap to Change
-                    </button>
+                    {item.itemLabel.trim().toLowerCase() === "generator log" && apparatusName.trim().toLowerCase() === "station generator" ? (
+                      <GeneratorLogFields
+                        initialNote={progressState.find((row) => row.checklistItemId === item.id)?.note ?? null}
+                        saving={isSaving}
+                        onSave={(note) => void saveItemStatus(item.id, "checked", note)}
+                      />
+                    ) : (
+                      <button
+                        type="button"
+                        disabled={isSaving || savingItemId === "all" || (saturdayOnly && !isSaturday)}
+                        aria-label={`${item.itemLabel}: ${getStatusLabel(currentStatus)}. Tap to change status.`}
+                        onClick={() => void saveItemStatus(item.id, getNextStatus(currentStatus))}
+                        className={`mt-2 min-h-9 w-full rounded-lg border px-3 py-1.5 text-xs font-bold uppercase tracking-wide transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-60 ${currentStatus ? STATUS_STYLES[currentStatus] : "border-white/15 bg-white/[0.03] text-neutral-300"}`}
+                      >
+                        {currentStatus ? getStatusLabel(currentStatus) : "Tap to Mark"} · Tap to Change
+                      </button>
+                    )}
                   </article>
                 );
               })}
