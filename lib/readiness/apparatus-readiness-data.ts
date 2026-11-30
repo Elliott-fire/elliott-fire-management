@@ -663,17 +663,19 @@ export async function calculateApparatusReadinessForApparatusId(apparatusId: str
     now: evaluationNow,
     explicitOutOfService: (apparatus.status ?? "").trim().toLowerCase() === "out_of_service",
     apparatusCheck: {
-      lastCompletedAt: scheduledBayDueAt
-        ? null
-        : inspectionData?.created_at ?? apparatus.last_inspection_at,
-      intervalDays: scheduledBayDueAt
+      lastCompletedAt: apparatus.include_in_department_readiness === false
+        ? evaluationNow.toISOString()
+        : scheduledBayDueAt
+          ? null
+          : inspectionData?.created_at ?? apparatus.last_inspection_at,
+      intervalDays: apparatus.include_in_department_readiness === false || scheduledBayDueAt
         ? 7
         : typeof activeApparatusCheckRequirement?.interval_days === "number"
           ? activeApparatusCheckRequirement.interval_days
           : typeof activeDepartmentCheckDefault?.interval_days === "number"
             ? activeDepartmentCheckDefault.interval_days
             : null,
-      scoreProfile: scheduledBayDueAt
+      scoreProfile: apparatus.include_in_department_readiness === false || scheduledBayDueAt
         ? "daily"
         : activeApparatusCheckRequirement?.score_profile === "daily" ||
             activeApparatusCheckRequirement?.score_profile === "monthly"
