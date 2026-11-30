@@ -242,7 +242,7 @@ export default function EditDeficiencyPage() {
       location: formState.location.trim() || null,
     };
 
-    const { error } = await supabase.from("deficiencies").update(updatePayload).eq("id", deficiencyId);
+    const { error } = await supabase.from("deficiencies").update(updatePayload).eq("department_id", departmentId).eq("id", deficiencyId);
 
     if (error) {
       setSaveError(error.message);
