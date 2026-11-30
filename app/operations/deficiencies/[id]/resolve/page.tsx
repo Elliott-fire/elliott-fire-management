@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import PageLayout from "@/components/layout/PageLayout";
 import { supabase } from "@/lib/supabase";
+import { useAuth } from "@/components/auth/AuthProvider";
 
 type MemberOption = {
   id: string;
@@ -157,6 +158,8 @@ export default function ResolveDeficiencyPage() {
   const router = useRouter();
   const params = useParams<{ id: string }>();
   const deficiencyId = params.id;
+  const { member, department } = useAuth();
+  const departmentId = department?.id ?? (typeof member?.department_id === "string" ? member.department_id : "");
 
   const [repairNotes, setRepairNotes] = useState("");
   const [memberOptions, setMemberOptions] = useState<MemberOption[]>([]);
@@ -174,12 +177,18 @@ export default function ResolveDeficiencyPage() {
     async function loadContext() {
       setIsLoadingContext(true);
       setErrorMessage(null);
+      if (!departmentId) {
+        setErrorMessage("Choose an active department before resolving a deficiency.");
+        setIsLoadingContext(false);
+        return;
+      }
 
       const [permissionResult, membersResult, statusesResult, deficiencyResult] = await Promise.all([
         supabase.rpc("can_resolve_deficiency", { p_deficiency_id: deficiencyId }),
-        supabase.from("members").select("id, first_name, last_name").order("last_name").order("first_name"),
+        supabase.from("members").select("id, first_name, last_name").eq("department_id", departmentId).order("last_name").order("first_name"),
         supabase.from("deficiency_statuses").select("id, name").order("display_order"),
-        supabase.from("deficiencies").select("id, apparatus_id").eq("id", deficiencyId).maybeSingle(),
+        supabase.from("deficiencies").select("id, apparatus_id").eq("department_id", departmentId).eq("department_id", departmentId)
+        .eq("id", deficiencyId).maybeSingle(),
       ]);
 
       if (!isMounted) {
