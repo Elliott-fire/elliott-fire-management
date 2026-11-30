@@ -75,7 +75,6 @@ export default function ApparatusChecklistWorkspace({
   const [progressState, setProgressState] = useState<ChecklistProgressStateRow[]>(progressRows);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [savingItemId, setSavingItemId] = useState<string | null>(null);
-  const [bulkPassManualEdits, setBulkPassManualEdits] = useState<Set<string>>(new Set());
 
   const statusByItemId = useMemo(() => {
     const map = new Map<string, ApparatusChecklistResultStatus>();
@@ -148,9 +147,6 @@ export default function ApparatusChecklistWorkspace({
       return Array.from(nextById.values());
     });
 
-    if (bulkPassSnapshot) {
-      setBulkPassManualEdits((current) => new Set(current).add(itemId));
-    }
     setSavingItemId(null);
   }
 
@@ -267,7 +263,7 @@ export default function ApparatusChecklistWorkspace({
               onClick={() => void markAllPass()}
               className="min-h-10 rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-4 py-2 text-xs font-bold uppercase tracking-wide text-emerald-100 transition hover:bg-emerald-500/20 disabled:cursor-not-allowed disabled:opacity-50"
             >
-              {bulkPassSnapshot ? "Undo Mark All Pass" : "Mark All Pass"}
+              {allItemsPass ? "Clear All Pass" : "Mark All Pass"}
             </button>
           </div>
           {groupedItems.map((group) => (
