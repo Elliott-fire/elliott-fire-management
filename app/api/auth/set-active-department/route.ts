@@ -78,3 +78,17 @@ export async function POST(request: Request) {
     return jsonResponse({ ok: false, error: message }, 400);
   }
 }
+
+
+export async function DELETE(request: Request) {
+  const requestUrl = new URL(request.url);
+  const response = jsonResponse({ ok: true });
+  response.cookies.set(activeDepartmentCookieName, "", {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: shouldUseSecureCookie(requestUrl),
+    path: "/",
+    maxAge: 0,
+  });
+  return response;
+}
