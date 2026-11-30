@@ -73,7 +73,7 @@ export default async function ApparatusPage() {
 
   const apparatusData = await getApparatus(supabase);
   const apparatusIds = apparatusData.map((unit) => String(unit.id));
-  const openDeficiencyCountByApparatusId = await getOpenDeficiencyCountsByApparatusIds(apparatusIds);
+  const openDeficiencyCountByApparatusId = await getOpenDeficiencyCountsByApparatusIds(apparatusIds, supabase);
   const readinessRows = await getApparatusReadinessList(currentMember?.departmentId ?? null, supabase);
   const readinessByApparatusId = readinessRows.reduce<Record<string, (typeof readinessRows)[number]["readiness"]>>(
     (accumulator, row) => {
