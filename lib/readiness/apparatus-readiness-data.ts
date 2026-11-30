@@ -101,8 +101,11 @@ export function getNextBayCheckDueDate(
   const latestScheduledInspection = inspections.find((inspection) => {
     if (!inspection.created_at) return false;
     const inspectedAt = new Date(inspection.created_at);
+    const scheduleStart = new Date(scheduleCreatedAt);
     return (
       !Number.isNaN(inspectedAt.getTime()) &&
+      !Number.isNaN(scheduleStart.getTime()) &&
+      inspectedAt.getTime() >= scheduleStart.getTime() &&
       weekdayInTimeZone(inspectedAt, timeZone) === scheduledWeekday
     );
   });
