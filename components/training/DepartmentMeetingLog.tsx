@@ -30,7 +30,7 @@ export default function DepartmentMeetingLog({ departmentId, autoOpen=false, sho
     setMembers(m); setMeetings(((gr.data??[]) as Omit<Meeting,"attendees">[]).map(row=>({...row,attendees:a.filter(x=>x.meeting_id===row.id).map(x=>x.member_id)})));
     setLoading(false);
   },[departmentId]);
-  useEffect(()=>{void loadData();},[loadData]);
+  useEffect(()=>{const timer=window.setTimeout(()=>{void loadData();},0);return()=>window.clearTimeout(timer);},[loadData]);
   useEffect(()=>{function open(){openModal();}window.addEventListener("redline-open-department-meeting",open);return()=>window.removeEventListener("redline-open-department-meeting",open);});
   const memberNames=useMemo(()=>new Map(members.map(m=>[m.id,displayName(m)])),[members]);
   const filteredMembers=useMemo(()=>{const q=memberSearch.trim().toLowerCase();return members.filter(m=>!q||displayName(m).toLowerCase().includes(q));},[members,memberSearch]);
