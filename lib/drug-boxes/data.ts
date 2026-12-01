@@ -247,6 +247,7 @@ export async function createDrugInspection(
     inspection_id: inspectionId,
     department_id: departmentId,
     drug_box_id: input.drugBoxId,
+    checklist_item_id: item.id,
     section_name_snapshot: item.sectionName,
     item_label_snapshot: item.itemLabel,
     required_quantity_snapshot: item.requiredQuantity,
