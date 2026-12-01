@@ -41,7 +41,7 @@ create policy department_meeting_attendance_insert_member on public.department_m
  auth.uid() is not null
  and exists(select 1 from public.members actor where actor.department_id=department_meeting_attendance.department_id and coalesce(actor.active,false)=true and (actor.auth_user_id=auth.uid() or lower(actor.email)=lower(coalesce(auth.email(),''))))
  and exists(select 1 from public.department_meetings meeting where meeting.id=department_meeting_attendance.meeting_id and meeting.department_id=department_meeting_attendance.department_id)
- and exists(select 1 from public.members attendee where attendee.id=department_meeting_attendance.member_id and attendee.department_id=department_meeting_attendance.department_id and coalesce(attendee.active,false)=true)
+ and exists(select 1 from public.get_active_department_training_members(department_meeting_attendance.department_id) attendee where attendee.id=department_meeting_attendance.member_id)
 );
 
 create or replace function public.create_department_meeting(p_department_id uuid,p_title text,p_meeting_date date,p_start_time time,p_starts_at timestamptz,p_duration_minutes integer,p_description text default null,p_attendee_member_ids uuid[] default '{}'::uuid[])
@@ -54,7 +54,7 @@ begin
  if p_title is null or length(btrim(p_title))=0 or length(p_title)>160 then raise exception 'Enter a meeting name (160 characters or fewer).'; end if;
  if p_meeting_date is null or p_start_time is null or p_starts_at is null then raise exception 'Enter a meeting date and start time.'; end if;
  if p_duration_minutes is null or p_duration_minutes<1 or p_duration_minutes>1440 then raise exception 'Meeting length must be between 1 minute and 24 hours.'; end if;
- if exists(select 1 from unnest(coalesce(p_attendee_member_ids,'{}'::uuid[])) attendee_id left join public.members attendee on attendee.id=attendee_id and attendee.department_id=p_department_id and coalesce(attendee.active,false)=true where attendee.id is null) then raise exception 'One or more selected attendees are not active members of this department.'; end if;
+ if exists(select 1 from unnest(coalesce(p_attendee_member_ids,'{}'::uuid[])) attendee_id left join public.get_active_department_training_members(p_department_id) attendee on attendee.id=attendee_id where attendee.id is null) then raise exception 'One or more selected attendees are not active members of this department.'; end if;
  insert into public.department_meetings(department_id,title,meeting_date,start_time,starts_at,duration_minutes,description,created_by) values(p_department_id,btrim(p_title),p_meeting_date,p_start_time,p_starts_at,p_duration_minutes,nullif(btrim(p_description),''),v_creator_id) returning id into v_meeting_id;
  insert into public.department_meeting_attendance(department_id,meeting_id,member_id) select p_department_id,v_meeting_id,attendee_id from (select distinct unnest(coalesce(p_attendee_member_ids,'{}'::uuid[])) as attendee_id) selected;
  return v_meeting_id;
