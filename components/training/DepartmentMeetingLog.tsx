@@ -10,6 +10,25 @@ function todayKey() { const d = new Date(); return `${d.getFullYear()}-${String(
 function displayName(m: Member) { return [m.first_name,m.last_name].filter(Boolean).join(" ").trim() || "Unknown Member"; }
 function durationLabel(minutes: number) { const h=Math.floor(minutes/60), r=minutes%60; return h&&r?`${h} hr ${r} min`:h?`${h} hr`:`${r} min`; }
 function dateTimeLabel(value: string) { return new Date(value).toLocaleString(undefined,{dateStyle:"medium",timeStyle:"short"}); }
+function parseMeetingStartTime(value: string): string | null {
+  const input = value.trim().toUpperCase().replace(/\s+/g, " ");
+  const twelveHour = input.match(/^(\d{1,2})(?::(\d{2}))?\s*(AM|PM)$/);
+  if (twelveHour) {
+    const hour = Number(twelveHour[1]);
+    const minute = Number(twelveHour[2] ?? "0");
+    if (hour < 1 || hour > 12 || minute > 59) return null;
+    const normalizedHour = (hour % 12) + (twelveHour[3] === "PM" ? 12 : 0);
+    return String(normalizedHour).padStart(2, "0") + ":" + String(minute).padStart(2, "0");
+  }
+  const twentyFourHour = input.match(/^(\d{1,2}):(\d{2})$/);
+  if (twentyFourHour) {
+    const hour = Number(twentyFourHour[1]);
+    const minute = Number(twentyFourHour[2]);
+    if (hour > 23 || minute > 59) return null;
+    return String(hour).padStart(2, "0") + ":" + String(minute).padStart(2, "0");
+  }
+  return null;
+}
 
 export default function DepartmentMeetingLog({ departmentId, autoOpen=false, showButton=true }: { departmentId:string; autoOpen?:boolean; showButton?:boolean }) {
   const router=useRouter();
@@ -36,15 +55,15 @@ export default function DepartmentMeetingLog({ departmentId, autoOpen=false, sho
   const filteredMembers=useMemo(()=>{const q=memberSearch.trim().toLowerCase();return members.filter(m=>!q||displayName(m).toLowerCase().includes(q));},[members,memberSearch]);
   const totalHours=meetings.reduce((sum,m)=>sum+m.duration_minutes/60,0);
   function openModal(){setTitle("");setDate(todayKey());setStartTime("");setDurationHours("");setDescription("");setMemberSearch("");setSelectedMemberIds(new Set());setSaveError(null);setSuccess(null);setIsOpen(true);}
-  useEffect(()=>{function open(){openModal();}window.addEventListener("redline-open-department-meeting",open);return()=>window.removeEventListener("redline-open-department-meeting",open);});
   async function save(event:FormEvent<HTMLFormElement>){
     event.preventDefault();setSaveError(null);
     const hours=Number(durationHours),minutes=Math.round(hours*60);
-    if(!title.trim()||!date||!startTime||!Number.isFinite(hours)||minutes<1){setSaveError("Please complete the meeting name, date, start time, and meeting length.");return;}
-    const startsAt=new Date(`${date}T${startTime}`);
+    const normalizedStartTime = parseMeetingStartTime(startTime);
+    if(!title.trim()||!date||!normalizedStartTime||!Number.isFinite(hours)||minutes<1){setSaveError("Enter the meeting name, date, meeting length, and a valid start time such as 7:30 PM or 19:30.");return;}
+    const startsAt=new Date(`${date}T${normalizedStartTime}`);
     if(Number.isNaN(startsAt.getTime())){setSaveError("Please enter a valid meeting date and start time.");return;}
     setSaving(true);
-    const {error}=await supabase.rpc("create_department_meeting",{p_department_id:departmentId,p_title:title.trim(),p_meeting_date:date,p_start_time:startTime,p_starts_at:startsAt.toISOString(),p_duration_minutes:minutes,p_description:description.trim()||null,p_attendee_member_ids:Array.from(selectedMemberIds)});
+    const {error}=await supabase.rpc("create_department_meeting",{p_department_id:departmentId,p_title:title.trim(),p_meeting_date:date,p_start_time:normalizedStartTime,p_starts_at:startsAt.toISOString(),p_duration_minutes:minutes,p_description:description.trim()||null,p_attendee_member_ids:Array.from(selectedMemberIds)});
     setSaving(false);
     if(error){setSaveError(error.message||"Unable to save this meeting.");return;}
     setIsOpen(false);setSuccess("Meeting saved successfully.");await loadData();
@@ -60,7 +79,7 @@ export default function DepartmentMeetingLog({ departmentId, autoOpen=false, sho
     <form onSubmit={save} className="min-h-0 flex-1 overflow-y-auto p-5 sm:p-6">{saveError?<p role="alert" className="mb-4 rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-sm text-red-200">{saveError}</p>:null}
     <div className="grid gap-4 sm:grid-cols-2"><label className="block sm:col-span-2"><span className="mb-1.5 block text-sm font-semibold text-neutral-200">Meeting Name *</span><input required value={title} onChange={e=>setTitle(e.target.value)} maxLength={160} className="w-full rounded-lg border border-white/10 bg-[#1b1b1b] px-3 py-3 text-base text-white" placeholder="e.g. Monthly Department Meeting"/></label>
     <label className="block"><span className="mb-1.5 block text-sm font-semibold text-neutral-200">Meeting Date *</span><input required type="date" value={date} onChange={e=>setDate(e.target.value)} className="w-full rounded-lg border border-white/10 bg-[#1b1b1b] px-3 py-3 text-base text-white"/></label>
-    <label className="block"><span className="mb-1.5 block text-sm font-semibold text-neutral-200">Start Time *</span><input required type="time" value={startTime} onChange={e=>setStartTime(e.target.value)} className="w-full rounded-lg border border-white/10 bg-[#1b1b1b] px-3 py-3 text-base text-white"/></label>
+    <label className="block"><span className="mb-1.5 block text-sm font-semibold text-neutral-200">Start Time *</span><input required type="text" inputMode="text" autoComplete="off" value={startTime} onChange={e=>setStartTime(e.target.value)} className="w-full rounded-lg border border-white/10 bg-[#1b1b1b] px-3 py-3 text-base text-white" placeholder="e.g. 7:30 PM"/><span className="mt-1 block text-xs text-neutral-500">Type the time, such as 7:30 PM or 19:30.</span></label>
     <label className="block"><span className="mb-1.5 block text-sm font-semibold text-neutral-200">Meeting Length (hours) *</span><input required type="number" min="0.02" max="24" step="0.01" value={durationHours} onChange={e=>setDurationHours(e.target.value)} className="w-full rounded-lg border border-white/10 bg-[#1b1b1b] px-3 py-3 text-base text-white" placeholder="e.g. 1.5"/></label>
     <label className="block sm:col-span-2"><span className="mb-1.5 block text-sm font-semibold text-neutral-200">Description <span className="font-normal text-neutral-500">(Optional — not required)</span></span><textarea value={description} onChange={e=>setDescription(e.target.value)} rows={3} maxLength={4000} className="w-full rounded-lg border border-white/10 bg-[#1b1b1b] px-3 py-3 text-base text-white" placeholder="Optional meeting notes or topics discussed..."/></label></div>
     <div className="mt-5"><div className="mb-2 flex items-center justify-between gap-3"><h3 className="font-semibold text-white">Who Attended?</h3><span className="text-xs text-neutral-500">{selectedMemberIds.size} selected</span></div><div className="relative mb-3"><Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-500"/><input value={memberSearch} onChange={e=>setMemberSearch(e.target.value)} className="w-full rounded-lg border border-white/10 bg-[#1b1b1b] py-3 pl-9 pr-3 text-base text-white" placeholder="Search department members..."/></div>
