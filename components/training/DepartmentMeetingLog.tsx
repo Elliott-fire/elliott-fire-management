@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { CalendarDays, Clock3, Plus, Search, Users, X } from "lucide-react";
 import { supabase } from "@/lib/supabase";
@@ -30,13 +30,14 @@ export default function DepartmentMeetingLog({ departmentId, autoOpen=false, sho
     setMembers(m); setMeetings(((gr.data??[]) as Omit<Meeting,"attendees">[]).map(row=>({...row,attendees:a.filter(x=>x.meeting_id===row.id).map(x=>x.member_id)})));
     setLoading(false);
   },[departmentId]);
-  useEffect(()=>{void loadData();},[loadData]);\n  useEffect(()=>{function open(){openModal();}window.addEventListener("redline-open-department-meeting",open);return()=>window.removeEventListener("redline-open-department-meeting",open);});
+  useEffect(()=>{void loadData();},[loadData]);
+  useEffect(()=>{function open(){openModal();}window.addEventListener("redline-open-department-meeting",open);return()=>window.removeEventListener("redline-open-department-meeting",open);});
   const memberNames=useMemo(()=>new Map(members.map(m=>[m.id,displayName(m)])),[members]);
   const filteredMembers=useMemo(()=>{const q=memberSearch.trim().toLowerCase();return members.filter(m=>!q||displayName(m).toLowerCase().includes(q));},[members,memberSearch]);
   const totalHours=meetings.reduce((sum,m)=>sum+m.duration_minutes/60,0);
   function openModal(){setTitle("");setDate(todayKey());setStartTime("");setDurationHours("");setDescription("");setMemberSearch("");setSelectedMemberIds(new Set());setSaveError(null);setSuccess(null);setIsOpen(true);}
   useEffect(()=>{function open(){openModal();}window.addEventListener("redline-open-department-meeting",open);return()=>window.removeEventListener("redline-open-department-meeting",open);});
-  async function save(event:React.FormEvent<HTMLFormElement>){
+  async function save(event:FormEvent<HTMLFormElement>){
     event.preventDefault();setSaveError(null);
     const hours=Number(durationHours),minutes=Math.round(hours*60);
     if(!title.trim()||!date||!startTime||!Number.isFinite(hours)||minutes<1){setSaveError("Please complete the meeting name, date, start time, and meeting length.");return;}
