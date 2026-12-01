@@ -130,7 +130,7 @@ export default function MobileApparatusCheck({
 
   useEffect(() => {
     const weekday = new Intl.DateTimeFormat("en-US", { timeZone: "America/Chicago", weekday: "short" }).format(new Date());
-    setIsSaturday(weekday === "Sat");
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- Initialize the local weekday flag once per mounted inspection.\n    setIsSaturday(weekday === "Sat");
   }, []);
   const availableMemberOptions = uniqueParticipants([
     ...availableHelpers,
