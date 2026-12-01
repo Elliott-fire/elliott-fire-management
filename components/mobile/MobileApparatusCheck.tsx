@@ -13,6 +13,9 @@ type ChecklistItem = {
   itemLabel: string;
   isRequired: boolean;
   displayOrder: number;
+  miscFireEquipmentId: string | null;
+  pieEquipmentId: string | null;
+  groundLadderId: string | null;
 };
 
 type ProgressRow = {
@@ -312,6 +315,9 @@ export default function MobileApparatusCheck({
       description: deficiencyDescription.trim(),
       photo_path: photoPath,
       check_session_id: sessionId,
+      misc_fire_equipment_id: deficiencyItem?.miscFireEquipmentId ?? null,
+      pie_equipment_id: deficiencyItem?.pieEquipmentId ?? null,
+      ground_ladder_id: deficiencyItem?.groundLadderId ?? null,
     });
     if (insertError) {
       setError(insertError.message || "Unable to save the deficiency.");
