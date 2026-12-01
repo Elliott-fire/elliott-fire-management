@@ -455,6 +455,7 @@ export default function GroundLadderWorkspace({
 			return;
 		}
 
+		// eslint-disable-next-line react-hooks/set-state-in-effect -- toast visibility follows the current toast message.
 		setToastVisible(true);
 		const timeout = window.setTimeout(() => setToastVisible(false), 4000);
 		return () => window.clearTimeout(timeout);
@@ -519,6 +520,7 @@ export default function GroundLadderWorkspace({
 
 	useEffect(() => {
 		if (!departmentId) {
+			// eslint-disable-next-line react-hooks/set-state-in-effect -- clear stale directory data when the department context is absent.
 			setMemberDirectory([]);
 			return;
 		}
@@ -893,6 +895,7 @@ export default function GroundLadderWorkspace({
 
 	useEffect(() => {
 		if (!detailLadder) {
+			// eslint-disable-next-line react-hooks/set-state-in-effect -- reset the detail tab when its ladder is closed.
 			setSelectedTab("Overview");
 		}
 	}, [detailLadder]);
@@ -2388,7 +2391,7 @@ function GroundLadderInspectionModal({
 								<button type="button" onClick={onChecklistToggle} className="rounded-lg border border-neutral-700 bg-neutral-900 px-3 py-2 text-xs font-semibold text-neutral-100 transition hover:bg-neutral-800">{checklistOpen ? "Hide Inspection Items" : "Review Inspection Items"}</button>
 							</div>
 							{checklistOpen ? (
-								<div className="mt-4 space-y-3">
+								<div className="mt-4 grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-3">
 									{GROUND_LADDER_INSPECTION_ITEMS.map((item) => {
 										const status = checklistState[item.key];
 										const buttons = [
@@ -2545,6 +2548,7 @@ function GroundLadderCategoryServiceTestModal({
 			return;
 		}
 
+		// eslint-disable-next-line react-hooks/set-state-in-effect -- initialize the test form whenever its modal opens.
 		setTestingDate(getTodayDate());
 		setTesterMode("");
 		setMemberId("");
@@ -2942,6 +2946,7 @@ function GroundLadderServiceTestModal({
 			return;
 		}
 
+		// eslint-disable-next-line react-hooks/set-state-in-effect -- initialize the calibration form whenever its modal opens.
 		setValues({
 			testDate: getTodayDate(),
 			testerType: "Department Member",

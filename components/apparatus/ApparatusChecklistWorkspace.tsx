@@ -118,6 +118,7 @@ export default function ApparatusChecklistWorkspace({
 
   useEffect(() => {
     const weekday = new Intl.DateTimeFormat("en-US", { timeZone: "America/Chicago", weekday: "short" }).format(new Date());
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- Initialize the local weekday flag once per mounted inspection.
     setIsSaturday(weekday === "Sat");
   }, []);
 
@@ -223,7 +224,7 @@ export default function ApparatusChecklistWorkspace({
   }
 
   return (
-    <div className="mx-auto max-w-4xl space-y-3 sm:space-y-5">
+    <div className="mx-auto max-w-7xl space-y-3 sm:space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <p className="text-xs font-semibold uppercase tracking-[0.18em] text-red-500">Apparatus Check Checklist</p>
@@ -308,7 +309,7 @@ export default function ApparatusChecklistWorkspace({
           <section key={group.sectionName} className="rounded-2xl border border-neutral-800 bg-[#2E2E2E] p-5">
             <div className="flex flex-wrap items-center justify-between gap-3"><h2 className="text-xl font-bold text-white">{group.sectionName}</h2>{hasRedOakCompartmentPass ? (<button type="button" disabled={savingItemId !== null || savingSectionName !== null || group.items.every((item) => item.itemLabel.trim().toLowerCase() === "generator log" || (!isSaturday && item.sectionName.trim().toLowerCase() === "saturday only"))} onClick={() => void markSectionPass(group.sectionName, group.items)} className="min-h-9 rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-3 py-1.5 text-xs font-bold uppercase tracking-wide text-emerald-100 disabled:cursor-not-allowed disabled:opacity-50">{savingSectionName === group.sectionName ? "Saving..." : group.items.filter((item) => item.itemLabel.trim().toLowerCase() !== "generator log" && (isSaturday || item.sectionName.trim().toLowerCase() !== "saturday only")).length > 0 && group.items.filter((item) => item.itemLabel.trim().toLowerCase() !== "generator log" && (isSaturday || item.sectionName.trim().toLowerCase() !== "saturday only")).every((item) => statusByItemId.get(item.id) === "checked") ? "Remove Pass" : "Pass Compartment"}</button>) : null}</div>
 
-            <div className="mt-2 space-y-2">
+            <div className="mt-3 grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-3">
               {group.items.map((item) => {
                 const saturdayOnly = item.sectionName.trim().toLowerCase() === "saturday only";
                 const currentStatus = saturdayOnly && !isSaturday ? "not_applicable" : statusByItemId.get(item.id) ?? null;

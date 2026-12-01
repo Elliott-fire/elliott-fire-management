@@ -130,6 +130,7 @@ export default function MobileApparatusCheck({
 
   useEffect(() => {
     const weekday = new Intl.DateTimeFormat("en-US", { timeZone: "America/Chicago", weekday: "short" }).format(new Date());
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- Initialize the local weekday flag once per mounted inspection.
     setIsSaturday(weekday === "Sat");
   }, []);
   const availableMemberOptions = uniqueParticipants([
@@ -456,7 +457,7 @@ export default function MobileApparatusCheck({
           {Array.from(groupedItems.entries()).map(([section, items]) => (
             <section key={section} className="rounded-xl border border-white/10 bg-[#1b1b1b] p-2 sm:p-3">
               <div className="flex items-center justify-between gap-2"><h2 className="text-base font-black sm:text-lg">{section}</h2>{hasRedOakCompartmentPass ? (<button type="button" disabled={savingItemId !== null || savingSectionName !== null || items.every((item) => item.itemLabel.trim().toLowerCase() === "generator log" || (!isSaturday && item.sectionName.trim().toLowerCase() === "saturday only"))} onClick={() => void markSectionPass(section, items)} className="min-h-10 shrink-0 rounded-lg border border-emerald-400/40 bg-emerald-500/10 px-3 text-[10px] font-black uppercase tracking-wide text-emerald-100 disabled:opacity-50">{savingSectionName === section ? "Saving..." : items.filter((item) => item.itemLabel.trim().toLowerCase() !== "generator log" && (isSaturday || item.sectionName.trim().toLowerCase() !== "saturday only")).length > 0 && items.filter((item) => item.itemLabel.trim().toLowerCase() !== "generator log" && (isSaturday || item.sectionName.trim().toLowerCase() !== "saturday only")).every((item) => progress.get(item.id) === "checked") ? "Remove Pass" : "Pass Compartment"}</button>) : null}</div>
-              <div className="mt-2 grid grid-cols-2 gap-2">
+              <div className="mt-2 grid grid-cols-2 gap-2 lg:grid-cols-3">
                 {items.sort((left, right) => left.displayOrder - right.displayOrder).map((item) => {
                   const saturdayOnly = item.sectionName.trim().toLowerCase() === "saturday only";
                   const currentStatus = saturdayOnly && !isSaturday ? "not_applicable" : progress.get(item.id);
