@@ -1,4 +1,4 @@
-export type ApparatusChecklistResultStatus = "checked" | "deficiency" | "not_applicable";
+export type ApparatusChecklistResultStatus = "checked" | "deficiency" | "not_applicable" | "expired" | "missing";
 
 export type ApparatusChecklistItem = {
   id: string;
@@ -19,7 +19,7 @@ function toStatusMap(rows: ApparatusChecklistProgressRow[]) {
 }
 
 export function isChecklistStatusComplete(status: ApparatusChecklistResultStatus | null | undefined) {
-  return status === "checked" || status === "deficiency" || status === "not_applicable";
+  return status === "checked" || status === "deficiency" || status === "not_applicable" || status === "expired" || status === "missing";
 }
 
 export function getChecklistProgress(
