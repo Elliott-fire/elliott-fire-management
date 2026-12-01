@@ -78,6 +78,24 @@ export const REPORT_SOURCES: ReportSourceConfig[] = [
 		],
 	},
 	{
+		key: "meetings",
+		name: "Department Meetings",
+		description: "Meeting history, attendance, and department meeting-hour totals. Separate from training.",
+		availability: "available",
+		filters: [
+			{ key: "member_id", label: "Attendee", type: "select", options: [{ value: "all", label: "All Members" }] },
+		],
+		columns: [
+			{ key: "meeting_date", label: "Date" },
+			{ key: "meeting_name", label: "Meeting" },
+			{ key: "start_time", label: "Start Time" },
+			{ key: "duration_hours", label: "Meeting Hours" },
+			{ key: "attendee_count", label: "Attendees" },
+			{ key: "attendees", label: "Attendee Names" },
+			{ key: "description", label: "Description" },
+		],
+	},
+	{
 		key: "personnel",
 		name: "Personnel",
 		description: "Department roster, active status, and role information.",
