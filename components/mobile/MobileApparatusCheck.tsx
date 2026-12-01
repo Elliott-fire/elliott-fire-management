@@ -91,7 +91,7 @@ export default function MobileApparatusCheck({
   const hasRedOakCompartmentPass = departmentId === "82f50d14-216a-4dd1-80f4-58459dc97b97" && new Set(["120", "121", "130", "131", "135", "140", "145", "rofd ranger"]).has(apparatusName.trim().toLowerCase());
   const isRedOakEmsAmbulance = departmentId === "82f50d14-216a-4dd1-80f4-58459dc97b97" && ["114", "115", "116", "117"].includes(apparatusName.trim());
   const [progress, setProgress] = useState(new Map(initialProgress.map((row) => [row.checklistItemId, row.status])));
-  const getItemStatusLabel = (status: ApparatusChecklistResultStatus | undefined) => status === "checked" ? "Pass" : status === "expired" ? "Expired" : status === "missing" ? "Missing" : status === "deficiency" ? "Deficiency" : status === "not_applicable" ? "N/A" : "Open";
+  const getItemStatusLabel = (status: ApparatusChecklistResultStatus | undefined) => status === "checked" ? "Pass" : status === "expired" ? "Expired" : status === "missing" ? "Missing" : status === "deficiency" ? "Deficiency" : status === "not_applicable" ? "N/A" : "Tap to Mark";
   const getNextEmsStatus = (status: ApparatusChecklistResultStatus | undefined): ApparatusChecklistResultStatus => !status || status === "missing" || status === "not_applicable" ? "checked" : status === "checked" ? "expired" : "missing";
   const [selectedResult, setSelectedResult] = useState<string | null>(null);
   const [isChecklistOpen, setIsChecklistOpen] = useState(false);
