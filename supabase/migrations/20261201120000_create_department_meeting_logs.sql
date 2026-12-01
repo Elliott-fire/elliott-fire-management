@@ -60,4 +60,4 @@ begin
  return v_meeting_id;
 end; $$;
 revoke all on function public.create_department_meeting(uuid,text,date,time,timestamptz,integer,text,uuid[]) from public,anon;
-grant execute on function public.create_department_meeting(uuid,text,timestamptz,integer,text,uuid[]) to authenticated;
+grant execute on function public.create_department_meeting(uuid,text,date,time,timestamptz,integer,text,uuid[]) to authenticated;
