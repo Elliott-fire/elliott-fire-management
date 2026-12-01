@@ -89,7 +89,10 @@ export default function MobileApparatusCheck({
   const router = useRouter();
   // The compartment-level Pass controls were requested only for the eight newly onboarded Red Oak apparatus.
   const hasRedOakCompartmentPass = departmentId === "82f50d14-216a-4dd1-80f4-58459dc97b97" && new Set(["120", "121", "130", "131", "135", "140", "145", "rofd ranger"]).has(apparatusName.trim().toLowerCase());
+  const isRedOakEmsAmbulance = departmentId === "82f50d14-216a-4dd1-80f4-58459dc97b97" && ["114", "115", "116", "117"].includes(apparatusName.trim());
   const [progress, setProgress] = useState(new Map(initialProgress.map((row) => [row.checklistItemId, row.status])));
+  const getItemStatusLabel = (status: ApparatusChecklistResultStatus | undefined) => status === "checked" ? "Pass" : status === "expired" ? "Expired" : status === "missing" ? "Missing" : status === "deficiency" ? "Deficiency" : status === "not_applicable" ? "N/A" : "Open";
+  const getNextEmsStatus = (status: ApparatusChecklistResultStatus | undefined): ApparatusChecklistResultStatus => !status || status === "missing" || status === "not_applicable" ? "checked" : status === "checked" ? "expired" : "missing";
   const [selectedResult, setSelectedResult] = useState<string | null>(null);
   const [isChecklistOpen, setIsChecklistOpen] = useState(false);
   const [currentHelpers, setCurrentHelpers] = useState(() => uniqueParticipants(helperParticipants));
@@ -468,7 +471,7 @@ export default function MobileApparatusCheck({
                           <p className="min-w-0 break-words text-xs font-bold leading-snug sm:text-sm">{item.itemLabel}</p>
                           {item.isRequired ? <p className="mt-1 text-[10px] font-bold uppercase tracking-[0.12em] text-white/45">Required</p> : null}
                         </div>
-                        <span className="shrink-0 text-[10px] font-bold uppercase text-white/45">{currentStatus === "checked" ? "Pass" : currentStatus === "deficiency" ? "Deficiency" : currentStatus === "not_applicable" ? "N/A" : "Open"}</span>
+                        <span className="shrink-0 text-[10px] font-bold uppercase text-white/45">{isRedOakEmsAmbulance ? getItemStatusLabel(currentStatus) : currentStatus === "checked" ? "Pass" : currentStatus === "deficiency" ? "Deficiency" : currentStatus === "not_applicable" ? "N/A" : "Open"}</span>
                       </div>
                       {item.itemLabel.trim().toLowerCase() === "generator log" && apparatusName.trim().toLowerCase() === "station generator" ? (
                         <GeneratorLogFields
@@ -480,27 +483,32 @@ export default function MobileApparatusCheck({
                         <button
                           type="button"
                           disabled={savingItemId !== null || savingSectionName !== null || (saturdayOnly && !isSaturday)}
-                          aria-label={`${item.itemLabel}: ${currentStatus === "checked" ? "Pass" : currentStatus === "deficiency" ? "Deficiency" : currentStatus === "not_applicable" ? "Not applicable" : "Not marked"}. Tap to change status.`}
+                          aria-label={`${item.itemLabel}: ${isRedOakEmsAmbulance ? getItemStatusLabel(currentStatus) : currentStatus === "checked" ? "Pass" : currentStatus === "deficiency" ? "Deficiency" : currentStatus === "not_applicable" ? "Not applicable" : "Not marked"}. Tap to change status.`}
                           onClick={() => {
-                            const nextStatus: ApparatusChecklistResultStatus =
-                              !currentStatus || currentStatus === "not_applicable"
+                            const nextStatus: ApparatusChecklistResultStatus = isRedOakEmsAmbulance
+                              ? getNextEmsStatus(currentStatus)
+                              : !currentStatus || currentStatus === "not_applicable"
                                 ? "checked"
                                 : currentStatus === "checked"
                                   ? "deficiency"
-                                  : "not_applicable";
+                                  : currentStatus === "deficiency" ? "not_applicable" : "checked";
                             void saveChecklistStatus(item, nextStatus);
                           }}
                           className={`mt-2 min-h-9 w-full rounded-lg border px-1.5 py-1 text-[10px] font-black uppercase leading-tight tracking-wide transition active:scale-[0.99] disabled:opacity-60 sm:px-2 sm:text-xs ${
                             currentStatus === "checked"
                               ? "border-emerald-400/60 bg-emerald-500/20 text-emerald-100"
-                              : currentStatus === "deficiency"
-                                ? "border-amber-400/60 bg-amber-500/20 text-amber-100"
-                                : currentStatus === "not_applicable"
-                                  ? "border-sky-400/60 bg-sky-500/20 text-sky-100"
-                                  : "border-white/15 bg-white/[0.04] text-white/75"
+                              : currentStatus === "expired"
+                                ? "border-red-400/60 bg-red-500/20 text-red-100"
+                                : currentStatus === "missing"
+                                  ? "border-amber-400/60 bg-amber-500/20 text-amber-100"
+                                  : currentStatus === "deficiency"
+                                    ? "border-amber-400/60 bg-amber-500/20 text-amber-100"
+                                    : currentStatus === "not_applicable"
+                                      ? "border-sky-400/60 bg-sky-500/20 text-sky-100"
+                                      : "border-white/15 bg-white/[0.04] text-white/75"
                           }`}
                         >
-                          {currentStatus === "checked" ? "Pass" : currentStatus === "deficiency" ? "Deficiency" : currentStatus === "not_applicable" ? "Not Applicable" : "Tap to Mark"}
+                          {isRedOakEmsAmbulance ? getItemStatusLabel(currentStatus) : currentStatus === "checked" ? "Pass" : currentStatus === "deficiency" ? "Deficiency" : currentStatus === "not_applicable" ? "Not Applicable" : "Tap to Mark"}
                           {" · Tap to Change"}
                         </button>
                       )}
