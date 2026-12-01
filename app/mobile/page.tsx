@@ -1,6 +1,7 @@
 import Image from "next/image";
 import { redirect } from "next/navigation";
 import Link from "next/link";
+import MobileWeatherPanel from "@/components/mobile/MobileWeatherPanel";
 import {
 	Activity,
 	ShieldCheck,
@@ -814,6 +815,8 @@ export default async function MobilePage() {
 							/>
 						))}
 					</div>
+
+					<MobileWeatherPanel />
 				</div>
 
 			</div>
