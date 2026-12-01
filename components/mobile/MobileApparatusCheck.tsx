@@ -94,6 +94,7 @@ export default function MobileApparatusCheck({
   const [helperError, setHelperError] = useState<string | null>(null);
   const [pendingHelperId, setPendingHelperId] = useState<string | null>(null);
   const [savingItemId, setSavingItemId] = useState<string | null>(null);
+  const [savingSectionName, setSavingSectionName] = useState<string | null>(null);
   const [isSaturday, setIsSaturday] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isDeficiencyOpen, setIsDeficiencyOpen] = useState(false);
@@ -190,6 +191,29 @@ export default function MobileApparatusCheck({
       setDeficiencyItem(item);
       setIsDeficiencyOpen(true);
     }
+  }
+
+  async function markSectionPass(sectionName: string, sectionItems: ChecklistItem[]) {
+    if (savingItemId !== null || savingSectionName !== null) return;
+    const applicableItems = sectionItems.filter((item) => item.itemLabel.trim().toLowerCase() !== "generator log" && (isSaturday || item.sectionName.trim().toLowerCase() !== "saturday only"));
+    if (applicableItems.length === 0) return;
+    setError(null);
+    setSavingSectionName(sectionName);
+    const results = await Promise.all(applicableItems.map((item) => supabase
+      .from("apparatus_inspection_checklist_progress")
+      .upsert({ department_id: departmentId, apparatus_id: apparatusId, member_id: memberId, checklist_item_id: item.id, status: "checked", note: null }, { onConflict: "department_id,apparatus_id,member_id,checklist_item_id" })));
+    const failed = results.find((result) => result.error);
+    if (failed?.error) {
+      setError(failed.error.message || `Unable to mark ${sectionName} as passed. Please retry.`);
+      setSavingSectionName(null);
+      return;
+    }
+    setProgress((current) => {
+      const next = new Map(current);
+      for (const item of applicableItems) next.set(item.id, "checked");
+      return next;
+    });
+    setSavingSectionName(null);
   }
 
   function markAllPass() {
@@ -397,7 +421,7 @@ export default function MobileApparatusCheck({
             </div>
           {Array.from(groupedItems.entries()).map(([section, items]) => (
             <section key={section} className="rounded-xl border border-white/10 bg-[#1b1b1b] p-2 sm:p-3">
-              <h2 className="text-base font-black sm:text-lg">{section}</h2>
+              <div className="flex items-center justify-between gap-2"><h2 className="text-base font-black sm:text-lg">{section}</h2><button type="button" disabled={savingItemId !== null || savingSectionName !== null || items.every((item) => item.itemLabel.trim().toLowerCase() === "generator log" || (!isSaturday && item.sectionName.trim().toLowerCase() === "saturday only"))} onClick={() => void markSectionPass(section, items)} className="min-h-10 shrink-0 rounded-lg border border-emerald-400/40 bg-emerald-500/10 px-3 text-[10px] font-black uppercase tracking-wide text-emerald-100 disabled:opacity-50">{savingSectionName === section ? "Saving..." : "Pass Compartment"}</button></div>
               <div className="mt-2 grid grid-cols-2 gap-2">
                 {items.sort((left, right) => left.displayOrder - right.displayOrder).map((item) => {
                   const saturdayOnly = item.sectionName.trim().toLowerCase() === "saturday only";
@@ -420,7 +444,7 @@ export default function MobileApparatusCheck({
                       ) : (
                         <button
                           type="button"
-                          disabled={savingItemId !== null || (saturdayOnly && !isSaturday)}
+                          disabled={savingItemId !== null || savingSectionName !== null || (saturdayOnly && !isSaturday)}
                           aria-label={`${item.itemLabel}: ${currentStatus === "checked" ? "Pass" : currentStatus === "deficiency" ? "Deficiency" : currentStatus === "not_applicable" ? "Not applicable" : "Not marked"}. Tap to change status.`}
                           onClick={() => {
                             const nextStatus: ApparatusChecklistResultStatus =
