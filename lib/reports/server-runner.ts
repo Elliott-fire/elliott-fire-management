@@ -5165,7 +5165,7 @@ async function runPhysicalsReport(request: ReportRunRequest, context: ReportCont
 	const searchTerm = normalizeText(request.searchTerm).toLowerCase();
 	const query = await context.supabase
 		.from("member_physical_records")
-		.select("id, member_id, physical_date, location, doctor, members!inner(first_name, last_name)")
+		.select("id, member_id, physical_date, location, doctor")
 		.eq("department_id", context.departmentId)
 		.gte("physical_date", request.dateRange.from)
 		.lte("physical_date", request.dateRange.to)
@@ -5175,19 +5175,36 @@ async function runPhysicalsReport(request: ReportRunRequest, context: ReportCont
 		return buildError("QUERY_ERROR", query.error.message || "Unable to load member physical records.");
 	}
 
-	type PhysicalRow = {
+	const physicalRows = (query.data ?? []) as Array<{
 		id: string;
 		member_id: string;
 		physical_date: string;
 		location: string;
 		doctor: string;
-		members: { first_name: string | null; last_name: string | null } | Array<{ first_name: string | null; last_name: string | null }>;
-	};
-	const records = ((query.data ?? []) as PhysicalRow[]).map((record) => {
-		const member = Array.isArray(record.members) ? record.members[0] : record.members;
-		const memberName = `${normalizeText(member?.first_name)} ${normalizeText(member?.last_name)}`.trim() || "Unknown Member";
-		return { ...record, memberName };
-	}).filter((record) => {
+	}>;
+	const memberIds = Array.from(new Set(physicalRows.map((record) => record.member_id)));
+	const membersQuery = memberIds.length
+		? await context.supabase
+				.from("members")
+				.select("id, first_name, last_name")
+				.eq("department_id", context.departmentId)
+				.in("id", memberIds)
+		: { data: [] as Array<{ id: string; first_name: string | null; last_name: string | null }>, error: null };
+
+	if (membersQuery.error) {
+		return buildError("QUERY_ERROR", membersQuery.error.message || "Unable to resolve physical record member names.");
+	}
+
+	const memberNameById = new Map(
+		((membersQuery.data ?? []) as Array<{ id: string; first_name: string | null; last_name: string | null }>).map((member) => [
+			member.id,
+			`${normalizeText(member.first_name)} ${normalizeText(member.last_name)}`.trim() || "Unknown Member",
+		]),
+	);
+	const records = physicalRows.map((record) => ({
+		...record,
+		memberName: memberNameById.get(record.member_id) ?? "Unknown Member",
+	})).filter((record) => {
 		if (memberFilter && memberFilter !== "all" && record.member_id !== memberFilter) return false;
 		if (!searchTerm) return true;
 		return [record.memberName, record.location, record.doctor].join(" ").toLowerCase().includes(searchTerm);
