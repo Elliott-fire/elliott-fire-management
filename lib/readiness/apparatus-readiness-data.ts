@@ -91,6 +91,22 @@ function addDaysToDateKey(dateKey: string, days: number) {
   return date.toISOString().slice(0, 10);
 }
 
+/**
+ * Returns the fixed due date for the current weekly bay-check cycle.
+ *
+ * The due date is anchored to the bay schedule, never to inspection history.
+ * A completed inspection can satisfy the current cycle, but it cannot move
+ * the next scheduled weekday.
+ */
+/**
+ * Returns the next due date that has not yet been satisfied for a fixed
+ * weekday bay schedule.
+ *
+ * Any inspection on or after a scheduled due date satisfies that cycle,
+ * including a late inspection on a different weekday. The due date advances
+ * to the next assigned weekday, never to inspection date + seven days.
+ * Extra inspections between due dates remain part of the same completed cycle.
+ */
 export function getNextBayCheckDueDate(
   now: Date,
   inspections: Array<{ created_at: string | null }>,
@@ -98,38 +114,108 @@ export function getNextBayCheckDueDate(
   timeZone: string,
   scheduleCreatedAt: string,
 ) {
-  const latestScheduledInspection = inspections.find((inspection) => {
-    if (!inspection.created_at) return false;
-    const inspectedAt = new Date(inspection.created_at);
-    const scheduleStart = new Date(scheduleCreatedAt);
-    return (
-      !Number.isNaN(inspectedAt.getTime()) &&
-      !Number.isNaN(scheduleStart.getTime()) &&
-      inspectedAt.getTime() >= scheduleStart.getTime() &&
-      weekdayInTimeZone(inspectedAt, timeZone) === scheduledWeekday
-    );
-  });
-
-  if (latestScheduledInspection?.created_at) {
-    return addDaysToDateKey(dateKeyInTimeZone(new Date(latestScheduledInspection.created_at), timeZone), 7);
+  const scheduleStart = new Date(scheduleCreatedAt);
+  if (
+    Number.isNaN(scheduleStart.getTime()) ||
+    !Number.isInteger(scheduledWeekday) ||
+    scheduledWeekday < 1 ||
+    scheduledWeekday > 7
+  ) {
+    return null;
   }
 
-  const todayKey = dateKeyInTimeZone(now, timeZone);
-  const scheduleStartKey = dateKeyInTimeZone(new Date(scheduleCreatedAt), timeZone);
-  const scheduleStartWeekday = weekdayInTimeZone(new Date(scheduleCreatedAt), timeZone);
-  const daysUntilFirstScheduledDay = (scheduledWeekday - scheduleStartWeekday + 7) % 7;
-  const firstScheduledDay = addDaysToDateKey(scheduleStartKey, daysUntilFirstScheduledDay);
+  const scheduleStartKey = dateKeyInTimeZone(scheduleStart, timeZone);
+  const scheduleStartWeekday = weekdayInTimeZone(scheduleStart, timeZone);
+  // The first cycle begins on the first assigned weekday after activation.
+  // If the schedule is created on its assigned weekday, do not make it
+  // overdue retroactively for a due day that began before the schedule existed.
+  const daysUntilFirstScheduledDay = ((scheduledWeekday - scheduleStartWeekday + 6) % 7) + 1;
+  const firstDueDate = addDaysToDateKey(scheduleStartKey, daysUntilFirstScheduledDay);
 
-  if (todayKey < firstScheduledDay) {
-    return firstScheduledDay;
+  const latestEligibleInspection = inspections
+    .map((inspection) => ({
+      createdAt: inspection.created_at,
+      inspectedAt: inspection.created_at ? new Date(inspection.created_at) : null,
+    }))
+    .filter(({ createdAt, inspectedAt }) => {
+      if (!createdAt || !inspectedAt || Number.isNaN(inspectedAt.getTime())) return false;
+      if (inspectedAt.getTime() < scheduleStart.getTime() || inspectedAt.getTime() > now.getTime()) {
+        return false;
+      }
+      return dateKeyInTimeZone(inspectedAt, timeZone) >= firstDueDate;
+    })
+    .sort((a, b) => (b.inspectedAt?.getTime() ?? 0) - (a.inspectedAt?.getTime() ?? 0))[0];
+
+  if (!latestEligibleInspection?.inspectedAt) {
+    return firstDueDate;
   }
 
+  const inspectionDateKey = dateKeyInTimeZone(latestEligibleInspection.inspectedAt, timeZone);
   const elapsedDays = Math.floor(
-    (Date.parse(`${todayKey}T00:00:00.000Z`) -
-      Date.parse(`${firstScheduledDay}T00:00:00.000Z`)) /
+    (Date.parse(`${inspectionDateKey}T00:00:00.000Z`) -
+      Date.parse(`${firstDueDate}T00:00:00.000Z`)) /
       (24 * 60 * 60 * 1000),
   );
-  return addDaysToDateKey(firstScheduledDay, Math.floor(elapsedDays / 7) * 7);
+  const satisfiedCycleDueDate = addDaysToDateKey(firstDueDate, Math.floor(elapsedDays / 7) * 7);
+  return addDaysToDateKey(satisfiedCycleDueDate, 7);
+}
+
+/**
+ * Returns the next due date that has not yet been satisfied for an interval
+ * schedule. The effective start date anchors each cycle. Late inspections
+ * satisfy the active cycle; extra inspections cannot move the next due date.
+ */
+export function getNextIntervalCheckDueDate(
+  now: Date,
+  inspections: Array<{ created_at: string | null }>,
+  intervalDays: number,
+  timeZone: string,
+  effectiveStartAt: string,
+) {
+  const scheduleStart = new Date(effectiveStartAt);
+  if (
+    Number.isNaN(scheduleStart.getTime()) ||
+    !Number.isInteger(intervalDays) ||
+    intervalDays <= 0
+  ) {
+    return null;
+  }
+
+  // The first interval is the setup period. Its first due date is one full
+  // configured interval after the effective start, not the activation date.
+  const firstDueDate = addDaysToDateKey(
+    dateKeyInTimeZone(scheduleStart, timeZone),
+    intervalDays,
+  );
+  const latestEligibleInspection = inspections
+    .map((inspection) => ({
+      createdAt: inspection.created_at,
+      inspectedAt: inspection.created_at ? new Date(inspection.created_at) : null,
+    }))
+    .filter(({ createdAt, inspectedAt }) => {
+      if (!createdAt || !inspectedAt || Number.isNaN(inspectedAt.getTime())) return false;
+      if (inspectedAt.getTime() < scheduleStart.getTime() || inspectedAt.getTime() > now.getTime()) {
+        return false;
+      }
+      return dateKeyInTimeZone(inspectedAt, timeZone) >= firstDueDate;
+    })
+    .sort((a, b) => (b.inspectedAt?.getTime() ?? 0) - (a.inspectedAt?.getTime() ?? 0))[0];
+
+  if (!latestEligibleInspection?.inspectedAt) {
+    return firstDueDate;
+  }
+
+  const inspectionDateKey = dateKeyInTimeZone(latestEligibleInspection.inspectedAt, timeZone);
+  const elapsedDays = Math.floor(
+    (Date.parse(`${inspectionDateKey}T00:00:00.000Z`) -
+      Date.parse(`${firstDueDate}T00:00:00.000Z`)) /
+      (24 * 60 * 60 * 1000),
+  );
+  const satisfiedCycleDueDate = addDaysToDateKey(
+    firstDueDate,
+    Math.floor(elapsedDays / intervalDays) * intervalDays,
+  );
+  return addDaysToDateKey(satisfiedCycleDueDate, intervalDays);
 }
 
 type RequirementMethodRow = {
@@ -483,30 +569,63 @@ export async function calculateApparatusReadinessForApparatusId(apparatusId: str
   }>;
   const inspectionData = inspectionRows[0] ?? null;
 
-  let scheduledBayDueAt: string | null = null;
-  if (apparatus.include_in_department_readiness !== false && apparatus.bay_schedule_id) {
-    const { data: bayScheduleData } = await supabase
-      .from("department_bay_schedules")
-      .select("check_weekday, is_active, created_at")
-      .eq("id", apparatus.bay_schedule_id)
-      .eq("department_id", apparatus.department_id)
-      .eq("is_active", true)
-      .maybeSingle();
+  const latestInspectionAt = inspectionData?.created_at ?? apparatus.last_inspection_at;
+  let scheduledCheckDueAt: string | null = null;
+  let scheduledCheckIntervalDays: number | null = null;
+  let scheduledCheckScoreProfile: "daily" | "monthly" | null = null;
 
-    const baySchedule = bayScheduleData as BayScheduleRow | null;
-    if (
-      baySchedule?.is_active &&
-      Number.isInteger(baySchedule.check_weekday) &&
-      baySchedule.check_weekday >= 1 &&
-      baySchedule.check_weekday <= 7
-    ) {
-      scheduledBayDueAt = getNextBayCheckDueDate(
-        evaluationNow,
-        inspectionRows,
-        baySchedule.check_weekday,
-        BAY_SCHEDULE_TIME_ZONE,
-        baySchedule.created_at,
-      );
+  if (apparatus.include_in_department_readiness !== false) {
+    if (apparatus.bay_schedule_id) {
+      const { data: bayScheduleData } = await supabase
+        .from("department_bay_schedules")
+        .select("check_weekday, is_active, created_at")
+        .eq("id", apparatus.bay_schedule_id)
+        .eq("department_id", apparatus.department_id)
+        .eq("is_active", true)
+        .maybeSingle();
+
+      const baySchedule = bayScheduleData as BayScheduleRow | null;
+      if (
+        baySchedule?.is_active &&
+        Number.isInteger(baySchedule.check_weekday) &&
+        baySchedule.check_weekday >= 1 &&
+        baySchedule.check_weekday <= 7
+      ) {
+        scheduledCheckDueAt = getNextBayCheckDueDate(
+          evaluationNow,
+          inspectionRows,
+          baySchedule.check_weekday,
+          BAY_SCHEDULE_TIME_ZONE,
+          baySchedule.created_at,
+        );
+        scheduledCheckIntervalDays = 7;
+        scheduledCheckScoreProfile = "daily";
+      }
+    } else {
+      const configuredIntervalDays =
+        typeof activeApparatusCheckRequirement?.interval_days === "number"
+          ? activeApparatusCheckRequirement.interval_days
+          : typeof activeDepartmentCheckDefault?.interval_days === "number"
+            ? activeDepartmentCheckDefault.interval_days
+            : null;
+      const effectiveStartAt =
+        activeApparatusCheckRequirement?.effective_start_at ??
+        activeDepartmentCheckDefault?.effective_start_at ??
+        null;
+
+      if (configuredIntervalDays && effectiveStartAt) {
+        scheduledCheckDueAt = getNextIntervalCheckDueDate(
+          evaluationNow,
+          inspectionRows,
+          configuredIntervalDays,
+          BAY_SCHEDULE_TIME_ZONE,
+          effectiveStartAt,
+        );
+        scheduledCheckIntervalDays = configuredIntervalDays;
+        scheduledCheckScoreProfile =
+          activeApparatusCheckRequirement?.score_profile ??
+          (configuredIntervalDays >= 30 ? "monthly" : "daily");
+      }
     }
   }
 
@@ -682,28 +801,19 @@ export async function calculateApparatusReadinessForApparatusId(apparatusId: str
     apparatusCheck: {
       lastCompletedAt: apparatus.include_in_department_readiness === false
         ? evaluationNow.toISOString()
-        : scheduledBayDueAt
-          ? null
-          : inspectionData?.created_at ?? apparatus.last_inspection_at,
-      intervalDays: apparatus.include_in_department_readiness === false || scheduledBayDueAt
+        : latestInspectionAt,
+      intervalDays: apparatus.include_in_department_readiness === false
         ? 7
-        : typeof activeApparatusCheckRequirement?.interval_days === "number"
-          ? activeApparatusCheckRequirement.interval_days
-          : typeof activeDepartmentCheckDefault?.interval_days === "number"
-            ? activeDepartmentCheckDefault.interval_days
-            : null,
-      scoreProfile: apparatus.include_in_department_readiness === false || scheduledBayDueAt
+        : scheduledCheckDueAt
+          ? scheduledCheckIntervalDays
+          : null,
+      scoreProfile: apparatus.include_in_department_readiness === false
         ? "daily"
-        : activeApparatusCheckRequirement?.score_profile === "daily" ||
-            activeApparatusCheckRequirement?.score_profile === "monthly"
-          ? activeApparatusCheckRequirement.score_profile
-          : activeDepartmentCheckDefault
-            ? activeDepartmentCheckDefault.interval_days >= 30
-              ? "monthly"
-              : "daily"
-            : null,
-      scheduledDueAt: scheduledBayDueAt,
-      scheduledTimeZone: scheduledBayDueAt ? BAY_SCHEDULE_TIME_ZONE : undefined,
+        : scheduledCheckDueAt
+          ? scheduledCheckScoreProfile
+          : null,
+      scheduledDueAt: scheduledCheckDueAt,
+      scheduledTimeZone: scheduledCheckDueAt ? BAY_SCHEDULE_TIME_ZONE : undefined,
     },
     conditionDeficiencies: unresolvedDeficiencies.map((row) => {
       const priorityName = row.priority ? priorityNameById[row.priority] ?? "" : "";
