@@ -141,7 +141,7 @@ export default function ApparatusChecklistWorkspace({
     if (error) {
       setSaveError(error.message || "Unable to save checklist item.");
       setSavingItemId(null);
-      return;
+      return false;
     }
 
     const nextRow: ChecklistProgressStateRow = {
@@ -158,6 +158,7 @@ export default function ApparatusChecklistWorkspace({
     });
 
     setSavingItemId(null);
+    return true;
   }
 
   async function markSectionPass(sectionName: string, sectionItems: ChecklistItemRow[]) {
@@ -320,7 +321,8 @@ export default function ApparatusChecklistWorkspace({
                         onClick={async () => {
                           const nextStatus = getNextStatus(currentStatus);
                           if (nextStatus === "deficiency" && (item.miscFireEquipmentId || item.pieEquipmentId || item.groundLadderId)) {
-                            await saveItemStatus(item.id, "deficiency");
+                            const saved = await saveItemStatus(item.id, "deficiency");
+                            if (!saved) return;
                             const params = new URLSearchParams({ apparatusId, inventoryCategory: item.pieEquipmentId ? "pie" : item.groundLadderId ? "ground-ladders" : "misc-fire-equipment", inventoryItemId: item.pieEquipmentId ?? item.groundLadderId ?? item.miscFireEquipmentId ?? "", inventoryItemLabel: item.itemLabel, returnTo });
                             router.push(`/deficiencies/report?${params.toString()}`);
                             return;
