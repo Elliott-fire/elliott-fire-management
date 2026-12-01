@@ -97,7 +97,11 @@ export default function DrugInspectionDetail({ inspection }: { inspection: DrugI
                 className={`rounded-full border px-3 py-1 text-xs font-semibold ${
                   item.checked
                     ? "border-emerald-500/40 bg-emerald-950/30 text-emerald-200"
-                    : "border-white/10 bg-white/[0.03] text-neutral-300"
+                    : item.resultStatus === "expired"
+                      ? "border-red-500/40 bg-red-950/30 text-red-200"
+                      : item.resultStatus === "missing"
+                        ? "border-amber-500/40 bg-amber-950/30 text-amber-200"
+                        : "border-white/10 bg-white/[0.03] text-neutral-300"
                 }`}
               >
                 {item.resultStatus === "expired" ? "EXPIRED" : item.resultStatus === "missing" ? "MISSING" : item.checked ? "PASS" : "NOT PRESENT"}
