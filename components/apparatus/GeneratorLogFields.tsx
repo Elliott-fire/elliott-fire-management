@@ -22,8 +22,8 @@ export default function GeneratorLogFields({ initialNote, saving, onSave }: { in
     <h3 className="text-base font-bold text-white">ROFD Generator Log</h3>
     <div className="mt-3 grid grid-cols-2 gap-3">
       <label className="col-span-2 text-sm font-semibold text-neutral-300">Date<input className={input} type="date" value={fields.date} readOnly /></label>
-      <label className="text-sm font-semibold text-neutral-300">Time On *<input className={input} type="time" value={fields.timeOn} onChange={e => update("timeOn", e.target.value)} /></label>
-      <label className="text-sm font-semibold text-neutral-300">Time Off *<input className={input} type="time" value={fields.timeOff} onChange={e => update("timeOff", e.target.value)} /></label>
+      <label className="text-sm font-semibold text-neutral-300">Time On *<input className={input} type="text" inputMode="text" autoComplete="off" value={fields.timeOn} onChange={e => update("timeOn", e.target.value)} placeholder="Example: 7:00 AM" /></label>
+      <label className="text-sm font-semibold text-neutral-300">Time Off *<input className={input} type="text" inputMode="text" autoComplete="off" value={fields.timeOff} onChange={e => update("timeOff", e.target.value)} placeholder="Example: 3:30 PM" /></label>
       <label className="col-span-2 text-sm font-semibold text-neutral-300">Details *<textarea className={input} rows={2} value={fields.details} onChange={e => update("details", e.target.value)} placeholder="Enter N/A if there is nothing to report" /></label>
       <label className="col-span-2 text-sm font-semibold text-neutral-300">Fuel Level *<input className={input} value={fields.fuelLevel} onChange={e => update("fuelLevel", e.target.value)} placeholder="Example: Full, 3/4, 75%" /></label>
     </div>
