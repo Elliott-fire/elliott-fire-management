@@ -2857,7 +2857,6 @@ export default function TrainingWorkspace({
         </div>
       </div>
 
-      <DepartmentMeetingLog departmentId={departmentId} showButton={false} />
 
       {successMessage ? (
         <div className="rounded-xl border border-green-500/30 bg-green-500/10 px-4 py-3 text-sm text-green-200">
@@ -4132,6 +4131,7 @@ export default function TrainingWorkspace({
           </div>
         </div>
       ) : null}
+      <DepartmentMeetingLog departmentId={departmentId} showButton={false} />
     </div>
   );
 }
