@@ -251,20 +251,66 @@ export default function MobileApparatusCheck({
     setSavingSectionName(null);
   }
 
-  function markAllPass() {
-    if (checklistItems.length === 0 || savingItemId !== null) return;
-    setError(null);
+  async function markAllPass() {
+    if (checklistItems.length === 0 || savingItemId !== null || savingSectionName !== null) return;
     const applicableItems = checklistItems.filter((item) => item.itemLabel.trim().toLowerCase() !== "generator log" && (isSaturday || item.sectionName.trim().toLowerCase() !== "saturday only"));
-    const alreadyAllPass = applicableItems.length > 0 && applicableItems.every((item) => progress.get(item.id) === "checked");
-    if (alreadyAllPass) {
-      setProgress(new Map());
+    if (applicableItems.length === 0) return;
+
+    setError(null);
+    setSavingItemId("all");
+    const allAlreadyPass = applicableItems.every((item) => progress.get(item.id) === "checked");
+
+    if (allAlreadyPass) {
+      const itemIds = applicableItems.map((item) => item.id);
+      const { error } = await supabase
+        .from("apparatus_inspection_checklist_progress")
+        .delete()
+        .eq("department_id", departmentId)
+        .eq("apparatus_id", apparatusId)
+        .eq("member_id", memberId)
+        .eq("status", "checked")
+        .in("checklist_item_id", itemIds);
+
+      if (error) {
+        setError(error.message || "Unable to clear all Pass marks. Please try again.");
+      } else {
+        setProgress((current) => {
+          const next = new Map(current);
+          for (const itemId of itemIds) {
+            if (next.get(itemId) === "checked") next.delete(itemId);
+          }
+          return next;
+        });
+      }
+      setSavingItemId(null);
       return;
     }
-    setProgress((current) => {
-      const next = new Map(current);
-      for (const item of applicableItems) next.set(item.id, "checked");
-      return next;
-    });
+
+    const payload = applicableItems.map((item) => ({
+      department_id: departmentId,
+      apparatus_id: apparatusId,
+      member_id: memberId,
+      checklist_item_id: item.id,
+      status: "checked" as const,
+      note: null,
+    }));
+    const { data, error } = await supabase
+      .from("apparatus_inspection_checklist_progress")
+      .upsert(payload, { onConflict: "department_id,apparatus_id,member_id,checklist_item_id" })
+      .select("checklist_item_id, status");
+
+    if (error) {
+      setError(error.message || "Unable to mark all checklist items as Pass. Please try again.");
+    } else if (!data || data.length !== applicableItems.length) {
+      setError("Not all applicable checklist items were saved. Please try again.");
+    } else {
+      setProgress((current) => {
+        const next = new Map(current);
+        for (const row of data) next.set(row.checklist_item_id, row.status as ApparatusChecklistResultStatus);
+        return next;
+      });
+    }
+    setSavingItemId(null);
   }
 
   async function updateHelper(member: Participant, action: "add" | "remove") {
@@ -457,7 +503,7 @@ export default function MobileApparatusCheck({
           <div className="mt-3 grid gap-3 lg:grid-cols-2">
             <div className="lg:col-span-2 flex justify-end">
               <button type="button" disabled={savingItemId !== null || checklistItems.length === 0} onClick={markAllPass} className="min-h-12 rounded-xl border border-emerald-400/40 bg-emerald-500/10 px-4 text-xs font-black uppercase tracking-wide text-emerald-100 disabled:opacity-50">
-                {"Mark All Pass"}
+                {checklistItems.filter((item) => item.itemLabel.trim().toLowerCase() !== "generator log" && (isSaturday || item.sectionName.trim().toLowerCase() !== "saturday only")).length > 0 && checklistItems.filter((item) => item.itemLabel.trim().toLowerCase() !== "generator log" && (isSaturday || item.sectionName.trim().toLowerCase() !== "saturday only")).every((item) => progress.get(item.id) === "checked") ? "Clear All Pass" : "Mark All Pass"}
               </button>
             </div>
           {Array.from(groupedItems.entries()).map(([section, items]) => (
