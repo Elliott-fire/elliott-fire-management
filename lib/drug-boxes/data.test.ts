@@ -188,6 +188,20 @@ test("DRUGDB4. checked/unchecked states are recorded exactly (snapshot fidelity)
   assert.equal(statusByItem.get(template[1].itemLabel), "missing");
 });
 
+test("DRUGDB4a. expired drug-box items are persisted distinctly", async () => {
+  const mock = createMock({ drug_boxes: [box("b114", RED_OAK, "114")] });
+  const expiredId = template[2].id;
+  await createDrugInspection(mock.client, RED_OAK, {
+    ...inputFor("b114", "114", new Set()),
+    expiredItemIds: new Set([expiredId]),
+  });
+  const resultsInsert = mock.inserted.find((i) => i.table === "drug_box_checklist_results");
+  assert.ok(resultsInsert);
+  const expired = resultsInsert.rows.find((r) => r.checklist_item_id === expiredId);
+  assert.equal(expired?.result_status, "expired");
+  assert.equal(expired?.is_checked, false);
+});
+
 test("DRUGDB5. multiple inspections for a squad create separate records (no overwrite)", async () => {
   const mock = createMock({ drug_boxes: [box("b114", RED_OAK, "114")] });
   const first = await createDrugInspection(mock.client, RED_OAK, inputFor("b114", "114", new Set([template[0].id])));
