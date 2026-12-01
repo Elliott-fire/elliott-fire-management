@@ -2388,7 +2388,7 @@ function GroundLadderInspectionModal({
 								<button type="button" onClick={onChecklistToggle} className="rounded-lg border border-neutral-700 bg-neutral-900 px-3 py-2 text-xs font-semibold text-neutral-100 transition hover:bg-neutral-800">{checklistOpen ? "Hide Inspection Items" : "Review Inspection Items"}</button>
 							</div>
 							{checklistOpen ? (
-								<div className="mt-4 space-y-3">
+								<div className="mt-4 grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-3">
 									{GROUND_LADDER_INSPECTION_ITEMS.map((item) => {
 										const status = checklistState[item.key];
 										const buttons = [
