@@ -56,17 +56,17 @@ export default function MobilePediatricBagCheck({
   }
 
   useEffect(() => {
-    void loadOutstandingReplacements();
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- Load outstanding follow-ups when the department changes.\n    void loadOutstandingReplacements();
   }, [departmentId]);
 
   useEffect(() => {
     if (!selectedBagId) {
-      setSessionId(null);
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- Clear stale session state when no bag is selected.\n      setSessionId(null);
       setSessionError(null);
       return;
     }
     let cancelled = false;
-    setProgress({});
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- Reset item progress before starting the newly selected bag session.\n    setProgress({});
     setSaveError(null);
     setCompleteMessage(null);
     async function startSession() {
