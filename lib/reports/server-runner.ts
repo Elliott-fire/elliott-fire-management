@@ -5160,6 +5160,23 @@ async function runPersonnelReport(
 	};
 }
 
+async function runMeetingReport(request: ReportRunRequest, context: ReportContext, source: ReportSourceConfig, fromIso: string, toExclusiveIso: string): Promise<ReportRunResponse> {
+ const memberFilter=normalizeText(request.filters.member_id), searchTerm=normalizeText(request.searchTerm).toLowerCase();
+ const mq=await context.supabase.from("department_meetings").select("id,title,starts_at,duration_minutes,description").eq("department_id",context.departmentId).gte("starts_at",fromIso).lt("starts_at",toExclusiveIso).order("starts_at",{ascending:false});
+ if(mq.error)return buildError("QUERY_ERROR",mq.error.message||"Unable to load department meetings.");
+ const meetings=(mq.data??[]) as Array<{id:string;title:string;starts_at:string;duration_minutes:number;description:string|null}>, ids=meetings.map(m=>m.id);
+ const aq=ids.length?await context.supabase.from("department_meeting_attendance").select("meeting_id,member_id").eq("department_id",context.departmentId).in("meeting_id",ids):{data:[] as Array<{meeting_id:string;member_id:string}>,error:null};
+ if(aq.error)return buildError("QUERY_ERROR",aq.error.message||"Unable to load meeting attendance.");
+ const attendance=(aq.data??[]) as Array<{meeting_id:string;member_id:string}>, memberIds=Array.from(new Set(attendance.map(a=>a.member_id)));
+ const nq=memberIds.length?await context.supabase.from("members").select("id,first_name,last_name").eq("department_id",context.departmentId).in("id",memberIds):{data:[] as MemberNameRow[],error:null};
+ if(nq.error)return buildError("QUERY_ERROR",nq.error.message||"Unable to resolve attendee names.");
+ const names=new Map(((nq.data??[]) as MemberNameRow[]).map(m=>[m.id,formatMemberName(m)]));
+ const rows=meetings.map((m):ReportRow&{minutes:number;attendeeIds:string[]}=>{const attendeeIds=attendance.filter(a=>a.meeting_id===m.id).map(a=>a.member_id);return {minutes:m.duration_minutes,attendeeIds,meeting_date:formatDateOnlyLabel(m.starts_at),meeting_name:normalizeText(m.title)||"Department Meeting",start_time:new Date(m.starts_at).toLocaleTimeString(undefined,{hour:"numeric",minute:"2-digit"}),duration_hours:formatHoursValue(m.duration_minutes/60),attendee_count:attendeeIds.length,attendees:attendeeIds.map(id=>names.get(id)??"Former Member").join(", ")||"None recorded",description:normalizeText(m.description)||"-"};}).filter(r=>(!memberFilter||memberFilter==="all"||r.attendeeIds.includes(memberFilter))&&(!searchTerm||[r.meeting_name,r.attendees,r.description].join(" ").toLowerCase().includes(searchTerm)));
+ const totalHours=rows.reduce((s,r)=>s+r.minutes/60,0), totalAttendance=rows.reduce((s,r)=>s+r.attendeeIds.length,0), pageSize=request.pageSize===0?Number.MAX_SAFE_INTEGER:Math.max(1,Math.min(Number(request.pageSize)||50,200)), page=Math.max(1,Number(request.page)||1), offset=(page-1)*pageSize;
+ const pagedRows=rows.slice(offset,offset+pageSize).map(({minutes:_m,attendeeIds:_a,...row})=>row);
+ return {ok:true,comingSoon:false,source:{key:source.key,name:source.name,description:source.description},departmentName:context.departmentName,generatedAt:new Date().toISOString(),period:{from:request.dateRange.from,to:request.dateRange.to,label:formatReportPeriodLabel(request.dateRange.from,request.dateRange.to),basisLabel:"Meeting Date"},filtersApplied:buildAppliedFilters(source,request.filters,request.searchTerm),summary:[{label:"Meetings",value:String(rows.length)},{label:"Total Meeting Hours",value:formatHoursValue(totalHours)},{label:"Recorded Attendance Entries",value:String(totalAttendance)}],columns:source.columns,rows:pagedRows,totalRows:rows.length,page,pageSize};
+}
+
 async function runTrainingReport(
 	request: ReportRunRequest,
 	context: ReportContext,
@@ -5686,6 +5703,10 @@ export async function runReport(
 			utcBounds.fromIso,
 			utcBounds.toExclusiveIso,
 		);
+	}
+
+	if (source.key === "meetings") {
+		return runMeetingReport(request, context, source, utcBounds.fromIso, utcBounds.toExclusiveIso);
 	}
 
 	if (source.key === "training") {
