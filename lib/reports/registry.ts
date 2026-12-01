@@ -96,6 +96,21 @@ export const REPORT_SOURCES: ReportSourceConfig[] = [
 		],
 	},
 	{
+		key: "physicals",
+		name: "Physicals",
+		description: "Department member physical dates and provider details. Restricted to authorized personnel managers.",
+		availability: "available",
+		filters: [
+			{ key: "member_id", label: "Member", type: "select", options: [{ value: "all", label: "All Members" }] },
+		],
+		columns: [
+			{ key: "member_name", label: "Member" },
+			{ key: "physical_date", label: "Physical Date" },
+			{ key: "location", label: "Location" },
+			{ key: "doctor", label: "Doctor" },
+		],
+	},
+	{
 		key: "personnel",
 		name: "Personnel",
 		description: "Department roster, active status, and role information.",
