@@ -30,7 +30,7 @@ export default function DepartmentMeetingLog({ departmentId, autoOpen=false, sho
     setMembers(m); setMeetings(((gr.data??[]) as Omit<Meeting,"attendees">[]).map(row=>({...row,attendees:a.filter(x=>x.meeting_id===row.id).map(x=>x.member_id)})));
     setLoading(false);
   },[departmentId]);
-  useEffect(()=>{void loadData();},[loadData]);
+  useEffect(()=>{void loadData();},[loadData]);\n  useEffect(()=>{function open(){openModal();}window.addEventListener("redline-open-department-meeting",open);return()=>window.removeEventListener("redline-open-department-meeting",open);});
   const memberNames=useMemo(()=>new Map(members.map(m=>[m.id,displayName(m)])),[members]);
   const filteredMembers=useMemo(()=>{const q=memberSearch.trim().toLowerCase();return members.filter(m=>!q||displayName(m).toLowerCase().includes(q));},[members,memberSearch]);
   const totalHours=meetings.reduce((sum,m)=>sum+m.duration_minutes/60,0);
@@ -49,7 +49,7 @@ export default function DepartmentMeetingLog({ departmentId, autoOpen=false, sho
     setIsOpen(false);setSuccess("Meeting saved successfully.");await loadData();
   }
   return <section className="space-y-4">
-    <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"><div><p className="text-xs font-semibold uppercase tracking-[0.2em] text-red-500">Department Meetings</p><h2 className="mt-1 text-xl font-bold text-white">Meeting History</h2><p className="mt-1 text-sm text-neutral-400">Meeting hours are tracked separately from training hours.</p></div>{showButton?<button type="button" onClick={openModal} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-red-500/50 bg-red-500/10 px-4 py-2.5 text-sm font-semibold text-red-100 hover:bg-red-500/20"><Plus className="h-4 w-4"/>Log Meeting</button>:null}</div>
+    <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"><div><p className="text-xs font-semibold uppercase tracking-[0.2em] text-red-500">Department Meetings</p><h2 className="mt-1 text-xl font-bold text-white">Meeting History</h2><p className="mt-1 text-sm text-neutral-400">Meeting hours are tracked separately from training hours.</p></div>{showButton?{showButton?<button type="button" onClick={openModal} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-red-500/50 bg-red-500/10 px-4 py-2.5 text-sm font-semibold text-red-100 hover:bg-red-500/20"><Plus className="h-4 w-4"/>Log Meeting</button>:null}:null}</div>
     {success?<p role="status" className="rounded-xl border border-green-500/30 bg-green-500/10 px-4 py-3 text-sm text-green-200">{success}</p>:null}
     <div className="grid gap-3 sm:grid-cols-2"><div className="rounded-xl border border-white/10 bg-neutral-900 px-4 py-3"><p className="text-xs uppercase tracking-[0.16em] text-neutral-400">Total Meeting Hours</p><p className="mt-1 text-2xl font-black text-white">{totalHours.toFixed(2)}</p><p className="text-xs text-neutral-500">All recorded meetings</p></div><div className="rounded-xl border border-white/10 bg-neutral-900 px-4 py-3"><p className="text-xs uppercase tracking-[0.16em] text-neutral-400">Meetings Logged</p><p className="mt-1 text-2xl font-black text-white">{meetings.length}</p><p className="text-xs text-neutral-500">Department history</p></div></div>
     {loading?<p className="text-sm text-neutral-400">Loading meeting history...</p>:null}{loadError?<p role="alert" className="rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-200">{loadError}</p>:null}
