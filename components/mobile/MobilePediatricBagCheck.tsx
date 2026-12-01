@@ -179,7 +179,7 @@ export default function MobilePediatricBagCheck({
 
   return (
     <main className={selectedBag ? "fixed inset-0 z-50 overflow-y-auto bg-[#080808] px-4 py-5 pb-10 text-white" : "min-h-screen bg-[#080808] px-4 py-5 pb-10 text-white"} role={selectedBag ? "dialog" : undefined} aria-modal={selectedBag ? true : undefined} aria-label={selectedBag ? `${selectedBag.displayName} inspection` : undefined}>
-      <div className="mx-auto max-w-xl space-y-5">
+      <div className="mx-auto max-w-6xl space-y-5">
         {selectedBag ? (
           <button type="button" onClick={() => setSelectedBagId(null)} className="inline-flex min-h-11 items-center gap-2 text-sm font-bold text-white/60">
             <ArrowLeft className="h-4 w-4" /> All Bags
@@ -264,7 +264,7 @@ export default function MobilePediatricBagCheck({
             {groupedItems.map((group) => (
               <section key={group.sectionName} className="rounded-2xl border border-white/10 bg-[#151515] p-3">
                 <h2 className="px-1 py-2 text-sm font-black uppercase tracking-[0.14em] text-white/65">{group.sectionName}</h2>
-                <div className="space-y-2">
+                <div className="mt-3 grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-3">
                   {group.items.map((item) => {
                     const status = progress[item.id];
                     return (
