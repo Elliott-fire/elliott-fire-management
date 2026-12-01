@@ -43,7 +43,7 @@ export default function DepartmentMeetingLog({ departmentId, autoOpen=false, sho
     const startsAt=new Date(`${date}T${startTime}`);
     if(Number.isNaN(startsAt.getTime())){setSaveError("Please enter a valid meeting date and start time.");return;}
     setSaving(true);
-    const {error}=await supabase.rpc("create_department_meeting",{p_department_id:departmentId,p_title:title.trim(),p_starts_at:startsAt.toISOString(),p_duration_minutes:minutes,p_description:description.trim()||null,p_attendee_member_ids:Array.from(selectedMemberIds)});
+    const {error}=await supabase.rpc("create_department_meeting",{p_department_id:departmentId,p_title:title.trim(),p_meeting_date:date,p_start_time:startTime,p_starts_at:startsAt.toISOString(),p_duration_minutes:minutes,p_description:description.trim()||null,p_attendee_member_ids:Array.from(selectedMemberIds)});
     setSaving(false);
     if(error){setSaveError(error.message||"Unable to save this meeting.");return;}
     setIsOpen(false);setSuccess("Meeting saved successfully.");await loadData();
