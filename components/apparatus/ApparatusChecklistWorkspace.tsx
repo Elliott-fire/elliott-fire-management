@@ -352,7 +352,7 @@ export default function ApparatusChecklistWorkspace({
                       <button
                         type="button"
                         disabled={isSaving || savingSectionName !== null || savingItemId === "all" || (saturdayOnly && !isSaturday)}
-                        aria-label={`${item.itemLabel}: ${getStatusLabel(currentStatus)}. Tap to change status.`}
+                        aria-label={`${item.itemLabel}: ${displayStatus}. Tap to change status.`}
                         onClick={async () => {
                           const nextStatus = isRedOakEmsAmbulance ? getNextEmsStatus(currentStatus) : getNextStatus(currentStatus);
                           if (nextStatus === "deficiency" && (item.miscFireEquipmentId || item.pieEquipmentId || item.groundLadderId)) {
