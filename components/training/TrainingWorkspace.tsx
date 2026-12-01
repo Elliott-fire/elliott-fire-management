@@ -9,6 +9,7 @@ import { EMS_CORE_TOPICS, type EmsCoreTopicCode } from "@/lib/ems/requirements";
 import { triggerEmsAllocationRecalculation, triggerEmsAllocationRecalculationForMembers } from "@/lib/ems/recalculate-client";
 import { supabase } from "@/lib/supabase";
 import SubmitTrainingModal from "@/components/training/SubmitTrainingModal";
+import DepartmentMeetingLog from "@/components/training/DepartmentMeetingLog";
 import TrainingEventIsoFields, { suggestTrainingIsoClassification, type IsoTrainingFacilityOption, type IsoPrePlanOption } from "@/components/training/TrainingEventIsoFields";
 import IsoTrainingDashboard from "@/components/training/IsoTrainingDashboard";
 import { facilityQualifiesForIso } from "@/lib/training/iso-training";
@@ -2849,8 +2850,14 @@ export default function TrainingWorkspace({
             <Plus className="h-4 w-4" />
             Add Training
           </button>
+          <button type="button" onClick={() => window.dispatchEvent(new Event("redline-open-department-meeting"))} className="inline-flex items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/[0.05] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-white/10">
+            <Plus className="h-4 w-4" />
+            Log Meeting
+          </button>
         </div>
       </div>
+
+      <DepartmentMeetingLog departmentId={departmentId} showButton={false} />
 
       {successMessage ? (
         <div className="rounded-xl border border-green-500/30 bg-green-500/10 px-4 py-3 text-sm text-green-200">
