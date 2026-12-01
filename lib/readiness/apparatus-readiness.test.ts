@@ -9,6 +9,7 @@ import {
 import {
   ensureApparatusReadinessRowContract,
   getNextBayCheckDueDate,
+  getNextIntervalCheckDueDate,
   getStatusLabelForReadinessRow,
 } from "./apparatus-readiness-data";
 import {
@@ -148,28 +149,154 @@ test("C. Apparatus Check overdue progression", () => {
   assert.equal(calculateOverallApparatusReadiness(input).bucketScores.apparatusChecks, 0);
 });
 
-test("Bay schedules with no inspection history become overdue after their scheduled weekday", () => {
-  const dueAt = getNextBayCheckDueDate(
-    new Date("2026-11-30T18:00:00.000Z"),
-    [],
-    3,
-    "America/Chicago",
-    "2026-10-20T17:26:58.427005Z",
+test("Bay schedule due dates stay anchored until a cycle is completed", () => {
+  const scheduleCreatedAt = "2026-10-20T17:26:58.427005Z";
+  const noInspections: Array<{ created_at: string | null }> = [];
+
+  // If activated on its assigned weekday after the due day has started, the
+  // first due date is the following week's occurrence, never retroactive.
+  assert.equal(
+    getNextBayCheckDueDate(
+      new Date("2026-10-20T18:00:00.000Z"),
+      noInspections,
+      2,
+      "America/Chicago",
+      "2026-10-20T17:26:58.427005Z",
+    ),
+    "2026-10-27",
   );
 
-  assert.equal(dueAt, "2026-11-25");
+  // A missed check does not make the schedule roll forward or clear itself.
+  assert.equal(
+    getNextBayCheckDueDate(
+      new Date("2026-11-30T18:00:00.000Z"),
+      noInspections,
+      3,
+      "America/Chicago",
+      scheduleCreatedAt,
+    ),
+    "2026-10-21",
+  );
 
-  const input = buildBaseInput();
-  input.now = new Date("2026-11-30T18:00:00.000Z");
-  input.apparatusCheck = {
-    lastCompletedAt: null,
-    intervalDays: 7,
-    scoreProfile: "daily",
-    scheduledDueAt: dueAt,
-    scheduledTimeZone: "America/Chicago",
-  };
+  // A Thursday completion satisfies the outstanding Wednesday cycle.
+  assert.equal(
+    getNextBayCheckDueDate(
+      new Date("2026-11-26T18:00:00.000Z"),
+      [{ created_at: "2026-11-26T18:00:00.000Z" }],
+      3,
+      "America/Chicago",
+      scheduleCreatedAt,
+    ),
+    "2026-12-02",
+  );
 
-  assert.equal(calculateOverallApparatusReadiness(input).bucketScores.apparatusChecks, 5);
+  // A Sunday extra inspection remains in the same Wednesday-to-Wednesday cycle.
+  assert.equal(
+    getNextBayCheckDueDate(
+      new Date("2026-12-02T15:00:00.000Z"),
+      [
+        { created_at: "2026-11-26T18:00:00.000Z" },
+        { created_at: "2026-11-29T18:00:00.000Z" },
+      ],
+      3,
+      "America/Chicago",
+      scheduleCreatedAt,
+    ),
+    "2026-12-02",
+  );
+});
+
+test("Daily and monthly interval due dates remain anchored to the configured cycle", () => {
+  const effectiveStartAt = "2026-08-18T12:00:00.000Z";
+
+  // The first daily interval runs from activation through the next day.
+  // With no inspection, keep that first due date outstanding.
+  assert.equal(
+    getNextIntervalCheckDueDate(
+      new Date("2026-08-20T18:00:00.000Z"),
+      [],
+      1,
+      "America/Chicago",
+      effectiveStartAt,
+    ),
+    "2026-08-19",
+  );
+
+  // A late daily check advances to the next anchored daily due date.
+  assert.equal(
+    getNextIntervalCheckDueDate(
+      new Date("2026-08-20T18:00:00.000Z"),
+      [{ created_at: "2026-08-20T18:00:00.000Z" }],
+      1,
+      "America/Chicago",
+      effectiveStartAt,
+    ),
+    "2026-08-21",
+  );
+
+  // A custom 14-day cycle also waits for one complete interval after setup.
+  assert.equal(
+    getNextIntervalCheckDueDate(
+      new Date("2026-09-01T18:00:00.000Z"),
+      [],
+      14,
+      "America/Chicago",
+      effectiveStartAt,
+    ),
+    "2026-09-01",
+  );
+
+  // A late 14-day inspection advances to the next anchored date, not inspection + 14.
+  assert.equal(
+    getNextIntervalCheckDueDate(
+      new Date("2026-09-03T18:00:00.000Z"),
+      [{ created_at: "2026-09-03T18:00:00.000Z" }],
+      14,
+      "America/Chicago",
+      effectiveStartAt,
+    ),
+    "2026-09-15",
+  );
+
+  // The first 30-day due date is September 17 (not the August 18 setup date).
+  assert.equal(
+    getNextIntervalCheckDueDate(
+      new Date("2026-08-20T18:00:00.000Z"),
+      [],
+      30,
+      "America/Chicago",
+      effectiveStartAt,
+    ),
+    "2026-09-17",
+  );
+
+  // A late monthly check satisfies the active 30-day cycle, not a new
+  // cycle based on its actual completion timestamp.
+  assert.equal(
+    getNextIntervalCheckDueDate(
+      new Date("2026-09-18T18:00:00.000Z"),
+      [{ created_at: "2026-09-18T18:00:00.000Z" }],
+      30,
+      "America/Chicago",
+      effectiveStartAt,
+    ),
+    "2026-10-17",
+  );
+
+  // An extra October 1 inspection does not move the October 17 due date.
+  assert.equal(
+    getNextIntervalCheckDueDate(
+      new Date("2026-10-16T18:00:00.000Z"),
+      [
+        { created_at: "2026-09-18T18:00:00.000Z" },
+        { created_at: "2026-10-01T18:00:00.000Z" },
+      ],
+      30,
+      "America/Chicago",
+      effectiveStartAt,
+    ),
+    "2026-10-17",
+  );
 });
 
 test("C2. Monthly profile overdue progression", () => {
@@ -1582,38 +1709,11 @@ test("U10. Only one inspection row is produced regardless of helper count (rule 
 });
 
 
-test("Bay weekday cadence ignores an extra inspection recorded on another day", () => {
-  const dueAt = getNextBayCheckDueDate(
-    new Date("2026-11-29T18:00:00.000Z"),
-    [
-      { created_at: "2026-11-28T16:00:00.000Z" }, // Saturday operational check
-      { created_at: "2026-11-25T16:00:00.000Z" }, // Wednesday scheduled check
-    ],
-    3,
-    "America/Chicago",
-    "2026-10-20T17:26:58.427005Z",
-  );
-
-  assert.equal(dueAt, "2026-12-02");
-});
-
-test("Bay weekday cadence without history is due on its assigned weekday", () => {
-  const dueAt = getNextBayCheckDueDate(
-    new Date("2026-11-25T18:00:00.000Z"),
-    [],
-    3,
-    "America/Chicago",
-    "2026-10-20T17:26:58.427005Z",
-  );
-
-  assert.equal(dueAt, "2026-11-25");
-});
-
-test("A scheduled bay check uses its fixed due date even without a prior inspection", () => {
+test("A bay check loses five points at the start of its due day until completed", () => {
   const input = buildBaseInput();
   input.now = new Date("2026-11-25T18:00:00.000Z");
   input.apparatusCheck = {
-    lastCompletedAt: null,
+    lastCompletedAt: "2026-11-18T16:00:00.000Z",
     intervalDays: 7,
     scoreProfile: "daily",
     scheduledDueAt: "2026-11-25",
@@ -1621,23 +1721,47 @@ test("A scheduled bay check uses its fixed due date even without a prior inspect
   };
 
   assert.equal(calculateOverallApparatusReadiness(input).bucketScores.apparatusChecks, 15);
+
+  // Once checked, the next scheduled due date is in the future, restoring full points.
+  input.apparatusCheck.lastCompletedAt = "2026-11-25T18:00:00.000Z";
+  input.apparatusCheck.scheduledDueAt = "2026-12-02";
+  assert.equal(calculateOverallApparatusReadiness(input).bucketScores.apparatusChecks, 20);
 });
 
-test("An extra Saturday inspection cannot reset a Wednesday bay check's due date", () => {
+test("A late weekly check restores full points but preserves the assigned weekday", () => {
   const input = buildBaseInput();
-  input.now = new Date("2026-11-28T18:00:00.000Z");
+  input.now = new Date("2026-11-26T18:00:00.000Z");
   input.apparatusCheck = {
-    lastCompletedAt: null,
+    lastCompletedAt: "2026-11-26T18:00:00.000Z",
     intervalDays: 7,
     scoreProfile: "daily",
-    scheduledDueAt: "2026-11-25",
+    scheduledDueAt: "2026-12-02",
     scheduledTimeZone: "America/Chicago",
   };
 
-  assert.equal(calculateOverallApparatusReadiness(input).bucketScores.apparatusChecks, 5);
+  assert.equal(calculateOverallApparatusReadiness(input).bucketScores.apparatusChecks, 20);
+
+  // The following Wednesday starts a new cycle; the previous Thursday
+  // completion cannot satisfy it.
+  input.now = new Date("2026-12-02T15:00:00.000Z");
+  assert.equal(calculateOverallApparatusReadiness(input).bucketScores.apparatusChecks, 15);
 });
 
-test("Bay schedules with no inspection history become overdue after their scheduled weekday", () => {
+test("A Sunday extra inspection cannot pre-satisfy the following Wednesday cycle", () => {
+  const input = buildBaseInput();
+  input.now = new Date("2026-12-02T15:00:00.000Z");
+  input.apparatusCheck = {
+    lastCompletedAt: "2026-11-29T18:00:00.000Z",
+    intervalDays: 7,
+    scoreProfile: "daily",
+    scheduledDueAt: "2026-12-02",
+    scheduledTimeZone: "America/Chicago",
+  };
+
+  assert.equal(calculateOverallApparatusReadiness(input).bucketScores.apparatusChecks, 15);
+});
+
+test("A missed bay check remains overdue across later weeks until an inspection is recorded", () => {
   const dueAt = getNextBayCheckDueDate(
     new Date("2026-11-30T18:00:00.000Z"),
     [],
@@ -1646,7 +1770,7 @@ test("Bay schedules with no inspection history become overdue after their schedu
     "2026-10-20T17:26:58.427005Z",
   );
 
-  assert.equal(dueAt, "2026-11-25");
+  assert.equal(dueAt, "2026-10-21");
 
   const input = buildBaseInput();
   input.now = new Date("2026-11-30T18:00:00.000Z");
@@ -1658,5 +1782,23 @@ test("Bay schedules with no inspection history become overdue after their schedu
     scheduledTimeZone: "America/Chicago",
   };
 
-  assert.equal(calculateOverallApparatusReadiness(input).bucketScores.apparatusChecks, 5);
+  assert.equal(calculateOverallApparatusReadiness(input).bucketScores.apparatusChecks, 0);
+});
+
+test("A monthly late completion restores full points until the next anchored due date", () => {
+  const input = buildBaseInput();
+  input.now = new Date("2026-09-18T18:00:00.000Z");
+  input.apparatusCheck = {
+    lastCompletedAt: "2026-09-18T18:00:00.000Z",
+    intervalDays: 30,
+    scoreProfile: "monthly",
+    scheduledDueAt: "2026-10-17",
+    scheduledTimeZone: "America/Chicago",
+  };
+
+  assert.equal(calculateOverallApparatusReadiness(input).bucketScores.apparatusChecks, 20);
+
+  input.now = new Date("2026-10-17T18:00:00.000Z");
+  input.apparatusCheck.scheduledDueAt = "2026-10-17";
+  assert.equal(calculateOverallApparatusReadiness(input).bucketScores.apparatusChecks, 10);
 });
