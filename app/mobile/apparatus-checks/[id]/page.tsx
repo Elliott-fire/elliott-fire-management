@@ -20,6 +20,9 @@ type ChecklistRow = {
   item_label: string | null;
   is_required: boolean;
   display_order: number | null;
+  misc_fire_equipment_id: string | null;
+  pie_equipment_id: string | null;
+  ground_ladder_id: string | null;
 };
 
 type MemberRow = {
@@ -88,7 +91,7 @@ export default async function MobileApparatusCheckPage({ params }: PageProps) {
 
   const [{ data: setting }, { data: itemRows }, { data: progressRows }, { data: categoryRows }, { data: priorityRows }, { data: statusRows }] = await Promise.all([
     supabase.from("apparatus_inspection_settings").select("require_checklist").eq("department_id", currentMember.departmentId).maybeSingle(),
-    supabase.from("apparatus_inspection_checklist_items").select("id, section_name, item_label, is_required, display_order").eq("department_id", currentMember.departmentId).eq("apparatus_id", id).eq("is_active", true).order("display_order", { ascending: true }),
+    supabase.from("apparatus_inspection_checklist_items").select("id, section_name, item_label, is_required, display_order, misc_fire_equipment_id, pie_equipment_id, ground_ladder_id").eq("department_id", currentMember.departmentId).eq("apparatus_id", id).eq("is_active", true).order("display_order", { ascending: true }),
     supabase.from("apparatus_inspection_checklist_progress").select("checklist_item_id, status, note").eq("department_id", currentMember.departmentId).eq("apparatus_id", id).eq("member_id", currentMember.id),
     supabase.from("deficiency_categories").select("id, name").order("display_order", { ascending: true }),
     supabase.from("deficiency_priorities").select("id, name").order("display_order", { ascending: true }),
@@ -111,6 +114,9 @@ export default async function MobileApparatusCheckPage({ params }: PageProps) {
     itemLabel: row.item_label?.trim() || "Inspection item",
     isRequired: row.is_required === true || (isSaturdayInDepartmentTimeZone && row.section_name?.trim().toLowerCase() === "saturday only"),
     displayOrder: row.display_order ?? 0,
+    miscFireEquipmentId: row.misc_fire_equipment_id,
+    pieEquipmentId: row.pie_equipment_id,
+    groundLadderId: row.ground_ladder_id,
   }));
   const initialProgress = ((progressRows ?? []) as Array<{ checklist_item_id: string; status: ApparatusChecklistResultStatus; note: string | null }>).map((row) => ({
     checklistItemId: row.checklist_item_id,

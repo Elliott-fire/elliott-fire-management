@@ -12,6 +12,9 @@ type ChecklistItemRow = {
   item_label: string;
   is_required: boolean;
   display_order: number;
+  misc_fire_equipment_id: string | null;
+  pie_equipment_id: string | null;
+  ground_ladder_id: string | null;
 };
 
 type ChecklistProgressRow = {
@@ -61,7 +64,7 @@ export default async function ApparatusChecklistPage({
       .maybeSingle(),
     supabase
       .from("apparatus_inspection_checklist_items")
-      .select("id, section_name, item_label, is_required, display_order")
+      .select("id, section_name, item_label, is_required, display_order, misc_fire_equipment_id, pie_equipment_id, ground_ladder_id")
       .eq("department_id", currentMember.departmentId)
       .eq("apparatus_id", id)
       .eq("is_active", true)
@@ -86,6 +89,9 @@ export default async function ApparatusChecklistPage({
     itemLabel: typeof row.item_label === "string" ? row.item_label : "Inspection Item",
     isRequired: row.is_required === true,
     displayOrder: typeof row.display_order === "number" ? row.display_order : 0,
+    miscFireEquipmentId: row.misc_fire_equipment_id,
+    pieEquipmentId: row.pie_equipment_id,
+    groundLadderId: row.ground_ladder_id,
   }));
 
   const progressRows = ((checklistProgressRows ?? []) as ChecklistProgressRow[]).map((row) => ({

@@ -17,6 +17,9 @@ type ChecklistItemRow = {
   itemLabel: string;
   isRequired: boolean;
   displayOrder: number;
+  miscFireEquipmentId?: string | null;
+  pieEquipmentId?: string | null;
+  groundLadderId?: string | null;
 };
 
 type ChecklistProgressStateRow = ApparatusChecklistProgressRow & {
@@ -76,6 +79,7 @@ export default function ApparatusChecklistWorkspace({
   const [progressState, setProgressState] = useState<ChecklistProgressStateRow[]>(progressRows);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [savingItemId, setSavingItemId] = useState<string | null>(null);
+  const [savingSectionName, setSavingSectionName] = useState<string | null>(null);
   const [isSaturday, setIsSaturday] = useState(false);
 
   const statusByItemId = useMemo(() => {
@@ -137,7 +141,7 @@ export default function ApparatusChecklistWorkspace({
     if (error) {
       setSaveError(error.message || "Unable to save checklist item.");
       setSavingItemId(null);
-      return;
+      return false;
     }
 
     const nextRow: ChecklistProgressStateRow = {
@@ -154,6 +158,30 @@ export default function ApparatusChecklistWorkspace({
     });
 
     setSavingItemId(null);
+    return true;
+  }
+
+  async function markSectionPass(sectionName: string, sectionItems: ChecklistItemRow[]) {
+    if (savingItemId !== null || savingSectionName !== null) return;
+    const applicableItems = sectionItems.filter((item) => item.itemLabel.trim().toLowerCase() !== "generator log" && (isSaturday || item.sectionName.trim().toLowerCase() !== "saturday only"));
+    if (applicableItems.length === 0) return;
+    setSaveError(null);
+    setSavingSectionName(sectionName);
+    const results = await Promise.all(applicableItems.map((item) => supabase
+      .from("apparatus_inspection_checklist_progress")
+      .upsert({ department_id: departmentId, apparatus_id: apparatusId, member_id: currentMemberId, checklist_item_id: item.id, status: "checked", note: null }, { onConflict: "department_id,apparatus_id,member_id,checklist_item_id" })));
+    const failed = results.find((result) => result.error);
+    if (failed?.error) {
+      setSaveError(failed.error.message || `Unable to mark ${sectionName} as passed. Please retry.`);
+      setSavingSectionName(null);
+      return;
+    }
+    setProgressState((current) => {
+      const nextById = new Map(current.map((row) => [row.checklistItemId, row]));
+      for (const item of applicableItems) nextById.set(item.id, { checklistItemId: item.id, status: "checked", note: null });
+      return Array.from(nextById.values());
+    });
+    setSavingSectionName(null);
   }
 
   function markAllPass() {
@@ -247,7 +275,7 @@ export default function ApparatusChecklistWorkspace({
           <div className="flex justify-end">
             <button
               type="button"
-              disabled={savingItemId !== null || items.length === 0}
+              disabled={savingItemId !== null || savingSectionName !== null || items.length === 0}
               onClick={markAllPass}
               className="min-h-10 rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-4 py-2 text-xs font-bold uppercase tracking-wide text-emerald-100 transition hover:bg-emerald-500/20 disabled:cursor-not-allowed disabled:opacity-50"
             >
@@ -256,7 +284,7 @@ export default function ApparatusChecklistWorkspace({
           </div>
           {groupedItems.map((group) => (
           <section key={group.sectionName} className="rounded-2xl border border-neutral-800 bg-[#2E2E2E] p-5">
-            <h2 className="text-xl font-bold text-white">{group.sectionName}</h2>
+            <div className="flex flex-wrap items-center justify-between gap-3"><h2 className="text-xl font-bold text-white">{group.sectionName}</h2><button type="button" disabled={savingItemId !== null || savingSectionName !== null || group.items.every((item) => item.itemLabel.trim().toLowerCase() === "generator log" || (!isSaturday && item.sectionName.trim().toLowerCase() === "saturday only"))} onClick={() => void markSectionPass(group.sectionName, group.items)} className="min-h-9 rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-3 py-1.5 text-xs font-bold uppercase tracking-wide text-emerald-100 disabled:cursor-not-allowed disabled:opacity-50">{savingSectionName === group.sectionName ? "Saving..." : "Pass Compartment"}</button></div>
 
             <div className="mt-2 space-y-2">
               {group.items.map((item) => {
@@ -288,9 +316,19 @@ export default function ApparatusChecklistWorkspace({
                     ) : (
                       <button
                         type="button"
-                        disabled={isSaving || savingItemId === "all" || (saturdayOnly && !isSaturday)}
+                        disabled={isSaving || savingSectionName !== null || savingItemId === "all" || (saturdayOnly && !isSaturday)}
                         aria-label={`${item.itemLabel}: ${getStatusLabel(currentStatus)}. Tap to change status.`}
-                        onClick={() => void saveItemStatus(item.id, getNextStatus(currentStatus))}
+                        onClick={async () => {
+                          const nextStatus = getNextStatus(currentStatus);
+                          if (nextStatus === "deficiency" && (item.miscFireEquipmentId || item.pieEquipmentId || item.groundLadderId)) {
+                            const saved = await saveItemStatus(item.id, "deficiency");
+                            if (!saved) return;
+                            const params = new URLSearchParams({ apparatusId, inventoryCategory: item.pieEquipmentId ? "pie" : item.groundLadderId ? "ground-ladders" : "misc-fire-equipment", inventoryItemId: item.pieEquipmentId ?? item.groundLadderId ?? item.miscFireEquipmentId ?? "", inventoryItemLabel: item.itemLabel, returnTo });
+                            router.push(`/deficiencies/report?${params.toString()}`);
+                            return;
+                          }
+                          void saveItemStatus(item.id, nextStatus);
+                        }}
                         className={`mt-2 min-h-9 w-full rounded-lg border px-3 py-1.5 text-xs font-bold uppercase tracking-wide transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-60 ${currentStatus ? STATUS_STYLES[currentStatus] : "border-white/15 bg-white/[0.03] text-neutral-300"}`}
                       >
                         {currentStatus ? getStatusLabel(currentStatus) : "Tap to Mark"} · Tap to Change
