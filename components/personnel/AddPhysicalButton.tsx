@@ -47,7 +47,7 @@ export default function AddPhysicalButton({ memberId }: AddPhysicalButtonProps) 
       <button
         type="button"
         onClick={() => { setSaved(false); setError(null); setIsOpen(true); }}
-        className="hidden min-h-9 items-center rounded-lg border border-red-500/40 bg-red-600/15 px-3 py-1.5 text-sm font-semibold text-red-200 transition hover:border-red-400 hover:bg-red-600/25 md:inline-flex"
+        className="hidden min-h-9 items-center rounded-lg border border-red-500/40 bg-red-600/15 px-3 py-1.5 text-sm font-semibold text-red-200 transition hover:border-red-400 hover:bg-red-600/25 lg:inline-flex"
       >
         Add Physical
       </button>
