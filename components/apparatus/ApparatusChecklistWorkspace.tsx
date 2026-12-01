@@ -118,7 +118,8 @@ export default function ApparatusChecklistWorkspace({
 
   useEffect(() => {
     const weekday = new Intl.DateTimeFormat("en-US", { timeZone: "America/Chicago", weekday: "short" }).format(new Date());
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- Initialize the local weekday flag once per mounted inspection.\n    setIsSaturday(weekday === "Sat");
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- Initialize the local weekday flag once per mounted inspection.
+    setIsSaturday(weekday === "Sat");
   }, []);
 
   async function saveItemStatus(itemId: string, status: ApparatusChecklistResultStatus, note: string | null = null) {
