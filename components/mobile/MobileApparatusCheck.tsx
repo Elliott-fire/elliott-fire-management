@@ -431,26 +431,29 @@ export default function MobileApparatusCheck({
           </button>
         </section>
 
-        {checklistRequired ? (
-          <section className="mt-5 rounded-2xl border border-white/10 bg-[#1b1b1b] p-4 sm:p-6">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <p className="text-xs font-bold uppercase tracking-[0.18em] text-[#ef2b2d]">Required checklist</p>
-                <h2 className="mt-1 text-2xl font-black">{completedRequired}/{requiredItems.length} required complete</h2>
-              </div>
-              <button type="button" onClick={() => setIsChecklistOpen((current) => !current)} className="min-h-14 rounded-xl bg-white px-5 text-sm font-black uppercase tracking-wide text-black">
-                {isChecklistOpen ? "Close Checklist" : "Open Checklist"}
-              </button>
+        <section className="mt-5 rounded-2xl border border-white/10 bg-[#1b1b1b] p-4 sm:p-6">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <p className="text-xs font-bold uppercase tracking-[0.18em] text-[#ef2b2d]">Inspection checklist</p>
+              <h2 className="mt-1 text-2xl font-black">
+                {checklistRequired
+                  ? `${completedRequired}/${requiredItems.length} required complete`
+                  : `${checklistItems.filter((item) => progress.has(item.id)).length}/${checklistItems.length} items reviewed`}
+              </h2>
+              {!checklistRequired ? <p className="mt-1 text-xs text-white/55">Optional checklist — available to review, but does not block submission.</p> : null}
             </div>
-            <div className="mt-3 rounded-xl border border-red-400/20 bg-red-500/[0.06] px-3 py-3 text-sm leading-relaxed text-white/75">
-              <p className="font-black text-white">Inspection acknowledgment</p>
-              <p className="mt-1">By marking the checklist items as Pass, you confirm that the apparatus and its listed equipment have been inspected and are in proper working condition and at appropriate operating levels. This includes oil and other fluid levels, fuel, warning and emergency lights, tires, portable equipment, water tanks, SCBA equipment, hose beds, and aerial equipment where applicable. Document any item that is not in proper condition as a deficiency.</p>
-            </div>
-            {!requiredComplete ? <p className="mt-3 text-sm font-semibold text-amber-200">Complete every required item before submitting.</p> : null}
-          </section>
-        ) : null}
+            <button type="button" onClick={() => setIsChecklistOpen((current) => !current)} className="min-h-14 rounded-xl bg-white px-5 text-sm font-black uppercase tracking-wide text-black">
+              {isChecklistOpen ? "Close Checklist" : "Review Items"}
+            </button>
+          </div>
+          <div className="mt-3 rounded-xl border border-red-400/20 bg-red-500/[0.06] px-3 py-3 text-sm leading-relaxed text-white/75">
+            <p className="font-black text-white">Inspection acknowledgment</p>
+            <p className="mt-1">By marking the checklist items as Pass, you confirm that the apparatus and its listed equipment have been inspected and are in proper working condition and at appropriate operating levels. This includes oil and other fluid levels, fuel, warning and emergency lights, tires, portable equipment, water tanks, SCBA equipment, hose beds, and aerial equipment where applicable. Document any item that is not in proper condition as a deficiency.</p>
+          </div>
+          {checklistRequired && !requiredComplete ? <p className="mt-3 text-sm font-semibold text-amber-200">Complete every required item before submitting.</p> : null}
+        </section>
 
-        {checklistRequired && isChecklistOpen ? (
+        {isChecklistOpen ? (
           <div className="mt-3 grid gap-3 lg:grid-cols-2">
             <div className="lg:col-span-2 flex justify-end">
               <button type="button" disabled={savingItemId !== null || checklistItems.length === 0} onClick={markAllPass} className="min-h-12 rounded-xl border border-emerald-400/40 bg-emerald-500/10 px-4 text-xs font-black uppercase tracking-wide text-emerald-100 disabled:opacity-50">
