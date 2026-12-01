@@ -330,7 +330,7 @@ with seed(apparatus_id, apparatus_name, section_name, asset_id, equipment_name, 
   ('d1591501-4f56-49ab-a543-9468da0de7e5'::uuid, 'Truck 145', 'Right Upper', 'DT1', 'Dump Tank                 Fol-Da-Tank    2100 Gallon Tank', 327),
   ('c576fb91-0c8f-47a8-b2e6-e3fe8fa609d2'::uuid, 'Ranger', 'Reel', 'N1-6', '1" Nozzle', 328)
 ), resolved as (
- select s.*, m.id misc_id, p.id pie_id, l.id ladder_id
+ select s.*, m.id misc_id, p.id pie_id, l.id ladder_id, m.equipment_name misc_name, coalesce(p.equipment_type,p.equipment_category) pie_name, l.ladder_type ladder_name
  from seed s
  join public.apparatus a on a.id=s.apparatus_id and a.department_id='82f50d14-216a-4dd1-80f4-58459dc97b97'::uuid
  left join public.misc_fire_equipment m on m.department_id=a.department_id and upper(btrim(m.asset_number))=upper(s.asset_id)
@@ -339,6 +339,6 @@ with seed(apparatus_id, apparatus_name, section_name, asset_id, equipment_name, 
 ), ready as (select * from resolved where num_nonnulls(misc_id,pie_id,ladder_id)=1)
 insert into public.apparatus_inspection_checklist_items
  (department_id,apparatus_id,section_name,item_label,is_required,is_active,display_order,misc_fire_equipment_id,pie_equipment_id,ground_ladder_id)
-select '82f50d14-216a-4dd1-80f4-58459dc97b97'::uuid, apparatus_id, section_name, asset_id || ' — ' || equipment_name, true, true, display_order, misc_id,pie_id,ladder_id from ready
+select '82f50d14-216a-4dd1-80f4-58459dc97b97'::uuid, apparatus_id, section_name, asset_id || ' — ' || coalesce(misc_name,pie_name,ladder_name,equipment_name), true, true, display_order, misc_id,pie_id,ladder_id from ready
 on conflict (apparatus_id, lower(btrim(section_name)), lower(btrim(item_label)))
 do update set is_required=excluded.is_required,is_active=true,display_order=excluded.display_order,misc_fire_equipment_id=excluded.misc_fire_equipment_id,pie_equipment_id=excluded.pie_equipment_id,ground_ladder_id=excluded.ground_ladder_id,updated_at=now();
