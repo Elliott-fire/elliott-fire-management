@@ -41,6 +41,8 @@ const STATUS_STYLES: Record<ApparatusChecklistResultStatus, string> = {
   checked: "border-emerald-500/50 bg-emerald-500/15 text-emerald-200",
   deficiency: "border-amber-500/50 bg-amber-500/15 text-amber-100",
   not_applicable: "border-sky-500/50 bg-sky-500/15 text-sky-100",
+  expired: "border-red-500/50 bg-red-500/15 text-red-100",
+  missing: "border-amber-500/50 bg-amber-500/15 text-amber-100",
 };
 
 function getNextStatus(current: ApparatusChecklistResultStatus | null): ApparatusChecklistResultStatus {
@@ -62,7 +64,15 @@ function getStatusLabel(value: ApparatusChecklistResultStatus | null) {
     return "Not Applicable";
   }
 
+  if (value === "expired") return "Expired";
+  if (value === "missing") return "Missing";
   return "Not Marked";
+}
+
+function getNextEmsStatus(current: ApparatusChecklistResultStatus | null): ApparatusChecklistResultStatus {
+  if (current === null || current === "missing" || current === "not_applicable") return "checked";
+  if (current === "checked") return "expired";
+  return "missing";
 }
 
 export default function ApparatusChecklistWorkspace({
@@ -78,6 +88,7 @@ export default function ApparatusChecklistWorkspace({
   const router = useRouter();
   // The compartment-level Pass controls were requested only for the eight newly onboarded Red Oak apparatus.
   const hasRedOakCompartmentPass = departmentId === "82f50d14-216a-4dd1-80f4-58459dc97b97" && new Set(["120", "121", "130", "131", "135", "140", "145", "rofd ranger"]).has(apparatusName.trim().toLowerCase());
+  const isRedOakEmsAmbulance = departmentId === "82f50d14-216a-4dd1-80f4-58459dc97b97" && ["114", "115", "116", "117"].includes(apparatusName.trim());
   const [progressState, setProgressState] = useState<ChecklistProgressStateRow[]>(progressRows);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [savingItemId, setSavingItemId] = useState<string | null>(null);
@@ -314,6 +325,7 @@ export default function ApparatusChecklistWorkspace({
                 const saturdayOnly = item.sectionName.trim().toLowerCase() === "saturday only";
                 const currentStatus = saturdayOnly && !isSaturday ? "not_applicable" : statusByItemId.get(item.id) ?? null;
                 const isSaving = savingItemId === item.id;
+                const displayStatus = isRedOakEmsAmbulance && currentStatus === "checked" ? "Pass" : getStatusLabel(currentStatus);
 
                 return (
                   <article key={item.id} className="rounded-lg border border-white/10 bg-[#1b1b1b] p-2.5 sm:rounded-xl sm:p-3">
@@ -326,7 +338,7 @@ export default function ApparatusChecklistWorkspace({
                       </div>
 
                       <span className="rounded-full border border-white/10 bg-white/[0.03] px-3 py-1 text-xs font-semibold text-neutral-200">
-                        {getStatusLabel(currentStatus)}
+                        {displayStatus}
                       </span>
                     </div>
 
@@ -342,7 +354,7 @@ export default function ApparatusChecklistWorkspace({
                         disabled={isSaving || savingSectionName !== null || savingItemId === "all" || (saturdayOnly && !isSaturday)}
                         aria-label={`${item.itemLabel}: ${getStatusLabel(currentStatus)}. Tap to change status.`}
                         onClick={async () => {
-                          const nextStatus = getNextStatus(currentStatus);
+                          const nextStatus = isRedOakEmsAmbulance ? getNextEmsStatus(currentStatus) : getNextStatus(currentStatus);
                           if (nextStatus === "deficiency" && (item.miscFireEquipmentId || item.pieEquipmentId || item.groundLadderId)) {
                             const saved = await saveItemStatus(item.id, "deficiency");
                             if (!saved) return;
@@ -354,7 +366,7 @@ export default function ApparatusChecklistWorkspace({
                         }}
                         className={`mt-2 min-h-9 w-full rounded-lg border px-3 py-1.5 text-xs font-bold uppercase tracking-wide transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-60 ${currentStatus ? STATUS_STYLES[currentStatus] : "border-white/15 bg-white/[0.03] text-neutral-300"}`}
                       >
-                        {currentStatus ? getStatusLabel(currentStatus) : "Tap to Mark"} · Tap to Change
+                        {currentStatus ? displayStatus : "Tap to Mark"} · Tap to Change
                       </button>
                     )}
                   </article>
