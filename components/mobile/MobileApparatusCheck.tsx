@@ -202,6 +202,32 @@ export default function MobileApparatusCheck({
     if (applicableItems.length === 0) return;
     setError(null);
     setSavingSectionName(sectionName);
+    const alreadyAllPass = applicableItems.every((item) => progress.get(item.id) === "checked");
+    if (alreadyAllPass) {
+      const itemIds = applicableItems.map((item) => item.id);
+      const { error } = await supabase
+        .from("apparatus_inspection_checklist_progress")
+        .delete()
+        .eq("department_id", departmentId)
+        .eq("apparatus_id", apparatusId)
+        .eq("member_id", memberId)
+        .eq("status", "checked")
+        .in("checklist_item_id", itemIds);
+      if (error) {
+        setError(error.message || `Unable to remove the Pass marks from ${sectionName}. Please retry.`);
+        setSavingSectionName(null);
+        return;
+      }
+      setProgress((current) => {
+        const next = new Map(current);
+        for (const item of applicableItems) {
+          if (next.get(item.id) === "checked") next.delete(item.id);
+        }
+        return next;
+      });
+      setSavingSectionName(null);
+      return;
+    }
     const results = await Promise.all(applicableItems.map((item) => supabase
       .from("apparatus_inspection_checklist_progress")
       .upsert({ department_id: departmentId, apparatus_id: apparatusId, member_id: memberId, checklist_item_id: item.id, status: "checked", note: null }, { onConflict: "department_id,apparatus_id,member_id,checklist_item_id" })));
@@ -427,7 +453,7 @@ export default function MobileApparatusCheck({
             </div>
           {Array.from(groupedItems.entries()).map(([section, items]) => (
             <section key={section} className="rounded-xl border border-white/10 bg-[#1b1b1b] p-2 sm:p-3">
-              <div className="flex items-center justify-between gap-2"><h2 className="text-base font-black sm:text-lg">{section}</h2><button type="button" disabled={savingItemId !== null || savingSectionName !== null || items.every((item) => item.itemLabel.trim().toLowerCase() === "generator log" || (!isSaturday && item.sectionName.trim().toLowerCase() === "saturday only"))} onClick={() => void markSectionPass(section, items)} className="min-h-10 shrink-0 rounded-lg border border-emerald-400/40 bg-emerald-500/10 px-3 text-[10px] font-black uppercase tracking-wide text-emerald-100 disabled:opacity-50">{savingSectionName === section ? "Saving..." : "Pass Compartment"}</button></div>
+              <div className="flex items-center justify-between gap-2"><h2 className="text-base font-black sm:text-lg">{section}</h2><button type="button" disabled={savingItemId !== null || savingSectionName !== null || items.every((item) => item.itemLabel.trim().toLowerCase() === "generator log" || (!isSaturday && item.sectionName.trim().toLowerCase() === "saturday only"))} onClick={() => void markSectionPass(section, items)} className="min-h-10 shrink-0 rounded-lg border border-emerald-400/40 bg-emerald-500/10 px-3 text-[10px] font-black uppercase tracking-wide text-emerald-100 disabled:opacity-50">{savingSectionName === section ? "Saving..." : items.filter((item) => item.itemLabel.trim().toLowerCase() !== "generator log" && (isSaturday || item.sectionName.trim().toLowerCase() !== "saturday only")).length > 0 && items.filter((item) => item.itemLabel.trim().toLowerCase() !== "generator log" && (isSaturday || item.sectionName.trim().toLowerCase() !== "saturday only")).every((item) => progress.get(item.id) === "checked") ? "Remove Pass" : "Pass Compartment"}</button></div>
               <div className="mt-2 grid grid-cols-2 gap-2">
                 {items.sort((left, right) => left.displayOrder - right.displayOrder).map((item) => {
                   const saturdayOnly = item.sectionName.trim().toLowerCase() === "saturday only";
