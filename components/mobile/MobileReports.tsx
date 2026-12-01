@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useMemo, useState, type ComponentType } from "react";
 import {
   Activity,
+  CalendarDays,
   AlertTriangle,
   Ambulance,
   ArrowLeft,
@@ -81,6 +82,16 @@ const categoryDefinitions: Category[] = [
       { key: "training-members", name: "Training by Member", question: "Who completed the training?", sourceKey: "training", icon: Users, defaultFilters: { member_id: "all", category_id: "all" }, filterKeys: ["member_id", "category_id"] },
       { key: "training-category", name: "Training by Category", question: "What subjects did we train on?", sourceKey: "training", icon: FileText, defaultFilters: { member_id: "all", category_id: "all" }, filterKeys: ["member_id", "category_id"] },
       { key: "training-sources", name: "Training Sources", question: "Where did the training come from?", sourceKey: "training", icon: FileText, defaultFilters: { member_id: "all", category_id: "all" }, filterKeys: ["member_id", "category_id"], future: true },
+    ],
+  },
+  {
+    key: "meetings",
+    name: "Department Meetings",
+    description: "Meeting history, attendance, and department meeting-hour totals.",
+    question: "How many meeting hours have we logged?",
+    icon: CalendarDays,
+    questions: [
+      { key: "meeting-history", name: "Meeting History & Hours", question: "Which meetings were held and who attended?", sourceKey: "meetings", icon: CalendarDays, defaultFilters: { member_id: "all" }, filterKeys: ["member_id"] },
     ],
   },
   {

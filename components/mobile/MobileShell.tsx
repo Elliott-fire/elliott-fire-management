@@ -11,6 +11,7 @@ import MobileDepartmentSwitcher from "@/components/mobile/MobileDepartmentSwitch
 const focusedRoutePatterns = [
   /^\/mobile\/apparatus-checks\/[^/]+$/,
   /^\/mobile\/training\/new$/,
+  /^\/mobile\/meetings\/new$/,
   /^\/mobile\/gas-monitor-calibration$/,
   /^\/mobile\/ladder-inspections$/,
   /^\/mobile\/rope-inspections$/,
