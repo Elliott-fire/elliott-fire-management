@@ -15,11 +15,22 @@ const ITEMS: ApparatusChecklistItem[] = [
   { id: "i3", isRequired: false },
 ];
 
-test("Checklist status complete supports checked/deficiency/not_applicable", () => {
+test("Checklist status complete supports fire and EMS outcomes", () => {
   assert.equal(isChecklistStatusComplete("checked"), true);
   assert.equal(isChecklistStatusComplete("deficiency"), true);
   assert.equal(isChecklistStatusComplete("not_applicable"), true);
+  assert.equal(isChecklistStatusComplete("expired"), true);
+  assert.equal(isChecklistStatusComplete("missing"), true);
   assert.equal(isChecklistStatusComplete(null), false);
+});
+
+test("EMS ambulance expired and missing outcomes complete required item counts", () => {
+  const progress = getChecklistProgress(ITEMS, [
+    { checklistItemId: "i1", status: "expired" },
+    { checklistItemId: "i2", status: "missing" },
+  ]);
+  assert.equal(progress.completedRequired, 2);
+  assert.equal(progress.remainingRequired, 0);
 });
 
 test("Checklist progress counts required completion only", () => {
