@@ -201,8 +201,10 @@ export type CreateDrugInspectionInput = {
   assistingPersonnel: string[];
   /** Items marked PASS (present/acceptable). */
   checkedItemIds: ReadonlySet<string>;
-  /** Items marked EXPIRED. Persisted as not-present (is_checked=false). */
+  /** Items explicitly marked EXPIRED. */
   expiredItemIds?: ReadonlySet<string>;
+  /** Items explicitly marked MISSING. */
+  missingItemIds?: ReadonlySet<string>;
 };
 
 /**
@@ -250,6 +252,11 @@ export async function createDrugInspection(
     required_quantity_snapshot: item.requiredQuantity,
     source_quantity_text_snapshot: item.sourceQuantityText,
     is_checked: input.checkedItemIds.has(item.id),
+    result_status: input.checkedItemIds.has(item.id)
+      ? "checked"
+      : input.expiredItemIds?.has(item.id)
+        ? "expired"
+        : "missing",
     item_order: item.displayOrder,
   }));
 
