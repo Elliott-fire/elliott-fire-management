@@ -317,7 +317,7 @@ export default function ApparatusChecklistWorkspace({
                         type="button"
                         disabled={isSaving || savingSectionName !== null || savingItemId === "all" || (saturdayOnly && !isSaturday)}
                         aria-label={`${item.itemLabel}: ${getStatusLabel(currentStatus)}. Tap to change status.`}
-                        onClick={() => {
+                        onClick={async () => {
                           const nextStatus = getNextStatus(currentStatus);
                           if (nextStatus === "deficiency" && (item.miscFireEquipmentId || item.pieEquipmentId || item.groundLadderId)) {
                             await saveItemStatus(item.id, "deficiency");
