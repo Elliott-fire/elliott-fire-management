@@ -10,11 +10,9 @@ type DrugBoxChecklistWorkspaceProps = {
 };
 
 /**
- * Drug Box inspection checklist. Every new inspection starts with all items
- * unchecked. Clicking an entire item card toggles it (checked → green, click
- * again → unchecked). Missing items are simply left unchecked. On save, the
- * inspection is persisted to Supabase (via the inspections API) as a permanent
- * historical snapshot and the user returns to the Drug Box overview.
+ * Drug Box inspection checklist. Each item cycles through PASS, EXPIRED, and
+ * MISSING. A new inspection starts with no selected status; items left untouched
+ * are recorded as MISSING when the inspection is completed.
  */
 export default function DrugBoxChecklistWorkspace({ box }: DrugBoxChecklistWorkspaceProps) {
   const router = useRouter();
@@ -215,7 +213,7 @@ export default function DrugBoxChecklistWorkspace({ box }: DrugBoxChecklistWorks
                   key={item.id}
                   type="button"
                   aria-pressed={isPass || isExpired || isMissing}
-                  aria-label={`${item.itemLabel}: ${isPass ? "marked PASS" : isExpired ? "marked EXPIRED" : "mark PASS"}`}
+                  aria-label={`${item.itemLabel}: ${stateLabel}. Tap to change status.`}
                   onClick={() => toggleItem(item.id)}
                   className={`rounded-lg border p-2.5 text-left transition sm:rounded-xl sm:p-4 ${
                     isPass
