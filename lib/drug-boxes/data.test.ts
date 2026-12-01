@@ -183,6 +183,9 @@ test("DRUGDB4. checked/unchecked states are recorded exactly (snapshot fidelity)
   assert.equal(byItem.get(template[0].itemLabel), true);
   assert.equal(byItem.get(template[5].itemLabel), true);
   assert.equal(byItem.get(template[1].itemLabel), false);
+  const statusByItem = new Map(resultsInsert.rows.map((r) => [r.item_label_snapshot, r.result_status]));
+  assert.equal(statusByItem.get(template[0].itemLabel), "checked");
+  assert.equal(statusByItem.get(template[1].itemLabel), "missing");
 });
 
 test("DRUGDB5. multiple inspections for a squad create separate records (no overwrite)", async () => {
