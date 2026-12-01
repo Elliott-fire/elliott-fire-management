@@ -23,6 +23,7 @@ import type {
 type ReportsWorkspaceProps = {
 	isAuthenticated: boolean;
 	isRedOakDepartment: boolean;
+	canViewPhysicals: boolean;
 	departmentName: string | null;
 	initialError?: string | null;
 	members: Array<{
@@ -477,6 +478,7 @@ function ReportResultsTable({
 export default function ReportsWorkspace({
 	isAuthenticated,
 	isRedOakDepartment,
+	canViewPhysicals,
 	departmentName,
 	initialError = null,
 	members = [],
@@ -605,9 +607,9 @@ export default function ReportsWorkspace({
 			...inspectionGroundLadders.map((item) => ({ value: item.id, label: item.name })),
 		];
 
-		const visibleSources = REPORT_SOURCES.filter((source) => source.key !== "red-oak-ems-competency" || isRedOakDepartment);
+		const visibleSources = REPORT_SOURCES.filter((source) => (source.key !== "red-oak-ems-competency" || isRedOakDepartment) && (source.key !== "physicals" || canViewPhysicals));
 		return visibleSources.map((source) => {
-			if (source.key !== "red-oak-ems-competency" && source.key !== "scba-mask-fit" && source.key !== "training" && source.key !== "certifications" && source.key !== "maintenance" && source.key !== "apparatus" && source.key !== "personnel" && source.key !== "ems" && source.key !== "inspections" && source.key !== "activity" && source.key !== "inventory" && source.key !== "meetings") {
+			if (source.key !== "red-oak-ems-competency" && source.key !== "scba-mask-fit" && source.key !== "training" && source.key !== "certifications" && source.key !== "maintenance" && source.key !== "apparatus" && source.key !== "personnel" && source.key !== "ems" && source.key !== "inspections" && source.key !== "activity" && source.key !== "inventory" && source.key !== "meetings" && source.key !== "physicals") {
 				return source;
 			}
 
@@ -821,7 +823,7 @@ export default function ReportsWorkspace({
 				}),
 			};
 		});
-	}, [isRedOakDepartment, members, trainingCategories, certifications, apparatuses, apparatusCheckMembers, departmentRoles, inspectionFireHose, inspectionScbaCylinders, inspectionScbaPacks, inspectionGasMonitors, inspectionRopeItems, inspectionGroundLadders, emsEquipment, emsSupplies]);
+	}, [isRedOakDepartment, canViewPhysicals, members, trainingCategories, certifications, apparatuses, apparatusCheckMembers, departmentRoles, inspectionFireHose, inspectionScbaCylinders, inspectionScbaPacks, inspectionGasMonitors, inspectionRopeItems, inspectionGroundLadders, emsEquipment, emsSupplies]);
 
 	const selectedSource = useMemo(
 		() => reportSources.find((source) => source.key === selectedCategory) ?? null,
@@ -895,7 +897,7 @@ export default function ReportsWorkspace({
 		setSelectedCategory(categoryKey);
 		const source = reportSources.find((item) => item.key === categoryKey) ?? null;
 		setFilters(resolveInitialFilterState(source));
-		if (categoryKey === "personnel" || categoryKey === "scba-mask-fit") {
+		if (categoryKey === "personnel" || categoryKey === "scba-mask-fit" || categoryKey === "physicals") {
 			setDateRange({ preset: "all-time", from: "2000-01-01", to: "2100-12-31" });
 		}
 		setResult(null);

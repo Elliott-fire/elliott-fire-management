@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import ReportsWorkspace from "@/components/reports/ReportsWorkspace";
 import { getCurrentMember } from "@/lib/current-member";
-import { hasDepartmentPermission } from "@/lib/member-permissions";
+import { canManagePersonnel, hasDepartmentPermission } from "@/lib/member-permissions";
 import { createSupabaseServerClient } from "@/lib/supabase-server";
 import { RED_OAK_FIRE_DEPARTMENT_ID } from "@/lib/red-oak-ems-competency";
 
@@ -58,6 +58,12 @@ export default async function ReportsPage() {
   if (!hasReportsAccess) {
     redirect("/");
   }
+
+  const canViewPhysicals = await canManagePersonnel(
+    supabase,
+    currentMember.departmentId,
+    currentMember.role,
+  );
 
   let departmentName: string | null = null;
   let members: ReportMemberOption[] = [];
@@ -322,6 +328,7 @@ export default async function ReportsPage() {
     <ReportsWorkspace
       isAuthenticated={Boolean(currentMember?.departmentId)}
       isRedOakDepartment={currentMember.departmentId === RED_OAK_FIRE_DEPARTMENT_ID}
+      canViewPhysicals={canViewPhysicals}
       departmentName={departmentName}
       members={members}
       trainingCategories={trainingCategories}

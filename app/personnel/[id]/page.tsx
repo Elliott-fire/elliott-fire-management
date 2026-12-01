@@ -9,6 +9,7 @@ import { buildMemberEmsProgress } from "@/lib/ems/member-ems-progress";
 import PersonnelCertificationsSection from "@/components/personnel/PersonnelCertificationsSection";
 import RoleRequirementsSection from "@/components/personnel/RoleRequirementsSection";
 import CreateAuthAccountButton from "@/components/personnel/CreateAuthAccountButton";
+import AddPhysicalButton from "@/components/personnel/AddPhysicalButton";
 import type { AppPermissionOption } from "@/lib/app-permissions";
 import { department } from "@/lib/department";
 import { buildCertificationTypeMetaById } from "@/lib/ems/authoritative-certifications";
@@ -1100,6 +1101,7 @@ export default async function PersonnelProfilePage({
 
             <p>
               <strong>Hire / Start Date:</strong> {hireStartDate ? formatDateOnly(hireStartDate) : "-"}
+              {hasPersonnelAccess ? <AddPhysicalButton memberId={String(member.id)} /> : null}
             </p>
 
             <p>

@@ -3,6 +3,7 @@ export type ReportCategoryKey =
 	| "scba-mask-fit"
 	| "training"
 	| "meetings"
+	| "physicals"
 	| "personnel"
 	| "certifications"
 	| "apparatus"
