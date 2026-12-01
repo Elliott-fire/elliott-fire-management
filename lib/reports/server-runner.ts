@@ -5160,6 +5160,74 @@ async function runPersonnelReport(
 	};
 }
 
+async function runPhysicalsReport(request: ReportRunRequest, context: ReportContext, source: ReportSourceConfig): Promise<ReportRunResponse> {
+	const memberFilter = normalizeText(request.filters.member_id);
+	const searchTerm = normalizeText(request.searchTerm).toLowerCase();
+	const query = await context.supabase
+		.from("member_physical_records")
+		.select("id, member_id, physical_date, location, doctor, members!inner(first_name, last_name)")
+		.eq("department_id", context.departmentId)
+		.gte("physical_date", request.dateRange.from)
+		.lte("physical_date", request.dateRange.to)
+		.order("physical_date", { ascending: false });
+
+	if (query.error) {
+		return buildError("QUERY_ERROR", query.error.message || "Unable to load member physical records.");
+	}
+
+	type PhysicalRow = {
+		id: string;
+		member_id: string;
+		physical_date: string;
+		location: string;
+		doctor: string;
+		members: { first_name: string | null; last_name: string | null } | Array<{ first_name: string | null; last_name: string | null }>;
+	};
+	const records = ((query.data ?? []) as PhysicalRow[]).map((record) => {
+		const member = Array.isArray(record.members) ? record.members[0] : record.members;
+		const memberName = `${normalizeText(member?.first_name)} ${normalizeText(member?.last_name)}`.trim() || "Unknown Member";
+		return { ...record, memberName };
+	}).filter((record) => {
+		if (memberFilter && memberFilter !== "all" && record.member_id !== memberFilter) return false;
+		if (!searchTerm) return true;
+		return [record.memberName, record.location, record.doctor].join(" ").toLowerCase().includes(searchTerm);
+	});
+
+	const pageSize = request.pageSize === 0 ? Number.MAX_SAFE_INTEGER : Math.max(1, Math.min(Number(request.pageSize) || 50, 200));
+	const page = Math.max(1, Number(request.page) || 1);
+	const offset = (page - 1) * pageSize;
+	const rows: ReportRow[] = records.slice(offset, offset + pageSize).map((record) => ({
+		member_name: record.memberName,
+		physical_date: formatDateOnlyLabel(record.physical_date),
+		location: normalizeText(record.location) || "-",
+		doctor: normalizeText(record.doctor) || "-",
+	}));
+
+	return {
+		ok: true,
+		comingSoon: false,
+		source: { key: source.key, name: source.name, description: source.description },
+		departmentName: context.departmentName,
+		generatedAt: new Date().toISOString(),
+		period: {
+			from: request.dateRange.from,
+			to: request.dateRange.to,
+			label: formatReportPeriodLabel(request.dateRange.from, request.dateRange.to),
+			basisLabel: "Physical Date",
+		},
+		filtersApplied: buildAppliedFilters(source, request.filters, request.searchTerm),
+		summary: [
+			{ label: "Physical Records", value: String(records.length) },
+			{ label: "Members With Records", value: String(new Set(records.map((record) => record.member_id)).size) },
+		],
+		columns: source.columns,
+		rows,
+		totalRows: records.length,
+		page,
+		pageSize,
+	};
+}
+
 async function runMeetingReport(request: ReportRunRequest, context: ReportContext, source: ReportSourceConfig): Promise<ReportRunResponse> {
  const memberFilter=normalizeText(request.filters.member_id), searchTerm=normalizeText(request.searchTerm).toLowerCase();
  const mq=await context.supabase.from("department_meetings").select("id,title,meeting_date,start_time,starts_at,duration_minutes,description").eq("department_id",context.departmentId).gte("meeting_date",request.dateRange.from).lte("meeting_date",request.dateRange.to).order("meeting_date",{ascending:false}).order("start_time",{ascending:false});
@@ -5703,6 +5771,10 @@ export async function runReport(
 			utcBounds.fromIso,
 			utcBounds.toExclusiveIso,
 		);
+	}
+
+	if (source.key === "physicals") {
+		return runPhysicalsReport(request, context, source);
 	}
 
 	if (source.key === "meetings") {
