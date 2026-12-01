@@ -56,9 +56,15 @@ It does not alter:
 
 Terminology: Apparatus Check
 
-The due date is calculated as:
+The recurring due date is anchored to the active readiness configuration, not to the most recent inspection:
 
-- next due = last completed Apparatus Check + configured interval
+- Bay schedules use the assigned weekday and remain on that weekday every week; the first due date is the first assigned weekday after the schedule is activated (not a retroactive same-day due date).
+- Apparatus-specific check requirements use their effective_start_at plus the configured interval_days; the first due date is one full configured interval after activation.
+- Department defaults use their effective_start_at plus the configured interval_days; the first due date is one full configured interval after activation.
+- interval_days = 30 is the configured monthly (30-day) cadence.
+- A completed inspection satisfies the active cycle when it is completed on or after that cycle's due date and before the next scheduled due date.
+- A late completion restores the full 20 check points for the active cycle, but does not move the next due date.
+- Extra inspections before the next due date do not satisfy the next cycle or reset the recurring schedule.
 
 Configuration is department/apparatus specific and must not assume daily checks.
 
@@ -71,6 +77,14 @@ Cadence semantics are locked as:
 - No department can configure the penalty curve itself.
 
 Scoring profile behavior:
+
+All profiles follow the same completion rule:
+
+- Before the scheduled due date: full 20 points.
+- On the due date, before the check is completed: apply the profile's due-day deduction.
+- When the check is completed during the active cycle, restore all 20 check points.
+- Keep those 20 points until the next scheduled due date, even if additional inspections are recorded.
+- At the next due date, begin the next cycle; a check from the prior cycle does not satisfy it.
 
 Daily profile:
 
