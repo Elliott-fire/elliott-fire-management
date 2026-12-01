@@ -320,6 +320,7 @@ export default function ApparatusChecklistWorkspace({
                         onClick={() => {
                           const nextStatus = getNextStatus(currentStatus);
                           if (nextStatus === "deficiency" && (item.miscFireEquipmentId || item.pieEquipmentId || item.groundLadderId)) {
+                            await saveItemStatus(item.id, "deficiency");
                             const params = new URLSearchParams({ apparatusId, inventoryCategory: item.pieEquipmentId ? "pie" : item.groundLadderId ? "ground-ladders" : "misc-fire-equipment", inventoryItemId: item.pieEquipmentId ?? item.groundLadderId ?? item.miscFireEquipmentId ?? "", inventoryItemLabel: item.itemLabel, returnTo });
                             router.push(`/deficiencies/report?${params.toString()}`);
                             return;
