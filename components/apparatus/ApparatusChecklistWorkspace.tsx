@@ -130,10 +130,10 @@ export default function ApparatusChecklistWorkspace({
     return orderedGroups.flatMap((group) => {
       if (!["Inside", "Jump Kit", "Outside"].includes(group.sectionName)) return [group];
       const chunks: typeof orderedGroups = [];
-      for (let index = 0; index < group.items.length; index += 4) {
+      for (let index = 0; index < group.items.length; index += 12) {
         chunks.push({
-          sectionName: `${group.sectionName} compartment ${Math.floor(index / 4) + 1}`,
-          items: group.items.slice(index, index + 4),
+          sectionName: `${group.sectionName} compartment ${Math.floor(index / 12) + 1}`,
+          items: group.items.slice(index, index + 12),
         });
       }
       return chunks;
