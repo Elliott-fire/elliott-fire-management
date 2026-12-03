@@ -174,26 +174,19 @@ function formatActivityLabel(activityAt: string | null) {
 }
 
 export default function AlertsPanel() {
-  const { member } = useAuth();
-  const departmentId = typeof member?.department_id === "string" ? member.department_id : "";
+  const { department } = useAuth();
+  const departmentId = typeof department?.id === "string" ? department.id : "";
 
   const [rows, setRows] = useState<DeficiencyRow[]>([]);
   const [activityById, setActivityById] = useState<Map<string, string | null>>(new Map());
   const [activeStatusIds, setActiveStatusIds] = useState<Set<string>>(new Set());
-  const [isLoading, setIsLoading] = useState(true);
+  const [loadedDepartmentId, setLoadedDepartmentId] = useState("");
+  const isLoading = Boolean(departmentId) && loadedDepartmentId !== departmentId;
 
   useEffect(() => {
     let isMounted = true;
 
-    // Clear the previous department immediately so its deficiencies are never
-    // left visible while the newly selected department is loading.
-    setIsLoading(true);
-    setRows([]);
-    setActivityById(new Map());
-    setActiveStatusIds(new Set());
-
     if (!departmentId) {
-      setIsLoading(false);
       return () => {
         isMounted = false;
       };
@@ -230,7 +223,7 @@ export default function AlertsPanel() {
           setRows([]);
           setActivityById(new Map());
           setActiveStatusIds(nextActiveStatusIds);
-          setIsLoading(false);
+          setLoadedDepartmentId(departmentId);
         }
         return;
       }
@@ -293,7 +286,7 @@ export default function AlertsPanel() {
         setRows(deficiencyRows);
         setActivityById(nextActivityById);
         setActiveStatusIds(nextActiveStatusIds);
-        setIsLoading(false);
+        setLoadedDepartmentId(departmentId);
       }
     }
 
@@ -305,6 +298,10 @@ export default function AlertsPanel() {
   }, [departmentId]);
 
   const activeRows = useMemo(() => {
+    if (!departmentId || loadedDepartmentId !== departmentId) {
+      return [];
+    }
+
     return rows.filter((row) => {
       if (row.status_code && activeStatusIds.has(row.status_code)) {
         return true;
@@ -313,7 +310,7 @@ export default function AlertsPanel() {
       const normalizedStatusName = getStatusName(row).toLowerCase();
       return normalizedStatusName === "open" || normalizedStatusName === "in progress";
     });
-  }, [activeStatusIds, rows]);
+  }, [activeStatusIds, departmentId, loadedDepartmentId, rows]);
 
   const recentActiveRows = useMemo(() => {
     const copy = [...activeRows];
