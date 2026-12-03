@@ -1,7 +1,7 @@
 "use client";
 
 import { Suspense } from "react";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import PageLayout from "@/components/layout/PageLayout";
 import { getActiveApparatusOptions } from "@/lib/database";
@@ -113,7 +113,7 @@ function MaintenancePageContent() {
   const linkedDeficiencyId = searchParams.get("deficiencyId");
   const shouldAutoOpenCreate = searchParams.get("create") === "1";
 
-  function buildPerformMaintenanceHref() {
+  const buildPerformMaintenanceHref = useCallback(() => {
     const params = new URLSearchParams();
 
     if (linkedDeficiencyId) {
@@ -122,7 +122,7 @@ function MaintenancePageContent() {
 
     const query = params.toString();
     return query ? `/maintenance/perform?${query}` : "/maintenance/perform";
-  }
+  }, [linkedDeficiencyId]);
 
   useEffect(() => {
     if (!shouldAutoOpenCreate) {
@@ -130,15 +130,9 @@ function MaintenancePageContent() {
     }
 
     router.push(buildPerformMaintenanceHref());
-  }, [shouldAutoOpenCreate, router, linkedDeficiencyId]);
+  }, [shouldAutoOpenCreate, router, buildPerformMaintenanceHref]);
 
-  async function loadRecords() {
-    setIsLoading(true);
-    setErrorMessage(null);
-    setRecords([]);
-    setApparatusOptions([]);
-    setApparatusNameById({});
-    setMemberNameById({});
+  const loadRecords = useCallback(async () => {
 
     let departmentId = "";
     try {
@@ -243,11 +237,12 @@ function MaintenancePageContent() {
     }
 
     setIsLoading(false);
-  }
+  }, []);
 
   useEffect(() => {
-    loadRecords();
-  }, []);
+    // Defer async loading out of the synchronous effect body.
+    void Promise.resolve().then(() => loadRecords());
+  }, [loadRecords]);
 
   const maintenanceTypeOptions = MAINTENANCE_TYPE_OPTIONS;
 
