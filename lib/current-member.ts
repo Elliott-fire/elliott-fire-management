@@ -14,21 +14,28 @@ type MemberRow = Record<string, unknown>;
 
 /**
  * Never guess which tenant context a multi-department account intended.
- * A saved department must match an active membership exactly. Without a
- * saved selection, automatic selection is safe only for a single membership.
+ * A saved department must match an active membership exactly. If the saved
+ * cookie is stale for this authenticated user, automatic selection is safe
+ * only when the user has exactly one active membership.
  */
 export function selectCurrentMemberRow(
   rows: MemberRow[],
   activeDepartmentId: string,
 ): MemberRow | null {
   if (activeDepartmentId) {
-    return rows.find(
+    const selectedRow = rows.find(
       (row) =>
         typeof row.department_id === "string" &&
         row.department_id === activeDepartmentId,
-    ) ?? null;
+    );
+
+    if (selectedRow) {
+      return selectedRow;
+    }
   }
 
+  // A stale cookie from a previous login must not block a user who has
+  // exactly one active membership. Multiple memberships remain fail-closed.
   return rows.length === 1 ? rows[0] : null;
 }
 
@@ -85,8 +92,8 @@ export async function getCurrentMember(
   const rows = (data as MemberRow[] | null) ?? [];
   const row = selectCurrentMemberRow(rows, activeDepartmentId);
 
-  // A stale/forged cookie or an ambiguous first-time multi-department login
-  // must not silently select another department.
+  // Ambiguous multi-department accounts and unauthorized selections remain
+  // fail-closed; only a single active membership can safely recover a stale cookie.
   if (!row) {
     return null;
   }
