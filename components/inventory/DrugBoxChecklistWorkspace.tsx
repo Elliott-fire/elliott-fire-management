@@ -38,6 +38,20 @@ export default function DrugBoxChecklistWorkspace({ box }: DrugBoxChecklistWorks
     });
   }
 
+  function markSectionPass(sectionName: string) {
+    const section = sections.find((entry) => entry.sectionName === sectionName);
+    if (!section) return;
+    setStatusByItem((current) => {
+      const next = new Map(current);
+      const allPass = section.items.every((item) => next.get(item.id) === "checked");
+      for (const item of section.items) {
+        if (allPass) next.delete(item.id);
+        else next.set(item.id, "checked");
+      }
+      return next;
+    });
+  }
+
   // N/A convenience action for the EZ-IO section: mark every EZ-IO item PASS.
   // Applies only to EZ-IO items; other sections are untouched. N/A is not a new
   // status — it simply marks those items PASS.
@@ -190,16 +204,25 @@ export default function DrugBoxChecklistWorkspace({ box }: DrugBoxChecklistWorks
         <section key={section.sectionName} className="rounded-2xl border border-neutral-800 bg-[#2E2E2E] p-5">
           <div className="flex items-center justify-between gap-3">
             <h2 className="text-xl font-bold text-white">{section.sectionName}</h2>
-            {section.sectionName === "EZ-IO" ? (
+            <div className="flex items-center gap-2">
               <button
                 type="button"
-                onClick={markEzIoNotApplicable}
-                aria-label="Mark all EZ-IO items as PASS (N/A)"
-                className="rounded-lg border border-sky-500/50 bg-sky-950/30 px-3 py-1.5 text-xs font-bold uppercase tracking-[0.12em] text-sky-200 transition hover:border-sky-400/60 hover:bg-sky-950/50"
+                onClick={() => markSectionPass(section.sectionName)}
+                className="rounded-lg border border-emerald-500/50 bg-emerald-950/30 px-3 py-1.5 text-xs font-bold uppercase tracking-[0.12em] text-emerald-200 transition hover:bg-emerald-950/50"
               >
-                N/A
+                {section.items.length > 0 && section.items.every((item) => statusByItem.get(item.id) === "checked") ? "Remove Pass" : "Mark All Pass"}
               </button>
-            ) : null}
+              {section.sectionName === "EZ-IO" ? (
+                <button
+                  type="button"
+                  onClick={markEzIoNotApplicable}
+                  aria-label="Mark all EZ-IO items as PASS (N/A)"
+                  className="rounded-lg border border-sky-500/50 bg-sky-950/30 px-3 py-1.5 text-xs font-bold uppercase tracking-[0.12em] text-sky-200 transition hover:border-sky-400/60 hover:bg-sky-950/50"
+                >
+                  N/A
+                </button>
+              ) : null}
+            </div>
           </div>
           <div className="mt-4 grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-3">
             {section.items.map((item) => {
