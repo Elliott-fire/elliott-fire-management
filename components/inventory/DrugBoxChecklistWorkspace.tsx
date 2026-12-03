@@ -7,6 +7,7 @@ import EmsContainerReplacementPanel from "@/components/inventory/EmsContainerRep
 
 type DrugBoxChecklistWorkspaceProps = {
   box: DrugBoxRecord;
+  returnPath?: string;
 };
 
 /**
@@ -14,7 +15,7 @@ type DrugBoxChecklistWorkspaceProps = {
  * MISSING. A new inspection starts with no selected status; items left untouched
  * are recorded as MISSING when the inspection is completed.
  */
-export default function DrugBoxChecklistWorkspace({ box }: DrugBoxChecklistWorkspaceProps) {
+export default function DrugBoxChecklistWorkspace({ box, returnPath = "/inventory/ems-bags" }: DrugBoxChecklistWorkspaceProps) {
   const router = useRouter();
   const sections = useMemo(() => getDrugTemplateSections(), []);
   // Every item cycles PASS → EXPIRED → MISSING → PASS.
@@ -120,7 +121,7 @@ export default function DrugBoxChecklistWorkspace({ box }: DrugBoxChecklistWorks
         return;
       }
 
-      router.push("/inventory/ems-bags");
+      router.push(returnPath);
       router.refresh();
     } catch {
       setError("Unable to save this drug box inspection.");
@@ -140,7 +141,7 @@ export default function DrugBoxChecklistWorkspace({ box }: DrugBoxChecklistWorks
         </div>
         <button
           type="button"
-          onClick={() => router.push("/inventory/ems-bags")}
+          onClick={() => router.push(returnPath)}
           className="rounded-xl border border-white/10 bg-white/[0.04] px-4 py-2 text-sm font-semibold text-zinc-100 transition hover:bg-white/[0.08]"
         >
           Back to EMS Bags
