@@ -108,6 +108,7 @@ export default function MobileApparatusCheck({
   const [error, setError] = useState<string | null>(null);
   const [isDeficiencyOpen, setIsDeficiencyOpen] = useState(false);
   const [reportedDeficiencyItemIds, setReportedDeficiencyItemIds] = useState<Set<string>>(() => new Set());
+  const [isLoadingReportedDeficiencies, setIsLoadingReportedDeficiencies] = useState(false);
   const [deficiencyItem, setDeficiencyItem] = useState<ChecklistItem | null>(null);
   const [deficiencyDescription, setDeficiencyDescription] = useState("");
   const [deficiencyCategoryId, setDeficiencyCategoryId] = useState(categories[0]?.id ?? "");
@@ -153,9 +154,15 @@ export default function MobileApparatusCheck({
   useEffect(() => {
     if (!isRedOakApparatusDeficiencyWorkflow || !sessionId) return;
     let cancelled = false;
+    setIsLoadingReportedDeficiencies(true);
     void supabase.from("deficiencies").select("checklist_item_id").eq("check_session_id", sessionId).not("checklist_item_id", "is", null).then(({ data, error: queryError }) => {
-      if (cancelled || queryError) return;
+      if (cancelled) return;
+      if (queryError) {
+        setError("Unable to verify which checklist deficiencies have been reported. Refresh and try again.");
+        return;
+      }
       setReportedDeficiencyItemIds(new Set((data ?? []).map((row) => row.checklist_item_id).filter((id): id is string => typeof id === "string")));
+      setIsLoadingReportedDeficiencies(false);
     });
     return () => { cancelled = true; };
   }, [isRedOakApparatusDeficiencyWorkflow, sessionId]);
@@ -444,7 +451,7 @@ export default function MobileApparatusCheck({
   }
 
   async function submitCheck() {
-    if (!sessionId || !selectedResult || !requiredComplete) return;
+    if (!sessionId || !selectedResult || !requiredComplete || (isRedOakApparatusDeficiencyWorkflow && (isLoadingReportedDeficiencies || unreportedDeficiencyItems.length > 0))) return;
     setIsSubmitting(true);
     const { error: submitError } = await supabase.rpc("complete_apparatus_check", {
       p_session_id: sessionId,
@@ -644,7 +651,7 @@ export default function MobileApparatusCheck({
           <p className="hidden text-sm font-semibold text-white/65 sm:block">{selectedResult ? "Ready to submit when the check is complete." : "Select the overall result."}</p>
           <div className="flex w-full gap-2 sm:ml-auto sm:w-auto">
             {isRedOakApparatusDeficiencyWorkflow ? <button type="button" onClick={() => { const next = unreportedDeficiencyItems[0]; setDeficiencyItem(next ?? null); setIsDeficiencyOpen(true); }} className="min-h-14 flex-1 rounded-xl border border-amber-400/40 bg-amber-500/10 px-3 text-xs font-black uppercase tracking-wide text-amber-100 sm:flex-none">{unreportedDeficiencyItems.length ? `Report Deficiency (${unreportedDeficiencyItems.length})` : "Report Deficiency"}</button> : null}
-            <button type="button" disabled={!selectedResult || !requiredComplete || isSubmitting || unreportedDeficiencyItems.length > 0} onClick={() => setIsConfirmOpen(true)} className="min-h-14 flex-1 rounded-xl bg-[#ef2b2d] px-5 text-sm font-black uppercase tracking-wide text-white disabled:cursor-not-allowed disabled:bg-white/15 disabled:text-white/40 sm:flex-none sm:min-w-64">
+            <button type="button" disabled={!selectedResult || !requiredComplete || isSubmitting || (isRedOakApparatusDeficiencyWorkflow && (isLoadingReportedDeficiencies || unreportedDeficiencyItems.length > 0))} onClick={() => setIsConfirmOpen(true)} className="min-h-14 flex-1 rounded-xl bg-[#ef2b2d] px-5 text-sm font-black uppercase tracking-wide text-white disabled:cursor-not-allowed disabled:bg-white/15 disabled:text-white/40 sm:flex-none sm:min-w-64">
               {isSubmitting ? "Submitting..." : "Complete Check"}
             </button>
           </div>
