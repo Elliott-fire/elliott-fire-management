@@ -212,3 +212,118 @@ with check (
     or public.member_has_app_permission(department_id, 'training_review')
   )
 );
+
+
+-- Updates must preserve the same parent/member/department invariants as inserts.
+-- A department manager may update evidence only while it remains attached to
+-- the matching child record and all referenced members remain in that tenant.
+drop policy if exists training_event_attendance_evidence_update_self_or_role on public.training_event_attendance_evidence;
+create policy training_event_attendance_evidence_update_self_or_role
+on public.training_event_attendance_evidence for update to authenticated
+using (
+  (public.member_has_app_permission(department_id, 'training_management')
+   or public.member_has_app_permission(department_id, 'training_review'))
+  and exists (
+    select 1 from public.training_event_attendance a
+    where a.id = training_event_attendance_evidence.event_attendance_id
+      and a.department_id = training_event_attendance_evidence.department_id
+      and a.member_id = training_event_attendance_evidence.member_id
+  )
+)
+with check (
+  (public.member_has_app_permission(department_id, 'training_management')
+   or public.member_has_app_permission(department_id, 'training_review'))
+  and exists (
+    select 1 from public.training_event_attendance a
+    where a.id = training_event_attendance_evidence.event_attendance_id
+      and a.department_id = training_event_attendance_evidence.department_id
+      and a.member_id = training_event_attendance_evidence.member_id
+  )
+  and exists (
+    select 1 from public.members subject
+    where subject.id = training_event_attendance_evidence.member_id
+      and subject.department_id = training_event_attendance_evidence.department_id
+  )
+  and (
+    training_event_attendance_evidence.uploaded_by is null
+    or exists (
+      select 1 from public.members uploader
+      where uploader.id = training_event_attendance_evidence.uploaded_by
+        and uploader.department_id = training_event_attendance_evidence.department_id
+    )
+  )
+);
+
+drop policy if exists training_assignment_member_evidence_update_self_or_role on public.training_assignment_member_evidence;
+create policy training_assignment_member_evidence_update_self_or_role
+on public.training_assignment_member_evidence for update to authenticated
+using (
+  (public.member_has_app_permission(department_id, 'training_management')
+   or public.member_has_app_permission(department_id, 'training_review'))
+  and exists (
+    select 1 from public.training_assignment_members am
+    where am.id = training_assignment_member_evidence.assignment_member_id
+      and am.department_id = training_assignment_member_evidence.department_id
+      and am.member_id = training_assignment_member_evidence.member_id
+  )
+)
+with check (
+  (public.member_has_app_permission(department_id, 'training_management')
+   or public.member_has_app_permission(department_id, 'training_review'))
+  and exists (
+    select 1 from public.training_assignment_members am
+    where am.id = training_assignment_member_evidence.assignment_member_id
+      and am.department_id = training_assignment_member_evidence.department_id
+      and am.member_id = training_assignment_member_evidence.member_id
+  )
+  and exists (
+    select 1 from public.members subject
+    where subject.id = training_assignment_member_evidence.member_id
+      and subject.department_id = training_assignment_member_evidence.department_id
+  )
+  and (
+    training_assignment_member_evidence.uploaded_by is null
+    or exists (
+      select 1 from public.members uploader
+      where uploader.id = training_assignment_member_evidence.uploaded_by
+        and uploader.department_id = training_assignment_member_evidence.department_id
+    )
+  )
+);
+
+drop policy if exists training_outside_submission_evidence_update_self_or_role on public.training_outside_submission_evidence;
+create policy training_outside_submission_evidence_update_self_or_role
+on public.training_outside_submission_evidence for update to authenticated
+using (
+  (public.member_has_app_permission(department_id, 'training_management')
+   or public.member_has_app_permission(department_id, 'training_review'))
+  and exists (
+    select 1 from public.training_outside_submissions s
+    where s.id = training_outside_submission_evidence.submission_id
+      and s.department_id = training_outside_submission_evidence.department_id
+      and s.member_id = training_outside_submission_evidence.member_id
+  )
+)
+with check (
+  (public.member_has_app_permission(department_id, 'training_management')
+   or public.member_has_app_permission(department_id, 'training_review'))
+  and exists (
+    select 1 from public.training_outside_submissions s
+    where s.id = training_outside_submission_evidence.submission_id
+      and s.department_id = training_outside_submission_evidence.department_id
+      and s.member_id = training_outside_submission_evidence.member_id
+  )
+  and exists (
+    select 1 from public.members subject
+    where subject.id = training_outside_submission_evidence.member_id
+      and subject.department_id = training_outside_submission_evidence.department_id
+  )
+  and (
+    training_outside_submission_evidence.uploaded_by is null
+    or exists (
+      select 1 from public.members uploader
+      where uploader.id = training_outside_submission_evidence.uploaded_by
+        and uploader.department_id = training_outside_submission_evidence.department_id
+    )
+  )
+);
