@@ -37,6 +37,7 @@ export default function MobilePediatricBagCheck({
   const [sessionError, setSessionError] = useState<string | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [savingItemId, setSavingItemId] = useState<string | null>(null);
+  const [savingSectionName, setSavingSectionName] = useState<string | null>(null);
   const [completing, setCompleting] = useState(false);
   const [completeMessage, setCompleteMessage] = useState<string | null>(null);
   const [replacementInspectionId, setReplacementInspectionId] = useState<string | null>(null);
@@ -120,6 +121,35 @@ export default function MobilePediatricBagCheck({
     }
     setProgress((current) => ({ ...current, [item.id]: status }));
     setSavingItemId(null);
+  }
+
+  async function markSectionPass(sectionName: string, sectionItems: PediatricTemplateItemRow[]) {
+    if (!selectedBag || !sessionId || savingSectionName || savingItemId) return;
+    setSaveError(null);
+    setSavingSectionName(sectionName);
+    const allPass = sectionItems.length > 0 && sectionItems.every((item) => progress[item.id] === "checked");
+    if (allPass) {
+      const ids = sectionItems.map((item) => item.id);
+      const { error } = await supabase.from("pediatric_bag_checklist_progress")
+        .delete().eq("department_id", departmentId).eq("pediatric_bag_id", selectedBag.id)
+        .eq("member_id", currentMemberId).eq("status", "checked").in("checklist_item_id", ids);
+      if (error) setSaveError(error.message || "Unable to remove Pass marks from this section.");
+      else setProgress((current) => {
+        const next = { ...current };
+        for (const id of ids) if (next[id] === "checked") delete next[id];
+        return next;
+      });
+      setSavingSectionName(null);
+      return;
+    }
+    const results = await Promise.all(sectionItems.map((item) => supabase.from("pediatric_bag_checklist_progress").upsert({
+      department_id: departmentId, pediatric_bag_id: selectedBag.id, member_id: currentMemberId,
+      checklist_item_id: item.id, status: "checked", note: null,
+    }, { onConflict: "department_id,pediatric_bag_id,member_id,checklist_item_id" })));
+    const failed = results.find((result) => result.error);
+    if (failed?.error) setSaveError(failed.error.message || "Unable to mark this section as Pass.");
+    else setProgress((current) => ({ ...current, ...Object.fromEntries(sectionItems.map((item) => [item.id, "checked" as const])) }));
+    setSavingSectionName(null);
   }
 
   function cycleItemStatus(item: PediatricTemplateItemRow) {
@@ -266,7 +296,14 @@ export default function MobilePediatricBagCheck({
             {saveError ? <p role="alert" className="rounded-xl border border-red-400/30 bg-red-950/40 p-3 text-sm text-red-200">{saveError}</p> : null}
             {groupedItems.map((group) => (
               <section key={group.sectionName} className="rounded-2xl border border-white/10 bg-[#151515] p-3">
-                <h2 className="px-1 py-2 text-sm font-black uppercase tracking-[0.14em] text-white/65">{group.sectionName}</h2>
+                <div className="flex items-center justify-between gap-2">
+                  <h2 className="px-1 py-2 text-sm font-black uppercase tracking-[0.14em] text-white/65">{group.sectionName}</h2>
+                  <button type="button" disabled={!sessionId || !!sessionError || !!savingItemId || !!savingSectionName}
+                    onClick={() => void markSectionPass(group.sectionName, group.items)}
+                    className="min-h-10 shrink-0 rounded-lg border border-emerald-400/40 bg-emerald-500/10 px-3 text-[10px] font-black uppercase tracking-wide text-emerald-100 disabled:opacity-50">
+                    {savingSectionName === group.sectionName ? "Saving..." : group.items.every((item) => progress[item.id] === "checked") ? "Remove Pass" : "Mark All Pass"}
+                  </button>
+                </div>
                 <div className="mt-3 grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-3">
                   {group.items.map((item) => {
                     const status = progress[item.id];
