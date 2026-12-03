@@ -90,6 +90,7 @@ export default function MobileApparatusCheck({
   // The compartment-level Pass controls were requested only for the eight newly onboarded Red Oak apparatus.
   const hasRedOakCompartmentPass = departmentId === "82f50d14-216a-4dd1-80f4-58459dc97b97" && new Set(["120", "121", "130", "131", "135", "140", "145", "rofd ranger"]).has(apparatusName.trim().toLowerCase());
   const isRedOakEmsAmbulance = departmentId === "82f50d14-216a-4dd1-80f4-58459dc97b97" && ["114", "115", "116", "117"].includes(apparatusName.trim());
+  const isRedOakApparatusDeficiencyWorkflow = departmentId === "82f50d14-216a-4dd1-80f4-58459dc97b97" && new Set(["120", "121", "130", "131", "135", "140", "142", "145", "rofd ranger"]).has(apparatusName.trim().toLowerCase());
   const [progress, setProgress] = useState(new Map(initialProgress.map((row) => [row.checklistItemId, row.status])));
   const getItemStatusLabel = (status: ApparatusChecklistResultStatus | undefined) => status === "checked" ? "Pass" : status === "expired" ? "Expired" : status === "missing" ? "Missing" : status === "deficiency" ? "Deficiency" : status === "not_applicable" ? "N/A" : "Tap to Mark";
   const getNextEmsStatus = (status: ApparatusChecklistResultStatus | undefined): ApparatusChecklistResultStatus => !status || status === "missing" || status === "not_applicable" ? "checked" : status === "checked" ? "expired" : "missing";
@@ -106,6 +107,8 @@ export default function MobileApparatusCheck({
   const [isSaturday, setIsSaturday] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isDeficiencyOpen, setIsDeficiencyOpen] = useState(false);
+  const [reportedDeficiencyItemIds, setReportedDeficiencyItemIds] = useState<Set<string>>(() => new Set());
+  const [isLoadingReportedDeficiencies, setIsLoadingReportedDeficiencies] = useState(isRedOakApparatusDeficiencyWorkflow && Boolean(sessionId));
   const [deficiencyItem, setDeficiencyItem] = useState<ChecklistItem | null>(null);
   const [deficiencyDescription, setDeficiencyDescription] = useState("");
   const [deficiencyCategoryId, setDeficiencyCategoryId] = useState(categories[0]?.id ?? "");
@@ -144,6 +147,25 @@ export default function MobileApparatusCheck({
     helper.name.toLowerCase().includes(helperSearch.trim().toLowerCase()),
   );
   const returnTo = `/mobile/apparatus-checks/${apparatusId}`;
+  const unreportedDeficiencyItems = isRedOakApparatusDeficiencyWorkflow
+    ? checklistItems.filter((item) => progress.get(item.id) === "deficiency" && !reportedDeficiencyItemIds.has(item.id))
+    : [];
+
+  useEffect(() => {
+    if (!isRedOakApparatusDeficiencyWorkflow || !sessionId) return;
+    let cancelled = false;
+    setIsLoadingReportedDeficiencies(true);
+    void supabase.from("deficiencies").select("checklist_item_id").eq("check_session_id", sessionId).not("checklist_item_id", "is", null).then(({ data, error: queryError }) => {
+      if (cancelled) return;
+      if (queryError) {
+        setError("Unable to verify which checklist deficiencies have been reported. Refresh and try again.");
+        return;
+      }
+      setReportedDeficiencyItemIds(new Set((data ?? []).map((row) => row.checklist_item_id).filter((id): id is string => typeof id === "string")));
+      setIsLoadingReportedDeficiencies(false);
+    });
+    return () => { cancelled = true; };
+  }, [isRedOakApparatusDeficiencyWorkflow, sessionId]);
 
   useEffect(() => {
     if (pendingHelperId) {
@@ -196,7 +218,7 @@ export default function MobileApparatusCheck({
     }
     setProgress((current) => new Map(current).set(item.id, status));
     setSavingItemId(null);
-    if (status === "deficiency") {
+    if (!isRedOakApparatusDeficiencyWorkflow && status === "deficiency") {
       setDeficiencyItem(item);
       setIsDeficiencyOpen(true);
     }
@@ -393,6 +415,7 @@ export default function MobileApparatusCheck({
       description: deficiencyDescription.trim(),
       photo_path: photoPath,
       check_session_id: sessionId,
+      checklist_item_id: deficiencyItem?.id ?? null,
       misc_fire_equipment_id: deficiencyItem?.miscFireEquipmentId ?? null,
       pie_equipment_id: deficiencyItem?.pieEquipmentId ?? null,
       ground_ladder_id: deficiencyItem?.groundLadderId ?? null,
@@ -408,14 +431,27 @@ export default function MobileApparatusCheck({
       event_description: "Deficiency reported during apparatus check.",
       member_id: memberId,
     });
-    setIsDeficiencyOpen(false);
+    const reportedItemId = deficiencyItem?.id ?? null;
+    if (reportedItemId) setReportedDeficiencyItemIds((current) => new Set(current).add(reportedItemId));
     setDeficiencyDescription("");
     setDeficiencyPhoto(null);
     setIsSavingDeficiency(false);
+    if (isRedOakApparatusDeficiencyWorkflow) {
+      const nextUnreported = checklistItems.find((item) => progress.get(item.id) === "deficiency" && item.id !== reportedItemId && !reportedDeficiencyItemIds.has(item.id));
+      if (nextUnreported) {
+        setDeficiencyItem(nextUnreported);
+        setIsDeficiencyOpen(true);
+      } else {
+        setDeficiencyItem(null);
+        setIsDeficiencyOpen(false);
+      }
+    } else {
+      setIsDeficiencyOpen(false);
+    }
   }
 
   async function submitCheck() {
-    if (!sessionId || !selectedResult || !requiredComplete) return;
+    if (!sessionId || !selectedResult || !requiredComplete || (isRedOakApparatusDeficiencyWorkflow && (isLoadingReportedDeficiencies || unreportedDeficiencyItems.length > 0))) return;
     setIsSubmitting(true);
     const { error: submitError } = await supabase.rpc("complete_apparatus_check", {
       p_session_id: sessionId,
@@ -472,8 +508,8 @@ export default function MobileApparatusCheck({
               </button>
             ))}
           </div>
-          <button type="button" onClick={() => { setDeficiencyItem(null); setIsDeficiencyOpen(true); }} className="mt-4 min-h-12 rounded-xl border border-amber-400/40 bg-amber-500/10 px-4 text-sm font-black uppercase tracking-wide text-amber-100">
-            Document a deficiency
+          <button type="button" onClick={() => { const next = unreportedDeficiencyItems[0]; setDeficiencyItem(next ?? null); setIsDeficiencyOpen(true); }} className="mt-4 min-h-12 rounded-xl border border-amber-400/40 bg-amber-500/10 px-4 text-sm font-black uppercase tracking-wide text-amber-100">
+            {isRedOakApparatusDeficiencyWorkflow && unreportedDeficiencyItems.length ? `Report Deficiency (${unreportedDeficiencyItems.length} remaining)` : "Document a deficiency"}
           </button>
         </section>
 
@@ -520,7 +556,7 @@ export default function MobileApparatusCheck({
                           <p className="min-w-0 break-words text-xs font-bold leading-snug sm:text-sm">{item.itemLabel}</p>
                           {item.isRequired ? <p className="mt-1 text-[10px] font-bold uppercase tracking-[0.12em] text-white/45">Required</p> : null}
                         </div>
-                        <span className="shrink-0 text-[10px] font-bold uppercase text-white/45">{isRedOakEmsAmbulance ? getItemStatusLabel(currentStatus) : currentStatus === "checked" ? "Pass" : currentStatus === "deficiency" ? "Deficiency" : currentStatus === "not_applicable" ? "N/A" : "Open"}</span>
+                        <span className="shrink-0 text-[10px] font-bold uppercase text-white/45">{isRedOakEmsAmbulance ? getItemStatusLabel(currentStatus) : currentStatus === "checked" ? "Pass" : currentStatus === "deficiency" ? "Deficiency" : currentStatus === "missing" ? "Missing" : currentStatus === "not_applicable" ? "N/A" : "Open"}</span>
                       </div>
                       {item.itemLabel.trim().toLowerCase() === "generator log" && apparatusName.trim().toLowerCase() === "station generator" ? (
                         <GeneratorLogFields
@@ -532,7 +568,7 @@ export default function MobileApparatusCheck({
                         <button
                           type="button"
                           disabled={savingItemId !== null || savingSectionName !== null || (saturdayOnly && !isSaturday)}
-                          aria-label={`${item.itemLabel}: ${isRedOakEmsAmbulance ? getItemStatusLabel(currentStatus) : currentStatus === "checked" ? "Pass" : currentStatus === "deficiency" ? "Deficiency" : currentStatus === "not_applicable" ? "Not applicable" : "Not marked"}. Tap to change status.`}
+                          aria-label={`${item.itemLabel}: ${isRedOakEmsAmbulance ? getItemStatusLabel(currentStatus) : currentStatus === "checked" ? "Pass" : currentStatus === "deficiency" ? "Deficiency" : currentStatus === "missing" ? "Missing" : currentStatus === "not_applicable" ? "Not applicable" : "Not marked"}. Tap to change status.`}
                           onClick={() => {
                             const nextStatus: ApparatusChecklistResultStatus = isRedOakEmsAmbulance
                               ? getNextEmsStatus(currentStatus)
@@ -540,7 +576,11 @@ export default function MobileApparatusCheck({
                                 ? "checked"
                                 : currentStatus === "checked"
                                   ? "deficiency"
-                                  : currentStatus === "deficiency" ? "not_applicable" : "checked";
+                                  : isRedOakApparatusDeficiencyWorkflow && currentStatus === "deficiency"
+                                    ? "missing"
+                                    : isRedOakApparatusDeficiencyWorkflow && currentStatus === "missing"
+                                      ? "checked"
+                                      : currentStatus === "deficiency" ? "not_applicable" : "checked";
                             void saveChecklistStatus(item, nextStatus);
                           }}
                           className={`mt-2 min-h-9 w-full rounded-lg border px-1.5 py-1 text-[10px] font-black uppercase leading-tight tracking-wide transition active:scale-[0.99] disabled:opacity-60 sm:px-2 sm:text-xs ${
@@ -557,7 +597,7 @@ export default function MobileApparatusCheck({
                                       : "border-white/15 bg-white/[0.04] text-white/75"
                           }`}
                         >
-                          {isRedOakEmsAmbulance ? getItemStatusLabel(currentStatus) : currentStatus === "checked" ? "Pass" : currentStatus === "deficiency" ? "Deficiency" : currentStatus === "not_applicable" ? "Not Applicable" : "Tap to Mark"}
+                          {isRedOakEmsAmbulance ? getItemStatusLabel(currentStatus) : currentStatus === "checked" ? "Pass" : currentStatus === "deficiency" ? "Deficiency" : currentStatus === "missing" ? "Missing" : currentStatus === "not_applicable" ? "Not Applicable" : "Tap to Mark"}
                           {" · Tap to Change"}
                         </button>
                       )}
@@ -607,9 +647,12 @@ export default function MobileApparatusCheck({
       <div className="mt-5 border-t border-white/10 bg-[#111]/95 p-3 backdrop-blur sm:px-8">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-3">
           <p className="hidden text-sm font-semibold text-white/65 sm:block">{selectedResult ? "Ready to submit when the check is complete." : "Select the overall result."}</p>
-          <button type="button" disabled={!selectedResult || !requiredComplete || isSubmitting} onClick={() => setIsConfirmOpen(true)} className="min-h-14 w-full rounded-xl bg-[#ef2b2d] px-5 text-base font-black uppercase tracking-wide text-white disabled:cursor-not-allowed disabled:bg-white/15 disabled:text-white/40 sm:ml-auto sm:w-auto sm:min-w-64">
-            {isSubmitting ? "Submitting..." : "Complete Check"}
-          </button>
+          <div className="flex w-full gap-2 sm:ml-auto sm:w-auto">
+            {isRedOakApparatusDeficiencyWorkflow ? <button type="button" onClick={() => { const next = unreportedDeficiencyItems[0]; setDeficiencyItem(next ?? null); setIsDeficiencyOpen(true); }} className="min-h-14 flex-1 rounded-xl border border-amber-400/40 bg-amber-500/10 px-3 text-xs font-black uppercase tracking-wide text-amber-100 sm:flex-none">{unreportedDeficiencyItems.length ? `Report Deficiency (${unreportedDeficiencyItems.length})` : "Report Deficiency"}</button> : null}
+            <button type="button" disabled={!selectedResult || !requiredComplete || isSubmitting || (isRedOakApparatusDeficiencyWorkflow && (isLoadingReportedDeficiencies || unreportedDeficiencyItems.length > 0))} onClick={() => setIsConfirmOpen(true)} className="min-h-14 flex-1 rounded-xl bg-[#ef2b2d] px-5 text-sm font-black uppercase tracking-wide text-white disabled:cursor-not-allowed disabled:bg-white/15 disabled:text-white/40 sm:flex-none sm:min-w-64">
+              {isSubmitting ? "Submitting..." : isRedOakApparatusDeficiencyWorkflow && isLoadingReportedDeficiencies ? "Checking reports..." : "Complete Check"}
+            </button>
+          </div>
         </div>
       </div>
 
