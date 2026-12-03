@@ -400,13 +400,6 @@ export default function ApparatusChecklistWorkspace({
                         aria-label={`${item.itemLabel}: ${displayStatus}. Tap to change status.`}
                         onClick={async () => {
                           const nextStatus = isRedOakEmsAmbulance ? getNextEmsStatus(currentStatus) : getNextStatus(currentStatus);
-                          if (nextStatus === "deficiency" && (item.miscFireEquipmentId || item.pieEquipmentId || item.groundLadderId)) {
-                            const saved = await saveItemStatus(item.id, "deficiency");
-                            if (!saved) return;
-                            const params = new URLSearchParams({ apparatusId, inventoryCategory: item.pieEquipmentId ? "pie" : item.groundLadderId ? "ground-ladders" : "misc-fire-equipment", inventoryItemId: item.pieEquipmentId ?? item.groundLadderId ?? item.miscFireEquipmentId ?? "", inventoryItemLabel: item.itemLabel, returnTo });
-                            router.push(`/deficiencies/report?${params.toString()}`);
-                            return;
-                          }
                           void saveItemStatus(item.id, nextStatus);
                         }}
                         className={`mt-2 min-h-9 w-full rounded-lg border px-3 py-1.5 text-xs font-bold uppercase tracking-wide transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-60 ${currentStatus ? STATUS_STYLES[currentStatus] : "border-white/15 bg-white/[0.03] text-neutral-300"}`}
