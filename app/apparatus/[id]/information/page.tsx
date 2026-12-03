@@ -93,7 +93,10 @@ export default async function ApparatusInformationPage({
     notFound();
   }
   const currentMember = await getCurrentMember(supabase);
-  const apparatusImageUrl = getApparatusImagePath(truck, currentMember?.departmentId);
+  if (!currentMember || truck.department_id !== currentMember.departmentId) {
+    notFound();
+  }
+  const apparatusImageUrl = getApparatusImagePath(truck, currentMember.departmentId);
 
   const statusValue =
     truck.status === "out_of_service"
