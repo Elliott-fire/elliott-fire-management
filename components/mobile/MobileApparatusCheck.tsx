@@ -202,7 +202,7 @@ export default function MobileApparatusCheck({
     }
     setProgress((current) => new Map(current).set(item.id, status));
     setSavingItemId(null);
-    if (!isRedOakApparatusDeficiencyWorkflow && status === "deficiency") {
+    if (!isRedOakDepartment && status === "deficiency") {
       setDeficiencyItem(item);
       setIsDeficiencyOpen(true);
     }
@@ -477,7 +477,7 @@ export default function MobileApparatusCheck({
             {resultOptions.map((option) => (
               <button key={option.value} type="button" onClick={() => {
                 setSelectedResult(option.value);
-                if (isRedOakApparatusDeficiencyWorkflow && option.value === "needs_attention") {
+                if (isRedOakDepartment && option.value === "needs_attention") {
                   setDeficiencyItem(null);
                   setIsDeficiencyOpen(true);
                 }
