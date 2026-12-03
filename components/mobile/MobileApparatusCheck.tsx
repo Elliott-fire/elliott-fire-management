@@ -4,8 +4,8 @@ function shouldHideMarkAllPass(apparatusName: string) {
   const normalizedName = apparatusName
     .trim()
     .toLowerCase()
-    .replace(/^(unit|engine|truck|tanker|rescue)\\s*#?\\s*/, "")
-    .replace(/\\s+/g, " ");
+    .replace(/^(unit|engine|truck|tanker|rescue)\s*#?\s*/, "")
+    .replace(/\s+/g, " ");
   return new Set(["120", "121", "130", "131", "135", "140", "142", "145", "rofd ranger"]).has(normalizedName);
 }
 
