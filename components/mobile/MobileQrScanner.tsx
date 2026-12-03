@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, Camera, Search } from "lucide-react";
 import type { QrResolvedObject } from "@/lib/qr-identifiers";
+import { startCanvasCameraPreview } from "@/lib/mobile/canvas-camera-preview";
 
 type Props = {
   onResolved: (result: QrResolvedObject) => void;
@@ -11,6 +12,8 @@ type Props = {
 
 export default function MobileQrScanner({ onResolved, onFallback }: Props) {
   const scannerRef = useRef<{ stop: () => Promise<void>; clear: () => void } | null>(null);
+  const previewRef = useRef<HTMLCanvasElement | null>(null);
+  const stopPreviewRef = useRef<(() => void) | null>(null);
   const [status, setStatus] = useState("Requesting camera access...");
   const [error, setError] = useState<string | null>(null);
 
@@ -34,6 +37,8 @@ export default function MobileQrScanner({ onResolved, onFallback }: Props) {
               setStatus("Ready to scan again.");
               return;
             }
+            stopPreviewRef.current?.();
+            stopPreviewRef.current = null;
             await scanner.stop();
             scanner.clear();
             scannerRef.current = null;
@@ -43,7 +48,13 @@ export default function MobileQrScanner({ onResolved, onFallback }: Props) {
             setStatus("Ready to scan again.");
           }
         }, () => undefined);
-        if (active) setStatus("Align the QR code inside the frame.");
+        if (active) {
+          const reader = document.getElementById("mobile-qr-reader");
+          if (reader && previewRef.current) {
+            stopPreviewRef.current = startCanvasCameraPreview(reader, previewRef.current);
+          }
+          setStatus("Align the QR code inside the frame.");
+        }
       } catch {
         if (active) {
           setError("Camera access is unavailable. Use the field actions below instead.");
@@ -54,11 +65,13 @@ export default function MobileQrScanner({ onResolved, onFallback }: Props) {
     void startScanner();
     return () => {
       active = false;
+      stopPreviewRef.current?.();
+      stopPreviewRef.current = null;
       const currentScanner = scannerRef.current;
       if (currentScanner) void currentScanner.stop().catch(() => undefined).finally(() => currentScanner.clear());
       scannerRef.current = null;
     };
   }, [onResolved]);
 
-  return <main className="min-h-screen overflow-x-hidden bg-[#080808] px-4 py-5 text-white sm:px-6"><div className="mx-auto max-w-2xl space-y-4 pb-5"><button type="button" onClick={onFallback} className="inline-flex min-h-11 items-center gap-2 text-sm font-bold text-white/60"><ArrowLeft className="h-4 w-4" />Back to Field Actions</button><header><p className="text-[10px] font-black uppercase tracking-[0.2em] text-red-300">Field Tool</p><h1 className="mt-2 text-3xl font-black">Scan</h1><p className="mt-2 text-sm leading-6 text-white/55">Scan a supply or apparatus QR to open its field workflow.</p></header>{error ? <div className="rounded-2xl border border-amber-400/25 bg-amber-500/10 p-4 text-sm font-bold text-amber-100">{error}</div> : null}<section className="rounded-[24px] border border-white/12 bg-[#121212] p-4"><div className="relative overflow-hidden rounded-[20px] border border-red-400/30 bg-black"><div id="mobile-qr-reader" className="min-h-[290px] w-full" /><div className="pointer-events-none absolute inset-[12%] rounded-2xl border-2 border-red-400/70 shadow-[0_0_0_999px_rgba(0,0,0,0.38)]" /></div><div className="mt-4 flex items-center gap-3 text-sm text-white/60"><Camera className="h-5 w-5 shrink-0 text-red-300" /><span>{status}</span></div></section><button type="button" onClick={onFallback} className="flex min-h-13 w-full items-center justify-center gap-2 rounded-2xl border border-white/12 bg-[#151515] px-4 text-sm font-black uppercase tracking-[0.1em] text-white"><Search className="h-4 w-4" />Back to Field Actions</button></div></main>;
+  return <main className="min-h-screen overflow-x-hidden bg-[#080808] px-4 py-5 text-white sm:px-6"><div className="mx-auto max-w-2xl space-y-4 pb-5"><button type="button" onClick={onFallback} className="inline-flex min-h-11 items-center gap-2 text-sm font-bold text-white/60"><ArrowLeft className="h-4 w-4" />Back to Field Actions</button><header><p className="text-[10px] font-black uppercase tracking-[0.2em] text-red-300">Field Tool</p><h1 className="mt-2 text-3xl font-black">Scan</h1><p className="mt-2 text-sm leading-6 text-white/55">Scan a supply or apparatus QR to open its field workflow.</p></header>{error ? <div className="rounded-2xl border border-amber-400/25 bg-amber-500/10 p-4 text-sm font-bold text-amber-100">{error}</div> : null}<section className="rounded-[24px] border border-white/12 bg-[#121212] p-4"><div className="relative overflow-hidden rounded-[20px] border border-red-400/30 bg-black"><div id="mobile-qr-reader" className="min-h-[290px] w-full" /><canvas ref={previewRef} aria-label="Live camera preview" className="pointer-events-none absolute inset-0 z-10 h-full w-full" /><div className="pointer-events-none absolute inset-[12%] rounded-2xl border-2 border-red-400/70 shadow-[0_0_0_999px_rgba(0,0,0,0.38)]" /></div><div className="mt-4 flex items-center gap-3 text-sm text-white/60"><Camera className="h-5 w-5 shrink-0 text-red-300" /><span>{status}</span></div></section><button type="button" onClick={onFallback} className="flex min-h-13 w-full items-center justify-center gap-2 rounded-2xl border border-white/12 bg-[#151515] px-4 text-sm font-black uppercase tracking-[0.1em] text-white"><Search className="h-4 w-4" />Back to Field Actions</button></div></main>;
 }
