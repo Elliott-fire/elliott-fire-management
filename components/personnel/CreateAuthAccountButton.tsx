@@ -47,7 +47,11 @@ export default function CreateAuthAccountButton({
     setResult(null);
 
     try {
-      const response = await fetch(`/api/personnel/members/${memberId}/auth-account`, {
+      const endpoint = new URL(
+        `/api/personnel/members/${encodeURIComponent(memberId)}/auth-account`,
+        window.location.origin,
+      );
+      const response = await fetch(endpoint.toString(), {
         method: "POST",
         headers: {
           "content-type": "application/json",
