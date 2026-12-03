@@ -161,7 +161,12 @@ test("every application caller passes a record and authenticated current-member 
       assert.equal(calls.length, 1, relative);
       assert.equal(calls[0].arguments.length, 2, relative);
       assert.equal(calls[0].arguments[0].getText(tree), expectedCallers.get(relative), relative);
-      assert.equal(calls[0].arguments[1].getText(tree), "currentMember?.departmentId", relative);
+      const expectedDepartmentArgument =
+        relative === "app/apparatus/[id]/page.tsx" ||
+        relative === "app/apparatus/[id]/information/page.tsx"
+          ? "currentMember.departmentId"
+          : "currentMember?.departmentId";
+      assert.equal(calls[0].arguments[1].getText(tree), expectedDepartmentArgument, relative);
       actualCallers.push(relative);
     }
   }
