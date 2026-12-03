@@ -663,7 +663,7 @@ export default function PersonnelCertificationsSection({
 
       {isModalOpen ? (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 px-4 py-6 backdrop-blur-sm">
-          <div role="dialog" aria-modal="true" className="w-full max-w-3xl rounded-3xl border border-white/10 bg-[#0f0f0f] shadow-[0_30px_90px_rgba(0,0,0,0.55)]">
+          <div role="dialog" aria-modal="true" className="flex max-h-[calc(100dvh-3rem)] w-full max-w-3xl flex-col overflow-hidden rounded-3xl border border-white/10 bg-[#0f0f0f] shadow-[0_30px_90px_rgba(0,0,0,0.55)]">
             <div className="border-b border-white/10 px-6 py-5">
               <h3 className="text-2xl font-black tracking-tight text-white">
                 {editingRecordId ? "Edit Certification" : "Add Certification"}
@@ -673,7 +673,7 @@ export default function PersonnelCertificationsSection({
               </p>
             </div>
 
-            <form onSubmit={handleSubmit} className="space-y-6 px-6 py-6">
+            <form onSubmit={handleSubmit} className="min-h-0 space-y-6 overflow-y-auto overscroll-contain px-6 py-6">
               {saveError ? (
                 <div className="rounded-2xl border border-red-500/20 bg-red-500/10 px-4 py-3 text-sm text-red-100">
                   {saveError}
