@@ -37,7 +37,7 @@ export default function LoginPage() {
 
 	useEffect(() => {
 		if (!isLoading && session) {
-			router.replace(session.user.user_metadata?.must_change_password === true ? "/change-password?first=1" : "/select-department");
+			router.replace(session.user.user_metadata?.must_change_password === true ? "/change-password?first=1" : getPostLoginDestination());
 		}
 	}, [isLoading, router, session]);
 
@@ -63,7 +63,7 @@ export default function LoginPage() {
 		} = await supabase.auth.getUser();
 		const mustChangePassword = signedInUser?.user_metadata?.must_change_password === true;
 
-		router.replace(mustChangePassword ? "/change-password?first=1" : "/select-department");
+		router.replace(mustChangePassword ? "/change-password?first=1" : getPostLoginDestination());
 		router.refresh();
 	}
 
