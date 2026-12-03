@@ -208,6 +208,9 @@ export default async function DailyCheckPage({
   }
 
   const currentMember = await getCurrentMember(supabase);
+  if (!apparatus || !currentMember || apparatus.department_id !== currentMember.departmentId) {
+    redirect("/apparatus");
+  }
 
   let inspectorName = "Unknown Inspector";
   let currentMemberId: string | null = null;
