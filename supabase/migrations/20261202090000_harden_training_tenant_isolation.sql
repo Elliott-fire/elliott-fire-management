@@ -3,6 +3,12 @@
 -- Email addresses are not tenant identity; every operation must resolve an active
 -- member row linked to auth.uid() in the row's own department.
 
+-- Remove the legacy overload if an environment has not yet recorded the ISO-field migration.
+-- Keeping both signatures would leave an older email-authorized SECURITY DEFINER RPC callable.
+drop function if exists public.create_outside_training_submission(
+  uuid,text,uuid,date,numeric,boolean,text,uuid,boolean,text,text,text,uuid[]
+);
+
 create or replace function public.create_outside_training_submission(
   p_department_id uuid,
   p_title text,
@@ -257,3 +263,11 @@ drop policy if exists training_outside_submission_evidence_delete_by_department_
 create policy training_outside_submission_evidence_delete_by_department_admin
 on public.training_outside_submission_evidence for delete to authenticated
 using (public.member_has_app_permission(department_id, 'training_management'));
+
+-- Pin RPC execution to signed-in users only, regardless of prior function ACLs.
+revoke all on function public.create_outside_training_submission(
+  uuid,text,uuid,date,numeric,boolean,text,uuid,boolean,text,text,text,uuid[],text[],uuid,uuid,text
+) from public, anon;
+grant execute on function public.create_outside_training_submission(
+  uuid,text,uuid,date,numeric,boolean,text,uuid,boolean,text,text,text,uuid[],text[],uuid,uuid,text
+) to authenticated;
