@@ -87,10 +87,16 @@ export default function MobileApparatusCheck({
   memberLookupError,
 }: MobileApparatusCheckProps) {
   const router = useRouter();
-  // The compartment-level Pass controls were requested only for the eight newly onboarded Red Oak apparatus.
-  const hasRedOakCompartmentPass = departmentId === "82f50d14-216a-4dd1-80f4-58459dc97b97" && new Set(["120", "121", "130", "131", "135", "140", "145", "rofd ranger"]).has(apparatusName.trim().toLowerCase());
-  const isRedOakEmsAmbulance = departmentId === "82f50d14-216a-4dd1-80f4-58459dc97b97" && ["114", "115", "116", "117"].includes(apparatusName.trim());
-  const isRedOakApparatusDeficiencyWorkflow = departmentId === "82f50d14-216a-4dd1-80f4-58459dc97b97" && new Set(["120", "121", "130", "131", "135", "140", "142", "145", "rofd ranger"]).has(apparatusName.trim().toLowerCase());
+  // Match Red Oak units whether the database stores "135" or a display name such as "Engine 135".
+  const normalizedApparatusName = apparatusName.trim().toLowerCase().replace(/[^a-z0-9]/g, "");
+  const isRedOakUnit = (unitNames: string[]) => unitNames.some((unit) => {
+    const normalizedUnit = unit.replace(/[^a-z0-9]/g, "");
+    return normalizedApparatusName === normalizedUnit || /^\D*\d+$/.test(normalizedApparatusName) && normalizedApparatusName.endsWith(normalizedUnit);
+  });
+  const isRedOakDepartment = departmentId === "82f50d14-216a-4dd1-80f4-58459dc97b97";
+  const hasRedOakCompartmentPass = isRedOakDepartment && isRedOakUnit(["120", "121", "130", "131", "135", "140", "145", "rofd ranger"]);
+  const isRedOakEmsAmbulance = isRedOakDepartment && isRedOakUnit(["114", "115", "116", "117"]);
+  const isRedOakApparatusDeficiencyWorkflow = isRedOakDepartment && isRedOakUnit(["120", "121", "130", "131", "135", "140", "142", "145", "rofd ranger"]);
   const [progress, setProgress] = useState(new Map(initialProgress.map((row) => [row.checklistItemId, row.status])));
   const getItemStatusLabel = (status: ApparatusChecklistResultStatus | undefined) => status === "checked" ? "Pass" : status === "expired" ? "Expired" : status === "missing" ? "Missing" : status === "deficiency" ? "Deficiency" : status === "not_applicable" ? "N/A" : "Tap to Mark";
   const getNextEmsStatus = (status: ApparatusChecklistResultStatus | undefined): ApparatusChecklistResultStatus => !status || status === "missing" || status === "not_applicable" ? "checked" : status === "checked" ? "expired" : "missing";
