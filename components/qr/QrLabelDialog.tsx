@@ -35,9 +35,9 @@ function escapeHtml(value: string) {
 export default function QrLabelDialog({ title, subtitle, value, onClose }: Props) {
   const [dataUrl, setDataUrl] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [preset, setPreset] = useState<LabelPreset>("1.5");
-  const [customWidth, setCustomWidth] = useState("1.5");
-  const [customHeight, setCustomHeight] = useState("1.5");
+  const [preset, setPreset] = useState<LabelPreset>("1");
+  const [customWidth, setCustomWidth] = useState("1");
+  const [customHeight, setCustomHeight] = useState("2");
 
   const dimensions = useMemo(() => {
     if (preset !== "custom") {
@@ -96,10 +96,10 @@ export default function QrLabelDialog({ title, subtitle, value, onClose }: Props
     * { box-sizing: border-box; }
     html, body { width: ${width}in; height: ${height}in; margin: 0; padding: 0; }
     body { font-family: Arial, sans-serif; color: #111; background: #fff; }
-    .label { width: 100%; height: 100%; padding: 0.045in; display: flex; flex-direction: column; align-items: center; justify-content: space-around; overflow: hidden; text-align: center; }
-    .title { width: 100%; font-size: ${Math.max(7, Math.min(14, width * 9))}pt; font-weight: 700; line-height: 1.08; overflow-wrap: anywhere; }
-    .subtitle { width: 100%; font-size: ${Math.max(6, Math.min(10, width * 6))}pt; font-weight: 600; line-height: 1.05; overflow-wrap: anywhere; }
-    .qr { display: block; width: min(78%, ${Math.max(0.35, Math.min(width, height) * 0.78)}in); height: auto; max-height: 78%; object-fit: contain; image-rendering: pixelated; }
+    .label { width: 100%; height: 100%; padding: 0.025in; display: flex; flex-direction: column; align-items: center; justify-content: space-between; overflow: hidden; text-align: center; }
+    .title { width: 100%; font-size: ${Math.max(6, Math.min(10, width * 6))}pt; font-weight: 700; line-height: 1; overflow-wrap: anywhere; }
+    .subtitle { width: 100%; font-size: ${Math.max(5, Math.min(7, width * 4))}pt; font-weight: 600; line-height: 1; overflow-wrap: anywhere; }
+    .qr { display: block; width: min(94%, ${Math.max(0.35, Math.min(width, height) * 0.94)}in); height: auto; max-height: 88%; object-fit: contain; image-rendering: pixelated; }
     @media screen { body { margin: 0 auto; } }
   </style>
 </head>
@@ -178,7 +178,7 @@ export default function QrLabelDialog({ title, subtitle, value, onClose }: Props
               <p className="break-words text-sm font-bold">{title}</p>
               {subtitle?.trim() ? <p className="mt-0.5 break-words text-xs font-semibold">{subtitle}</p> : null}
             </div>
-            {dataUrl ? <img src={dataUrl} alt={`${title} QR code`} className="my-1 aspect-square max-h-[72%] max-w-[72%] object-contain" /> : <p className="text-xs text-neutral-500">Generating QR code...</p>}
+            {dataUrl ? <img src={dataUrl} alt={`${title} QR code`} className="my-1 aspect-square max-h-[88%] max-w-[88%] object-contain" /> : <p className="text-xs text-neutral-500">Generating QR code...</p>}
           </div>
         </div>
         {error ? <p className="mt-3 rounded-xl border border-red-400/25 bg-red-500/10 p-3 text-sm text-red-100">{error}</p> : null}
