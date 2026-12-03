@@ -26,7 +26,13 @@ using (
       )
   )
   or exists (
-    select 1 from public.auth_user_department_memberships audm
+    select 1
+    from public.auth_user_department_memberships audm
+    join public.members manager
+      on manager.id = audm.member_id
+     and manager.department_id = audm.department_id
+     and manager.auth_user_id = audm.auth_user_id
+     and manager.active is true
     where audm.auth_user_id = auth.uid()
       and audm.department_id = training_assignment_members.department_id
       and audm.can_manage_personnel is true
@@ -80,7 +86,13 @@ using (
       )
   )
   or exists (
-    select 1 from public.auth_user_department_memberships audm
+    select 1
+    from public.auth_user_department_memberships audm
+    join public.members manager
+      on manager.id = audm.member_id
+     and manager.department_id = audm.department_id
+     and manager.auth_user_id = audm.auth_user_id
+     and manager.active is true
     where audm.auth_user_id = auth.uid()
       and audm.department_id = training_outside_submissions.department_id
       and audm.can_manage_personnel is true
