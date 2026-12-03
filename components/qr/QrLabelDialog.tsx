@@ -58,8 +58,6 @@ export default function QrLabelDialog({ title, subtitle, value, onClose }: Props
 
   useEffect(() => {
     let active = true;
-    setDataUrl(null);
-    setError(null);
     QRCode.toDataURL(value, { errorCorrectionLevel: "H", margin: 2, width: 600 })
       .then((url) => {
         if (active) setDataUrl(url);
@@ -109,6 +107,7 @@ export default function QrLabelDialog({ title, subtitle, value, onClose }: Props
   <main class="label">
     <div class="title">${safeTitle}</div>
     ${safeSubtitle ? `<div class="subtitle">${safeSubtitle}</div>` : ""}
+    <!-- eslint-disable-next-line @next/next/no-img-element -->
     <img class="qr" src="${dataUrl}" alt="QR code">
   </main>
   <script>
