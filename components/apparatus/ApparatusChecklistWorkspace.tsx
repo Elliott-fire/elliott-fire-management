@@ -6,7 +6,7 @@ function shouldHideMarkAllPass(apparatusName: string) {
     .toLowerCase()
     .replace(/^(unit|engine|truck|tanker|rescue)\s*#?\s*/, "")
     .replace(/\s+/g, " ");
-  return new Set(["120", "121", "130", "131", "135", "140", "142", "145", "rofd ranger"]).has(normalizedName);
+  return new Set(["114", "115", "116", "117", "120", "121", "130", "131", "135", "140", "142", "145", "rofd ranger"]).has(normalizedName);
 }
 
 import Link from "next/link";
@@ -96,7 +96,7 @@ export default function ApparatusChecklistWorkspace({
 }: ApparatusChecklistWorkspaceProps) {
   const router = useRouter();
   // The compartment-level Pass controls were requested only for the eight newly onboarded Red Oak apparatus.
-  const hasRedOakCompartmentPass = departmentId === "82f50d14-216a-4dd1-80f4-58459dc97b97" && new Set(["120", "121", "130", "131", "135", "140", "145", "rofd ranger"]).has(apparatusName.trim().toLowerCase());
+  const hasRedOakCompartmentPass = departmentId === "82f50d14-216a-4dd1-80f4-58459dc97b97" && (new Set(["120", "121", "130", "131", "135", "140", "145", "rofd ranger"]).has(apparatusName.trim().toLowerCase()) || ["114", "115", "116", "117"].includes(apparatusName.trim()));
   const isRedOakEmsAmbulance = departmentId === "82f50d14-216a-4dd1-80f4-58459dc97b97" && ["114", "115", "116", "117"].includes(apparatusName.trim());
   const [progressState, setProgressState] = useState<ChecklistProgressStateRow[]>(progressRows);
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -121,11 +121,24 @@ export default function ApparatusChecklistWorkspace({
       groups.set(key, current);
     }
 
-    return Array.from(groups.entries()).map(([sectionName, sectionItems]) => ({
+    const orderedGroups = Array.from(groups.entries()).map(([sectionName, sectionItems]) => ({
       sectionName,
       items: sectionItems.sort((left, right) => left.displayOrder - right.displayOrder),
     }));
-  }, [items]);
+    if (!isRedOakEmsAmbulance) return orderedGroups;
+
+    return orderedGroups.flatMap((group) => {
+      if (!["Inside", "Jump Kit", "Outside"].includes(group.sectionName)) return [group];
+      const chunks: typeof orderedGroups = [];
+      for (let index = 0; index < group.items.length; index += 4) {
+        chunks.push({
+          sectionName: `${group.sectionName} compartment ${Math.floor(index / 4) + 1}`,
+          items: group.items.slice(index, index + 4),
+        });
+      }
+      return chunks;
+    });
+  }, [items, isRedOakEmsAmbulance]);
 
   const progress = useMemo(() => {
     return getChecklistProgress(
@@ -374,7 +387,7 @@ export default function ApparatusChecklistWorkspace({
           </div>
           {groupedItems.map((group) => (
           <section key={group.sectionName} className="rounded-2xl border border-neutral-800 bg-[#2E2E2E] p-5">
-            <div className="flex flex-wrap items-center justify-between gap-3"><h2 className="text-xl font-bold text-white">{group.sectionName}</h2>{hasRedOakCompartmentPass ? (<button type="button" disabled={savingItemId !== null || savingSectionName !== null || group.items.every((item) => item.itemLabel.trim().toLowerCase() === "generator log" || (!isSaturday && item.sectionName.trim().toLowerCase() === "saturday only"))} onClick={() => void markSectionPass(group.sectionName, group.items)} className="min-h-9 rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-3 py-1.5 text-xs font-bold uppercase tracking-wide text-emerald-100 disabled:cursor-not-allowed disabled:opacity-50">{savingSectionName === group.sectionName ? "Saving..." : group.items.filter((item) => item.itemLabel.trim().toLowerCase() !== "generator log" && (isSaturday || item.sectionName.trim().toLowerCase() !== "saturday only")).length > 0 && group.items.filter((item) => item.itemLabel.trim().toLowerCase() !== "generator log" && (isSaturday || item.sectionName.trim().toLowerCase() !== "saturday only")).every((item) => statusByItemId.get(item.id) === "checked") ? "Remove Pass" : "Pass Compartment"}</button>) : null}</div>
+            <div className="flex flex-wrap items-center justify-between gap-3">{!isRedOakEmsAmbulance ? <h2 className="text-xl font-bold text-white">{group.sectionName}</h2> : null}{hasRedOakCompartmentPass ? (<button type="button" disabled={savingItemId !== null || savingSectionName !== null || group.items.every((item) => item.itemLabel.trim().toLowerCase() === "generator log" || (!isSaturday && item.sectionName.trim().toLowerCase() === "saturday only"))} onClick={() => void markSectionPass(group.sectionName, group.items)} className="min-h-9 rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-3 py-1.5 text-xs font-bold uppercase tracking-wide text-emerald-100 disabled:cursor-not-allowed disabled:opacity-50">{savingSectionName === group.sectionName ? "Saving..." : group.items.filter((item) => item.itemLabel.trim().toLowerCase() !== "generator log" && (isSaturday || item.sectionName.trim().toLowerCase() !== "saturday only")).length > 0 && group.items.filter((item) => item.itemLabel.trim().toLowerCase() !== "generator log" && (isSaturday || item.sectionName.trim().toLowerCase() !== "saturday only")).every((item) => statusByItemId.get(item.id) === "checked") ? "Remove Pass" : isRedOakEmsAmbulance ? "Pass All Compartment" : "Pass Compartment"}</button>) : null}</div>
 
             <div className="mt-3 grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-3">
               {group.items.map((item) => {
