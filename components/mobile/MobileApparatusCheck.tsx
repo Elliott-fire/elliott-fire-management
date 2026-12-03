@@ -202,10 +202,6 @@ export default function MobileApparatusCheck({
     }
     setProgress((current) => new Map(current).set(item.id, status));
     setSavingItemId(null);
-    if (!isRedOakDepartment && status === "deficiency") {
-      setDeficiencyItem(item);
-      setIsDeficiencyOpen(true);
-    }
   }
 
   async function markSectionPass(sectionName: string, sectionItems: ChecklistItem[]) {
