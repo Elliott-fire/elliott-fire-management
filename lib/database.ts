@@ -33,13 +33,21 @@ async function getOpenDeficiencyStatusId(client: SupabaseClient = supabase) {
   return typeof openStatus?.id === "string" ? openStatus.id : null;
 }
 
-export async function getApparatus(client?: SupabaseClient) {
+export async function getApparatus(client?: SupabaseClient, departmentId?: string | null) {
+  if (typeof departmentId === "string" && departmentId.trim().length === 0) {
+    return [];
+  }
+
   const targetClient = client ?? supabase;
-  const { data, error } = await targetClient
+  let query = targetClient
     .from("apparatus")
     .select("*")
     .eq("lifecycle_status", "active")
     .order("name");
+
+  if (typeof departmentId === "string") {
+    query = query.eq("department_id", departmentId);
+  }
 
   if (error) {
     console.error("[getApparatus] apparatus query failed", {
