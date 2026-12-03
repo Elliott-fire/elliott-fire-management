@@ -150,7 +150,9 @@ function roundToTenths(value: number) {
 function getAverageCategoryCompletionPercent(factors: ReadinessFactor[], category: ReadinessFactorCategory) {
   const categoryFactors = factors.filter((factor) => factor.category === category);
   if (categoryFactors.length === 0) {
-    return 0;
+    // A category with no requirements for this member's role is neutral,
+    // not a zero-percent penalty against the overall readiness score.
+    return 100;
   }
 
   let weightedCompletionPercent = 0;
