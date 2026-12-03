@@ -113,7 +113,6 @@ export default function MobileApparatusCheck({
   const [isSaturday, setIsSaturday] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isDeficiencyOpen, setIsDeficiencyOpen] = useState(false);
-  const [reportedDeficiencyItemIds, setReportedDeficiencyItemIds] = useState<Set<string>>(() => new Set());
   const [deficiencyItem, setDeficiencyItem] = useState<ChecklistItem | null>(null);
   const [deficiencyDescription, setDeficiencyDescription] = useState("");
   const [deficiencyCategoryId, setDeficiencyCategoryId] = useState(categories[0]?.id ?? "");
