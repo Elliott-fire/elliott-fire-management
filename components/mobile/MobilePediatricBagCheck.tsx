@@ -30,6 +30,13 @@ const bagArtwork: Record<string, string> = {
   D: "/branding/images/Industrial%20Pediatric%20bag%20d%20EMS%20Emblem.png",
 };
 
+const drugBoxArtwork: Record<string, string> = {
+  "114": "/branding/images/Cinematic%20EMS%20Case%20114.png",
+  "115": "/branding/images/Futuristic%20Neon%20EMS%20Case%20115.png",
+  "116": "/branding/images/High-Tech%20Emergency%20Medical%20Case%20116.png",
+  "117": "/branding/images/Neon%20Green%20117%20Emergency%20Medical%20Case.png",
+};
+
 export default function MobilePediatricBagCheck({
   departmentId, currentMemberId, inspectorName, bags, availableMembers, drugBoxes,
 }: Props) {
@@ -258,16 +265,15 @@ export default function MobilePediatricBagCheck({
               ))}
               {drugBoxes.map((box) => (
                 <Link key={box.id} href={`/mobile/ems-drug-box/${box.id}`}
-                  className="overflow-hidden rounded-2xl border border-emerald-500/25 bg-[#151515] text-left active:scale-[0.99]">
-                  <div className="flex aspect-[4/3] items-center justify-center bg-[radial-gradient(circle_at_top,#174536,#080d0b)]">
-                    <div className="text-center">
-                      <p className="text-xs font-black uppercase tracking-[0.2em] text-emerald-200">Drug Box</p>
-                      <p className="mt-2 text-4xl font-black text-white">{box.squadNumber}</p>
-                    </div>
+                  aria-label={`Open drug box inspection for Squad ${box.squadNumber}`}
+                  className="group relative block overflow-hidden rounded-2xl border border-white/12 bg-[#151515] text-left active:scale-[0.99]">
+                  <div className="aspect-[4/3] w-full overflow-hidden bg-black">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={drugBoxArtwork[box.squadNumber]} alt={`Squad ${box.squadNumber} drug box`} className="h-full w-full object-cover" />
                   </div>
-                  <div className="p-3">
-                    <p className="text-base font-black">Squad {box.squadNumber}</p>
-                    <p className="mt-1 text-[10px] font-black uppercase tracking-[0.14em] text-emerald-300">Start Check →</p>
+                  <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 via-black/45 to-transparent px-3 pb-3 pt-10">
+                    <p className="text-2xl font-black leading-none text-white">{box.squadNumber}</p>
+                    <p className="mt-1 text-[10px] font-black tracking-wide text-white">START INSPECTION</p>
                   </div>
                 </Link>
               ))}
