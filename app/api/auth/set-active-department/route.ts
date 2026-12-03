@@ -18,16 +18,30 @@ function shouldUseSecureCookie(requestUrl: URL) {
 export async function POST(request: Request) {
   try {
     const requestUrl = new URL(request.url);
-    const supabase = await createSupabaseServerClient();
+    const origin = request.headers.get("origin");
 
+    // Reject cross-origin browser requests before changing tenant context.
+    if (origin) {
+      let originUrl: URL;
+      try {
+        originUrl = new URL(origin);
+      } catch {
+        return jsonResponse({ ok: false, error: "Invalid request origin." }, 403);
+      }
+
+      if (originUrl.origin !== requestUrl.origin) {
+        return jsonResponse({ ok: false, error: "Cross-origin department switching is not allowed." }, 403);
+      }
+    }
+
+    const supabase = await createSupabaseServerClient();
     const {
       data: { user },
+      error: authError,
     } = await supabase.auth.getUser();
 
     const authUserId = typeof user?.id === "string" ? user.id : "";
-    const email = user?.email?.trim() ?? "";
-
-    if (!authUserId && !email) {
+    if (authError || !authUserId) {
       return jsonResponse({ ok: false, error: "Not authenticated." }, 401);
     }
 
@@ -39,35 +53,27 @@ export async function POST(request: Request) {
       return jsonResponse({ ok: false, error: "A department is required." }, 400);
     }
 
-    // Resolve every department membership for this user. RLS on members already
-    // restricts this to the user's own rows; we additionally scope by identity.
-    let membershipQuery = supabase.from("members").select("department_id");
-
-    if (authUserId) {
-      membershipQuery = membershipQuery.eq("auth_user_id", authUserId);
-    } else {
-      membershipQuery = membershipQuery.eq("email", email);
-    }
-
-    const { data: membershipRows, error: membershipError } = await membershipQuery;
+    // Only an active member row tied to this authenticated user can select
+    // the department. Never authorize by a client-supplied id or email match.
+    const { data: membershipRows, error: membershipError } = await supabase
+      .from("members")
+      .select("department_id")
+      .eq("auth_user_id", authUserId)
+      .eq("active", true);
 
     if (membershipError) {
       return jsonResponse({ ok: false, error: "Unable to verify department membership." }, 400);
     }
 
-    const allowedDepartmentIds = new Set(
-      (membershipRows ?? [])
-        .map((row) => (typeof row?.department_id === "string" ? row.department_id : ""))
-        .filter((id) => id.length > 0),
+    const isAllowed = (membershipRows ?? []).some(
+      (row) => row?.department_id === requestedDepartmentId,
     );
 
-    // Never trust a browser-supplied department id — verify membership server-side.
-    if (!allowedDepartmentIds.has(requestedDepartmentId)) {
-      return jsonResponse({ ok: false, error: "You are not a member of that department." }, 403);
+    if (!isAllowed) {
+      return jsonResponse({ ok: false, error: "You are not an active member of that department." }, 403);
     }
 
     const response = jsonResponse({ ok: true, departmentId: requestedDepartmentId });
-
     response.cookies.set(activeDepartmentCookieName, requestedDepartmentId, {
       httpOnly: true,
       sameSite: "lax",
@@ -77,8 +83,7 @@ export async function POST(request: Request) {
     });
 
     return response;
-  } catch (error) {
-    const message = error instanceof Error ? error.message : "Unable to switch department.";
-    return jsonResponse({ ok: false, error: message }, 400);
+  } catch {
+    return jsonResponse({ ok: false, error: "Unable to switch department." }, 400);
   }
 }
