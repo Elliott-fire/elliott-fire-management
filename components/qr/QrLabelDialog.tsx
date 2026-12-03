@@ -72,147 +72,59 @@ export default function QrLabelDialog({ title, subtitle, value, onClose }: Props
     };
   }, [value]);
 
-  function wrapCanvasText(context: CanvasRenderingContext2D, text: string, maxWidth: number): string[] {
-    const words = text.trim().split(/\\s+/);
-    const lines: string[] = [];
-    let line = "";
-    for (const word of words) {
-      const candidate = line ? `${line} ${word}` : word;
-      if (line && context.measureText(candidate).width > maxWidth) {
-        lines.push(line);
-        line = word;
-      } else {
-        line = candidate;
-      }
-    }
-    if (line) lines.push(line);
-    return lines;
-  }
-
-  function createLabelPdf(imageData: ImageData, widthInches: number, heightInches: number): Blob {
-    const { width: pixelWidth, height: pixelHeight, data } = imageData;
-    const rgb = new Uint8Array(pixelWidth * pixelHeight * 3);
-    for (let source = 0, target = 0; source < data.length; source += 4) {
-      rgb[target++] = data[source];
-      rgb[target++] = data[source + 1];
-      rgb[target++] = data[source + 2];
-    }
-
-    const pageWidth = widthInches * 72;
-    const pageHeight = heightInches * 72;
-    const content = `q\\n${pageWidth} 0 0 ${pageHeight} 0 0 cm\\n/Im0 Do\\nQ\\n`;
-    const encoder = new TextEncoder();
-    const objects: Uint8Array[] = [];
-    const stream = (header: string, bytes: Uint8Array) => {
-      const prefix = encoder.encode(`${header}\\nstream\\n`);
-      const suffix = encoder.encode("\\nendstream");
-      const combined = new Uint8Array(prefix.length + bytes.length + suffix.length);
-      combined.set(prefix, 0);
-      combined.set(bytes, prefix.length);
-      combined.set(suffix, prefix.length + bytes.length);
-      return combined;
-    };
-    objects.push(encoder.encode("<< /Type /Catalog /Pages 2 0 R >>"));
-    objects.push(encoder.encode("<< /Type /Pages /Kids [3 0 R] /Count 1 >>"));
-    objects.push(encoder.encode(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pageWidth} ${pageHeight}] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>`));
-    objects.push(stream(`<< /Type /XObject /Subtype /Image /Width ${pixelWidth} /Height ${pixelHeight} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Length ${rgb.length} >>`, rgb));
-    const contentBytes = encoder.encode(content);
-    objects.push(stream(`<< /Length ${contentBytes.length} >>`, contentBytes));
-
-    const chunks: Uint8Array[] = [encoder.encode("%PDF-1.4\\n% RedlineHQ\\n")];
-    const offsets = [0];
-    let length = chunks[0].length;
-    objects.forEach((object, index) => {
-      offsets.push(length);
-      const chunk = new Uint8Array(encoder.encode(`${index + 1} 0 obj\\n`).length + object.length + encoder.encode("\\nendobj\\n").length);
-      const head = encoder.encode(`${index + 1} 0 obj\\n`);
-      const tail = encoder.encode("\\nendobj\\n");
-      chunk.set(head, 0);
-      chunk.set(object, head.length);
-      chunk.set(tail, head.length + object.length);
-      chunks.push(chunk);
-      length += chunk.length;
-    });
-    const xrefOffset = length;
-    let xref = `xref\\n0 ${objects.length + 1}\\n0000000000 65535 f \\n`;
-    for (let index = 1; index < offsets.length; index++) {
-      xref += `${String(offsets[index]).padStart(10, "0")} 00000 n \\n`;
-    }
-    xref += `trailer\\n<< /Size ${objects.length + 1} /Root 1 0 R >>\\nstartxref\\n${xrefOffset}\\n%%EOF`;
-    chunks.push(encoder.encode(xref));
-    return new Blob(chunks.map((chunk) => chunk.buffer.slice(chunk.byteOffset, chunk.byteOffset + chunk.byteLength) as ArrayBuffer), { type: "application/pdf" });
-  }
-
-  function renderLabelPdf(onReady: (blob: Blob) => void) {
-    if (!dataUrl || !dimensions.valid) return;
-    const dpi = 300;
-    const canvas = document.createElement("canvas");
-    canvas.width = Math.round(dimensions.width * dpi);
-    canvas.height = Math.round(dimensions.height * dpi);
-    const context = canvas.getContext("2d", { willReadFrequently: true });
-    if (!context) return;
-    context.fillStyle = "#fff";
-    context.fillRect(0, 0, canvas.width, canvas.height);
-    const qr = new Image();
-    qr.onload = () => {
-      context.fillStyle = "#111";
-      context.textAlign = "center";
-      context.textBaseline = "top";
-      const margin = Math.max(12, Math.round(0.045 * dpi));
-      const maxTextWidth = canvas.width - margin * 2;
-      const titleSize = Math.max(17, Math.min(29, Math.round(dimensions.width * 17)));
-      context.font = `700 ${titleSize}px Arial, sans-serif`;
-      let y = margin;
-      for (const line of wrapCanvasText(context, title, maxTextWidth)) {
-        context.fillText(line, canvas.width / 2, y, maxTextWidth);
-        y += titleSize + 2;
-      }
-      if (subtitle?.trim()) {
-        const subSize = Math.max(14, Math.round(titleSize * 0.8));
-        context.font = `600 ${subSize}px Arial, sans-serif`;
-        for (const line of wrapCanvasText(context, subtitle.trim(), maxTextWidth)) {
-          context.fillText(line, canvas.width / 2, y, maxTextWidth);
-          y += subSize + 2;
-        }
-      }
-      const qrSize = Math.min(
-        Math.round(Math.min(dimensions.width, dimensions.height) * dpi * 0.66),
-        canvas.width - margin * 2,
-        canvas.height - y - margin,
-      );
-      if (qrSize < Math.round(0.6 * dpi)) return;
-      context.imageSmoothingEnabled = false;
-      context.drawImage(qr, Math.round((canvas.width - qrSize) / 2), y + Math.max(0, Math.round((canvas.height - y - margin - qrSize) / 2)), qrSize, qrSize);
-      const pdf = createLabelPdf(context.getImageData(0, 0, canvas.width, canvas.height), dimensions.width, dimensions.height);
-      onReady(pdf);
-    };
-    qr.onerror = () => setError("Unable to prepare the QR label PDF.");
-    qr.src = dataUrl;
-  }
-
-  function downloadLabel() {
-    renderLabelPdf((blob) => {
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = `${title.replace(/[^a-z0-9]+/gi, "-").toLowerCase()}-${dimensions.width}x${dimensions.height}-label.pdf`;
-      link.click();
-      window.setTimeout(() => URL.revokeObjectURL(url), 30000);
-    });
-  }
-
   function printLabel() {
-    renderLabelPdf((blob) => {
-      const url = URL.createObjectURL(blob);
-      const printWindow = window.open(url, "_blank");
-      if (!printWindow) {
-        const link = document.createElement("a");
-        link.href = url;
-        link.download = `${title.replace(/[^a-z0-9]+/gi, "-").toLowerCase()}-${dimensions.width}x${dimensions.height}-label.pdf`;
-        link.click();
-      }
-      window.setTimeout(() => URL.revokeObjectURL(url), 60000);
+    if (!dataUrl || !dimensions.valid) return;
+
+    // Open the print window immediately from the click so browser popup blockers
+    // do not interrupt label printing.
+    const printWindow = window.open("", "_blank");
+    if (!printWindow) {
+      setError("Your browser blocked the print window. Allow pop-ups for Redline HQ, then try Print Label again.");
+      return;
+    }
+
+    const width = dimensions.width;
+    const height = dimensions.height;
+    const safeTitle = escapeHtml(title);
+    const safeSubtitle = escapeHtml(subtitle?.trim() ?? "");
+    const labelHtml = `<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>${safeTitle} QR Label</title>
+  <style>
+    @page { size: ${width}in ${height}in; margin: 0; }
+    * { box-sizing: border-box; }
+    html, body { width: ${width}in; height: ${height}in; margin: 0; padding: 0; }
+    body { font-family: Arial, sans-serif; color: #111; background: #fff; }
+    .label { width: 100%; height: 100%; padding: 0.045in; display: flex; flex-direction: column; align-items: center; justify-content: space-around; overflow: hidden; text-align: center; }
+    .title { width: 100%; font-size: ${Math.max(7, Math.min(14, width * 9))}pt; font-weight: 700; line-height: 1.08; overflow-wrap: anywhere; }
+    .subtitle { width: 100%; font-size: ${Math.max(6, Math.min(10, width * 6))}pt; font-weight: 600; line-height: 1.05; overflow-wrap: anywhere; }
+    .qr { display: block; width: min(78%, ${Math.max(0.35, Math.min(width, height) * 0.78)}in); height: auto; max-height: 78%; object-fit: contain; image-rendering: pixelated; }
+    @media screen { body { margin: 0 auto; } }
+  </style>
+</head>
+<body>
+  <main class="label">
+    <div class="title">${safeTitle}</div>
+    ${safeSubtitle ? `<div class="subtitle">${safeSubtitle}</div>` : ""}
+    <img class="qr" src="${dataUrl}" alt="QR code">
+  </main>
+  <script>
+    window.addEventListener("load", () => {
+      const image = document.querySelector(".qr");
+      const startPrint = () => setTimeout(() => window.print(), 250);
+      if (image.complete) startPrint();
+      else image.addEventListener("load", startPrint, { once: true });
     });
+  </script>
+</body>
+</html>`;
+
+    printWindow.document.open();
+    printWindow.document.write(labelHtml);
+    printWindow.document.close();
   }
 
   return (
