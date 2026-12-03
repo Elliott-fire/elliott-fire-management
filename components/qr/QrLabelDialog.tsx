@@ -185,8 +185,7 @@ export default function QrLabelDialog({ title, subtitle, value, onClose }: Props
         {error ? <p className="mt-3 rounded-xl border border-red-400/25 bg-red-500/10 p-3 text-sm text-red-100">{error}</p> : null}
         <p className="mt-3 break-all text-xs text-white/40">QR data: {value}</p>
         <div className="mt-5 flex gap-2">
-          {dataUrl ? <button type="button" onClick={downloadLabel} disabled={!dimensions.valid} className="flex min-h-12 flex-1 items-center justify-center rounded-xl border border-white/15 bg-white/5 px-3 text-sm font-black text-white disabled:opacity-40">Download PDF</button> : null}
-          <button type="button" onClick={printLabel} disabled={!dataUrl || !dimensions.valid} className="flex min-h-12 flex-1 items-center justify-center rounded-xl bg-red-600 px-3 text-sm font-black text-white disabled:bg-white/15 disabled:text-white/40">Print Label</button>
+          <button type="button" onClick={printLabel} disabled={!dataUrl || !dimensions.valid} className="flex min-h-12 w-full flex-1 items-center justify-center rounded-xl bg-red-600 px-3 text-sm font-black text-white disabled:bg-white/15 disabled:text-white/40">Print Label</button>
         </div>
       </section>
     </div>
