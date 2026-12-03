@@ -27,7 +27,7 @@ export default function MobileQrScanner({ onResolved, onFallback }: Props) {
         if (!active) return;
         scanner = new Html5Qrcode("mobile-qr-reader");
         scannerRef.current = scanner;
-        await scanner.start({ facingMode: "environment" }, { fps: 15, qrbox: { width: 280, height: 280 }, aspectRatio: 1 }, async (decodedText) => {
+        await scanner.start({ facingMode: "environment" }, { fps: 15, aspectRatio: 1, videoConstraints: { facingMode: { ideal: "environment" }, width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 30, max: 30 } } }, async (decodedText) => {
           if (!active || !scanner) return;
           setStatus("Code found. Loading field action...");
           try {
