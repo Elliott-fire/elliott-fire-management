@@ -218,6 +218,66 @@ export default function ApparatusChecklistWorkspace({
     setSavingSectionName(null);
   }
 
+  async function markAllPass() {
+    if (items.length === 0 || savingItemId !== null || savingSectionName !== null) return;
+    const applicableItems = items.filter((item) => item.itemLabel.trim().toLowerCase() !== "generator log" && (isSaturday || item.sectionName.trim().toLowerCase() !== "saturday only"));
+    if (applicableItems.length === 0) return;
+
+    setSaveError(null);
+    setSavingItemId("all");
+    const allAlreadyPass = applicableItems.every((item) => statusByItemId.get(item.id) === "checked");
+
+    if (allAlreadyPass) {
+      const itemIds = applicableItems.map((item) => item.id);
+      const { error } = await supabase
+        .from("apparatus_inspection_checklist_progress")
+        .delete()
+        .eq("department_id", departmentId)
+        .eq("apparatus_id", apparatusId)
+        .eq("member_id", currentMemberId)
+        .eq("status", "checked")
+        .in("checklist_item_id", itemIds);
+
+      if (error) {
+        setSaveError(error.message || "Unable to clear all Pass marks. Please try again.");
+      } else {
+        setProgressState((current) => current.filter((row) => !itemIds.includes(row.checklistItemId) || row.status !== "checked"));
+      }
+      setSavingItemId(null);
+      return;
+    }
+
+    const payload = applicableItems.map((item) => ({
+      department_id: departmentId,
+      apparatus_id: apparatusId,
+      member_id: currentMemberId,
+      checklist_item_id: item.id,
+      status: "checked" as const,
+      note: null,
+    }));
+    const { data, error } = await supabase
+      .from("apparatus_inspection_checklist_progress")
+      .upsert(payload, { onConflict: "department_id,apparatus_id,member_id,checklist_item_id" })
+      .select("checklist_item_id, status, note");
+
+    if (error) {
+      setSaveError(error.message || "Unable to mark all checklist items as Pass. Please try again.");
+    } else if (!data || data.length !== applicableItems.length) {
+      setSaveError("Not all applicable checklist items were saved. Please try again.");
+    } else {
+      const savedRows: ChecklistProgressStateRow[] = data.map((row) => ({
+        checklistItemId: row.checklist_item_id,
+        status: row.status as ApparatusChecklistResultStatus,
+        note: row.note,
+      }));
+      setProgressState((current) => {
+        const nextById = new Map(current.map((row) => [row.checklistItemId, row]));
+        for (const row of savedRows) nextById.set(row.checklistItemId, row);
+        return Array.from(nextById.values());
+      });
+    }
+    setSavingItemId(null);
+  }
 
   return (
     <div className="mx-auto max-w-7xl space-y-3 sm:space-y-5">
@@ -292,7 +352,14 @@ export default function ApparatusChecklistWorkspace({
       ) : (
         <>
           <div className="flex justify-end">
-
+            <button
+              type="button"
+              disabled={savingItemId !== null || savingSectionName !== null || items.length === 0}
+              onClick={markAllPass}
+              className="min-h-10 rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-4 py-2 text-xs font-bold uppercase tracking-wide text-emerald-100 transition hover:bg-emerald-500/20 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {statusByItemId.size > 0 && items.filter((item) => item.itemLabel.trim().toLowerCase() !== "generator log" && (isSaturday || item.sectionName.trim().toLowerCase() !== "saturday only")).every((item) => statusByItemId.get(item.id) === "checked") ? "Clear All Pass" : "Mark All Pass"}
+            </button>
           </div>
           {groupedItems.map((group) => (
           <section key={group.sectionName} className="rounded-2xl border border-neutral-800 bg-[#2E2E2E] p-5">
