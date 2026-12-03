@@ -51,6 +51,7 @@ export default function PediatricBagChecklistWorkspace({
   const [progressState, setProgressState] = useState<PediatricProgressRow[]>([]);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [savingItemId, setSavingItemId] = useState<string | null>(null);
+  const [savingSectionName, setSavingSectionName] = useState<string | null>(null);
   const [completing, setCompleting] = useState(false);
   const [completionMessage, setCompletionMessage] = useState<string | null>(null);
   const [sessionId, setSessionId] = useState<string | null>(null);
@@ -165,6 +166,35 @@ export default function PediatricBagChecklistWorkspace({
     setSavingItemId(null);
   }
 
+  async function markSectionPass(sectionName: string, sectionItems: PediatricTemplateItemRow[]) {
+    if (savingSectionName || savingItemId) return;
+    setSaveError(null);
+    setSavingSectionName(sectionName);
+    const allPass = sectionItems.length > 0 && sectionItems.every((item) => statusByItemId.get(item.id) === "checked");
+    if (allPass) {
+      const ids = sectionItems.map((item) => item.id);
+      const { error } = await supabase.from("pediatric_bag_checklist_progress")
+        .delete().eq("department_id", departmentId).eq("pediatric_bag_id", bagId)
+        .eq("member_id", currentMemberId).eq("status", "checked").in("checklist_item_id", ids);
+      if (error) setSaveError(error.message || "Unable to remove Pass marks from this section.");
+      else setProgressState((current) => current.filter((row) => !ids.includes(row.checklistItemId) || row.status !== "checked"));
+      setSavingSectionName(null);
+      return;
+    }
+    const results = await Promise.all(sectionItems.map((item) => supabase.from("pediatric_bag_checklist_progress").upsert({
+      department_id: departmentId, pediatric_bag_id: bagId, member_id: currentMemberId,
+      checklist_item_id: item.id, status: "checked", note: null,
+    }, { onConflict: "department_id,pediatric_bag_id,member_id,checklist_item_id" })));
+    const failed = results.find((result) => result.error);
+    if (failed?.error) setSaveError(failed.error.message || "Unable to mark this section as Pass.");
+    else setProgressState((current) => {
+      const next = new Map(current.map((row) => [row.checklistItemId, row]));
+      for (const item of sectionItems) next.set(item.id, { checklistItemId: item.id, status: "checked" });
+      return Array.from(next.values());
+    });
+    setSavingSectionName(null);
+  }
+
   // Each tap cycles PASS → EXPIRED → MISSING → PASS.
   function toggleItem(itemId: string) {
     const current = statusByItemId.get(itemId) ?? null;
@@ -276,7 +306,13 @@ export default function PediatricBagChecklistWorkspace({
 
       {groupedItems.map((group) => (
         <section key={group.sectionName} className="rounded-2xl border border-neutral-800 bg-[#2E2E2E] p-5">
-          <h2 className="text-xl font-bold text-white">{group.sectionName}</h2>
+          <div className="flex items-center justify-between gap-3">
+            <h2 className="text-xl font-bold text-white">{group.sectionName}</h2>
+            <button type="button" disabled={!!savingSectionName || !!savingItemId || group.items.length === 0} onClick={() => void markSectionPass(group.sectionName, group.items)}
+              className="min-h-9 rounded-lg border border-emerald-500/50 bg-emerald-950/30 px-3 py-1.5 text-xs font-bold uppercase tracking-wide text-emerald-200 disabled:opacity-50">
+              {savingSectionName === group.sectionName ? "Saving..." : group.items.every((item) => statusByItemId.get(item.id) === "checked") ? "Remove Pass" : "Mark All Pass"}
+            </button>
+          </div>
 
           <div className="mt-4 grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-3">
             {group.items.map((item) => {
@@ -293,7 +329,7 @@ export default function PediatricBagChecklistWorkspace({
                 <button
                   key={item.id}
                   type="button"
-                  disabled={isSaving}
+                  disabled={isSaving || !!savingSectionName}
                   aria-pressed={isPass || isExpired || isMissing}
                   aria-label={`${item.itemLabel}: ${stateLabel}. Tap to change status.`}
                   onClick={() => {
