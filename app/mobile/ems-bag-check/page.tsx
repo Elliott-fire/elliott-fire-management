@@ -3,6 +3,7 @@ import MobilePediatricBagCheck from "@/components/mobile/MobilePediatricBagCheck
 import { getCurrentMember } from "@/lib/current-member";
 import { createSupabaseServerClient } from "@/lib/supabase-server";
 import { getDepartmentMemberOptions, getPediatricBagChecklist, getPediatricBagExpirationWarnings, getPediatricBagsForDepartment } from "@/lib/pediatric-bags/data";
+import { getDrugBoxes } from "@/lib/drug-boxes/data";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -12,9 +13,10 @@ export default async function MobileEmsBagCheckPage() {
   const currentMember = await getCurrentMember(supabase);
   if (!currentMember?.departmentId) redirect("/login");
 
-  const [bagsResult, availableMembers] = await Promise.all([
+  const [bagsResult, availableMembers, drugBoxesResult] = await Promise.all([
     getPediatricBagsForDepartment(supabase, currentMember.departmentId),
     getDepartmentMemberOptions(supabase, currentMember.departmentId),
+    getDrugBoxes(supabase, currentMember.departmentId),
   ]);
   if (bagsResult.status !== "ok") {
     return (
@@ -38,5 +40,5 @@ export default async function MobileEmsBagCheckPage() {
   }));
 
   return <MobilePediatricBagCheck departmentId={currentMember.departmentId} currentMemberId={currentMember.id}
-    inspectorName={currentMember.name} bags={bags} availableMembers={availableMembers} />;
+    inspectorName={currentMember.name} bags={bags} availableMembers={availableMembers} drugBoxes={drugBoxesResult.status === "ok" ? drugBoxesResult.boxes : []} />;
 }
