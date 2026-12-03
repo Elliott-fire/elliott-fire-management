@@ -212,7 +212,7 @@ function getAverageFactorCompletionForCategory(
 ) {
   const categoryFactors = factors.filter((factor) => factor.category === category);
   if (categoryFactors.length === 0) {
-    return 0;
+    return 100;
   }
 
   const total = categoryFactors.reduce((sum, factor) => {
