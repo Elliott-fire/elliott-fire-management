@@ -592,9 +592,7 @@ export default function MobileApparatusCheck({
                                   ? "border-amber-400/60 bg-amber-500/20 text-amber-100"
                                   : currentStatus === "deficiency"
                                     ? "border-amber-400/60 bg-amber-500/20 text-amber-100"
-                                    : currentStatus === "missing"
-                                      ? "border-orange-400/60 bg-orange-500/20 text-orange-100"
-                                      : currentStatus === "not_applicable"
+                                    : currentStatus === "not_applicable"
                                       ? "border-sky-400/60 bg-sky-500/20 text-sky-100"
                                       : "border-white/15 bg-white/[0.04] text-white/75"
                           }`}
@@ -652,7 +650,7 @@ export default function MobileApparatusCheck({
           <div className="flex w-full gap-2 sm:ml-auto sm:w-auto">
             {isRedOakApparatusDeficiencyWorkflow ? <button type="button" onClick={() => { const next = unreportedDeficiencyItems[0]; setDeficiencyItem(next ?? null); setIsDeficiencyOpen(true); }} className="min-h-14 flex-1 rounded-xl border border-amber-400/40 bg-amber-500/10 px-3 text-xs font-black uppercase tracking-wide text-amber-100 sm:flex-none">{unreportedDeficiencyItems.length ? `Report Deficiency (${unreportedDeficiencyItems.length})` : "Report Deficiency"}</button> : null}
             <button type="button" disabled={!selectedResult || !requiredComplete || isSubmitting || (isRedOakApparatusDeficiencyWorkflow && (isLoadingReportedDeficiencies || unreportedDeficiencyItems.length > 0))} onClick={() => setIsConfirmOpen(true)} className="min-h-14 flex-1 rounded-xl bg-[#ef2b2d] px-5 text-sm font-black uppercase tracking-wide text-white disabled:cursor-not-allowed disabled:bg-white/15 disabled:text-white/40 sm:flex-none sm:min-w-64">
-              {isSubmitting ? "Submitting..." : "Complete Check"}
+              {isSubmitting ? "Submitting..." : isRedOakApparatusDeficiencyWorkflow && isLoadingReportedDeficiencies ? "Checking reports..." : "Complete Check"}
             </button>
           </div>
         </div>
