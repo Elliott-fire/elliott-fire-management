@@ -153,8 +153,8 @@ export default function MobileApparatusCheck({
         compartments.set(sectionName, orderedItems);
         continue;
       }
-      for (let index = 0; index < orderedItems.length; index += 4) {
-        compartments.set(`${sectionName} compartment ${Math.floor(index / 4) + 1}`, orderedItems.slice(index, index + 4));
+      for (let index = 0; index < orderedItems.length; index += 12) {
+        compartments.set(`${sectionName} compartment ${Math.floor(index / 12) + 1}`, orderedItems.slice(index, index + 12));
       }
     }
     return compartments;
