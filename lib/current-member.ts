@@ -13,10 +13,9 @@ export type CurrentMember = {
 type MemberRow = Record<string, unknown>;
 
 /**
- * Never guess which tenant context a multi-department account intended.
- * A saved department must match an active membership exactly. If the saved
- * cookie is stale for this authenticated user, automatic selection is safe
- * only when the user has exactly one active membership.
+ * Prefer the exact department saved for this authenticated user. If that
+ * selection is absent or stale, use a unique administrator membership as the
+ * account's default; never guess between multiple administrator memberships.
  */
 export function selectCurrentMemberRow(
   rows: MemberRow[],
@@ -34,8 +33,17 @@ export function selectCurrentMemberRow(
     }
   }
 
-  // A stale cookie from a previous login must not block a user who has
-  // exactly one active membership. Multiple memberships remain fail-closed.
+  // Prefer a unique administrator department when the browser has no valid
+  // selection (for example, after signing out of another department account).
+  const administratorRows = rows.filter(
+    (row) => typeof row.role === "string" && row.role.trim().toLowerCase() === "administrator",
+  );
+  if (administratorRows.length === 1) {
+    return administratorRows[0];
+  }
+
+  // A single membership is always unambiguous. Multiple admin memberships
+  // remain fail-closed rather than selecting the wrong tenant.
   return rows.length === 1 ? rows[0] : null;
 }
 
@@ -92,8 +100,8 @@ export async function getCurrentMember(
   const rows = (data as MemberRow[] | null) ?? [];
   const row = selectCurrentMemberRow(rows, activeDepartmentId);
 
-  // Ambiguous multi-department accounts and unauthorized selections remain
-  // fail-closed; only a single active membership can safely recover a stale cookie.
+  // Multiple administrator memberships remain fail-closed; the account's
+  // unique administrator department is the automatic default when available.
   if (!row) {
     return null;
   }
