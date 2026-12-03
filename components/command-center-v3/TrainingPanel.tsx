@@ -132,6 +132,10 @@ export default function TrainingPanel() {
     let isMounted = true;
 
     async function loadTrainingHours() {
+      // Clear prior-tenant totals immediately when the active department changes.
+      setFireTrainingHours(null);
+      setEmsTraining(null);
+
       if (!memberId || !departmentId) {
         if (isMounted) {
           setFireTrainingHours(null);
