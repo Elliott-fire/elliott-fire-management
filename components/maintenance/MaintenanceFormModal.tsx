@@ -236,12 +236,13 @@ export default function MaintenanceFormModal({
     }
 
     let isMounted = true;
-    setIsDepartmentResolved(false);
-    setDepartmentId(null);
-    setApparatusOptions([]);
-    setMemberOptions([]);
 
     async function loadDepartmentId() {
+      setIsDepartmentResolved(false);
+      setDepartmentId(null);
+      setApparatusOptions([]);
+      setMemberOptions([]);
+      setServiceSpecifications(null);
       const {
         data: { user },
       } = await supabase.auth.getUser();
@@ -481,11 +482,10 @@ export default function MaintenanceFormModal({
     return () => {
       isMounted = false;
     };
-  }, [isOpen, departmentId, isDepartmentResolved, mode, initialRecord, defaultDeficiencyId, defaultApparatusId]);
+  }, [isOpen, departmentId, isDepartmentResolved, mode, initialRecord, defaultDeficiencyId, defaultApparatusId, lockApparatusSelection]);
 
   useEffect(() => {
-    if (!isOpen || !formState.apparatusId) {
-      setServiceSpecifications(null);
+    if (!isOpen || !formState.apparatusId || !departmentId) {
       return;
     }
 
