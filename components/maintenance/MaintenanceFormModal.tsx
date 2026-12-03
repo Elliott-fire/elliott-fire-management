@@ -248,6 +248,9 @@ export default function MaintenanceFormModal({
       } = await supabase.auth.getUser();
 
       if (!user) {
+        if (isMounted) {
+          setErrorMessage("Your session could not be verified. Please sign in again.");
+        }
         return;
       }
 
