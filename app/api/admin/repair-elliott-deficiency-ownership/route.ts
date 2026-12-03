@@ -11,42 +11,24 @@ const ELLIOTT_FIRE_DEPARTMENT_ID = "339028ba-a3d9-4f16-9ee4-80be662fb9ee";
 // One-time, tightly scoped repair for the four existing orphaned records.
 // The linked asset IDs and owning department were verified against Production.
 const REPAIRS = [
-  {
-    id: "DEF-2026-0127",
-    assetTable: "rope_items",
-    assetId: "cbb342ea-b93b-4322-83e1-65225789e02e",
-    assetColumn: "rope_item_id",
-  },
-  {
-    id: "DEF-2026-0131",
-    assetTable: "fire_extinguishers",
-    assetId: "9130305d-f729-4b0f-8217-f9789aeb0a6f",
-    assetColumn: "fire_extinguisher_id",
-  },
-  {
-    id: "DEF-2026-0133",
-    assetTable: "misc_fire_equipment",
-    assetId: "5009e6f6-5ba5-4b6d-bd6b-bf44a4b1a443",
-    assetColumn: "misc_fire_equipment_id",
-  },
-  {
-    id: "DEF-2026-0155",
-    assetTable: "rope_items",
-    assetId: "1bc1c2ff-539c-4226-8020-08ba427c8fdd",
-    assetColumn: "rope_item_id",
-  },
+  { id: "DEF-2026-0127", assetTable: "rope_items", assetId: "cbb342ea-b93b-4322-83e1-65225789e02e", assetColumn: "rope_item_id" },
+  { id: "DEF-2026-0131", assetTable: "fire_extinguishers", assetId: "9130305d-f729-4b0f-8217-f9789aeb0a6f", assetColumn: "fire_extinguisher_id" },
+  { id: "DEF-2026-0133", assetTable: "misc_fire_equipment", assetId: "5009e6f6-5ba5-4b6d-bd6b-bf44a4b1a443", assetColumn: "misc_fire_equipment_id" },
+  { id: "DEF-2026-0155", assetTable: "rope_items", assetId: "1bc1c2ff-539c-4226-8020-08ba427c8fdd", assetColumn: "rope_item_id" },
 ] as const;
 
-export async function POST() {
+export async function POST(request: Request) {
   try {
+    // Require a same-origin browser request to prevent cross-site form submission.
+    const origin = request.headers.get("origin");
+    if (!origin || new URL(origin).origin !== new URL(request.url).origin) {
+      return NextResponse.json({ ok: false, error: "Forbidden" }, { status: 403 });
+    }
+
     const sessionClient = await createSupabaseServerClient();
     const member = await getCurrentMember(sessionClient);
 
-    if (
-      !member ||
-      member.role !== "administrator" ||
-      member.departmentId !== ELLIOTT_FIRE_DEPARTMENT_ID
-    ) {
+    if (!member || member.role !== "administrator" || member.departmentId !== ELLIOTT_FIRE_DEPARTMENT_ID) {
       return NextResponse.json({ ok: false, error: "Forbidden" }, { status: 403 });
     }
 
@@ -58,9 +40,7 @@ export async function POST() {
       .eq("active", true)
       .maybeSingle();
 
-    if (!activeMember) {
-      return NextResponse.json({ ok: false, error: "Forbidden" }, { status: 403 });
-    }
+    if (!activeMember) return NextResponse.json({ ok: false, error: "Forbidden" }, { status: 403 });
 
     const admin = createSupabaseAdminClient();
 
@@ -77,10 +57,7 @@ export async function POST() {
       }
 
       const linkedAssetId = deficiency[repair.assetColumn];
-      if (
-        (deficiency.department_id !== null && deficiency.department_id !== ELLIOTT_FIRE_DEPARTMENT_ID) ||
-        linkedAssetId !== repair.assetId
-      ) {
+      if ((deficiency.department_id !== null && deficiency.department_id !== ELLIOTT_FIRE_DEPARTMENT_ID) || linkedAssetId !== repair.assetId) {
         return NextResponse.json({ ok: false, error: `Ownership verification failed for ${repair.id}; no changes made.` }, { status: 409 });
       }
 
