@@ -187,6 +187,7 @@ export default function MaintenanceFormModal({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [departmentId, setDepartmentId] = useState<string | null>(null);
+  const [isDepartmentResolved, setIsDepartmentResolved] = useState(false);
   const [apparatusOptions, setApparatusOptions] = useState<SelectOption[]>([]);
   const [memberOptions, setMemberOptions] = useState<SelectOption[]>([]);
   const [serviceSpecifications, setServiceSpecifications] = useState<ServiceSpecificationReference | null>(null);
@@ -235,6 +236,10 @@ export default function MaintenanceFormModal({
     }
 
     let isMounted = true;
+    setIsDepartmentResolved(false);
+    setDepartmentId(null);
+    setApparatusOptions([]);
+    setMemberOptions([]);
 
     async function loadDepartmentId() {
       const {
@@ -253,7 +258,11 @@ export default function MaintenanceFormModal({
         member?: { department_id?: string | null } | null;
       } | null;
 
-      if (!isMounted || !result?.ok) {
+      if (!isMounted) {
+        return;
+      }
+      if (!result?.ok) {
+        setErrorMessage("Unable to determine your active department. Close and reopen this form.");
         return;
       }
 
@@ -262,6 +271,7 @@ export default function MaintenanceFormModal({
 
       if (nextDepartmentId) {
         setDepartmentId(nextDepartmentId);
+        setIsDepartmentResolved(true);
       } else {
         setDepartmentId(null);
         setApparatusOptions([]);
@@ -278,7 +288,7 @@ export default function MaintenanceFormModal({
   }, [isOpen]);
 
   useEffect(() => {
-    if (!isOpen || !departmentId) {
+    if (!isOpen || !isDepartmentResolved || !departmentId) {
       return;
     }
 
@@ -471,7 +481,7 @@ export default function MaintenanceFormModal({
     return () => {
       isMounted = false;
     };
-  }, [isOpen, departmentId, mode, initialRecord, defaultDeficiencyId, defaultApparatusId]);
+  }, [isOpen, departmentId, isDepartmentResolved, mode, initialRecord, defaultDeficiencyId, defaultApparatusId]);
 
   useEffect(() => {
     if (!isOpen || !formState.apparatusId) {
