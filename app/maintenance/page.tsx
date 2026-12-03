@@ -135,10 +135,44 @@ function MaintenancePageContent() {
   async function loadRecords() {
     setIsLoading(true);
     setErrorMessage(null);
+    setRecords([]);
+    setApparatusOptions([]);
+    setApparatusNameById({});
+    setMemberNameById({});
+
+    let departmentId = "";
+    try {
+      const response = await fetch("/api/auth/current-member", { cache: "no-store" });
+      const payload = await response.json() as {
+        ok?: boolean;
+        member?: { department_id?: unknown };
+        department?: { id?: unknown } | null;
+      };
+      departmentId =
+        typeof payload.member?.department_id === "string"
+          ? payload.member.department_id
+          : typeof payload.department?.id === "string"
+            ? payload.department.id
+            : "";
+      if (!response.ok || payload.ok !== true || !departmentId) {
+        throw new Error("Your active department could not be verified. Please refresh or sign in again.");
+      }
+    } catch (error) {
+      setErrorMessage(
+        error instanceof Error
+          ? error.message
+          : "Your active department could not be verified. Please refresh or sign in again."
+      );
+      setIsLoading(false);
+      return;
+    }
 
     const [activeApparatusOptions, membersResult] = await Promise.all([
-      getActiveApparatusOptions(),
-      supabase.from("members").select("id, first_name, last_name"),
+      getActiveApparatusOptions({ departmentId }),
+      supabase
+        .from("members")
+        .select("id, first_name, last_name")
+        .eq("department_id", departmentId),
     ]);
 
     const normalizedApparatus = activeApparatusOptions.map((row) => ({
@@ -170,6 +204,7 @@ function MaintenancePageContent() {
     const recordsResult = await supabase
       .from("maintenance_records")
       .select("id, maintenance_number, apparatus_id, deficiency_id, maintenance_type, completed_by, external_provider_name, service_date, description, notes, cost")
+      .eq("department_id", departmentId)
       .order("service_date", { ascending: false });
 
     const normalizedRecords = (recordsResult.data ?? []).map((row) => {
