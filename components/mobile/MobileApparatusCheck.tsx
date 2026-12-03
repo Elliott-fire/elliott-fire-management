@@ -6,7 +6,7 @@ function shouldHideMarkAllPass(apparatusName: string) {
     .toLowerCase()
     .replace(/^(unit|engine|truck|tanker|rescue)\s*#?\s*/, "")
     .replace(/\s+/g, " ");
-  return new Set(["120", "121", "130", "131", "135", "140", "142", "145", "rofd ranger"]).has(normalizedName);
+  return new Set(["114", "115", "116", "117", "120", "121", "130", "131", "135", "140", "142", "145", "rofd ranger"]).has(normalizedName);
 }
 
 import Link from "next/link";
@@ -103,7 +103,7 @@ export default function MobileApparatusCheck({
     return normalizedApparatusName === normalizedUnit || /^\D*\d+$/.test(normalizedApparatusName) && normalizedApparatusName.endsWith(normalizedUnit);
   });
   const isRedOakDepartment = departmentId === "82f50d14-216a-4dd1-80f4-58459dc97b97";
-  const hasRedOakCompartmentPass = isRedOakDepartment && isRedOakUnit(["120", "121", "130", "131", "135", "140", "145", "rofd ranger"]);
+  const hasRedOakCompartmentPass = isRedOakDepartment && isRedOakUnit(["114", "115", "116", "117", "120", "121", "130", "131", "135", "140", "145", "rofd ranger"]);
   const isRedOakEmsAmbulance = isRedOakDepartment && isRedOakUnit(["114", "115", "116", "117"]);
   const isRedOakApparatusDeficiencyWorkflow = isRedOakDepartment && isRedOakUnit(["120", "121", "130", "131", "135", "140", "142", "145", "rofd ranger"]);
   const [progress, setProgress] = useState(new Map(initialProgress.map((row) => [row.checklistItemId, row.status])));
@@ -137,12 +137,28 @@ export default function MobileApparatusCheck({
     availableIds: participantIds(availableHelpers),
   });
 
-  const groupedItems = checklistItems.reduce<Map<string, ChecklistItem[]>>((groups, item) => {
-    const section = groups.get(item.sectionName || "General") ?? [];
-    section.push(item);
-    groups.set(item.sectionName || "General", section);
-    return groups;
-  }, new Map());
+  const groupedItems = (() => {
+    const groups = checklistItems.reduce<Map<string, ChecklistItem[]>>((result, item) => {
+      const section = result.get(item.sectionName || "General") ?? [];
+      section.push(item);
+      result.set(item.sectionName || "General", section);
+      return result;
+    }, new Map());
+    if (!isRedOakEmsAmbulance) return groups;
+
+    const compartments = new Map<string, ChecklistItem[]>();
+    for (const [sectionName, sectionItems] of groups) {
+      const orderedItems = sectionItems.sort((left, right) => left.displayOrder - right.displayOrder);
+      if (!["Inside", "Jump Kit", "Outside"].includes(sectionName)) {
+        compartments.set(sectionName, orderedItems);
+        continue;
+      }
+      for (let index = 0; index < orderedItems.length; index += 4) {
+        compartments.set(`${sectionName} compartment ${Math.floor(index / 4) + 1}`, orderedItems.slice(index, index + 4));
+      }
+    }
+    return compartments;
+  })();
   const requiredItems = checklistItems.filter((item) => item.isRequired || (isSaturday && item.sectionName.trim().toLowerCase() === "saturday only"));
   const completedRequired = requiredItems.filter((item) => progress.has(item.id)).length;
   const requiredComplete = !checklistRequired || (requiredItems.length > 0 && completedRequired === requiredItems.length);
@@ -526,7 +542,7 @@ export default function MobileApparatusCheck({
             ) : null}
           {Array.from(groupedItems.entries()).map(([section, items]) => (
             <section key={section} className="rounded-xl border border-white/10 bg-[#1b1b1b] p-2 sm:p-3">
-              <div className="flex items-center justify-between gap-2"><h2 className="text-base font-black sm:text-lg">{section}</h2>{hasRedOakCompartmentPass ? (<button type="button" disabled={savingItemId !== null || savingSectionName !== null || items.every((item) => item.itemLabel.trim().toLowerCase() === "generator log" || (!isSaturday && item.sectionName.trim().toLowerCase() === "saturday only"))} onClick={() => void markSectionPass(section, items)} className="min-h-10 shrink-0 rounded-lg border border-emerald-400/40 bg-emerald-500/10 px-3 text-[10px] font-black uppercase tracking-wide text-emerald-100 disabled:opacity-50">{savingSectionName === section ? "Saving..." : items.filter((item) => item.itemLabel.trim().toLowerCase() !== "generator log" && (isSaturday || item.sectionName.trim().toLowerCase() !== "saturday only")).length > 0 && items.filter((item) => item.itemLabel.trim().toLowerCase() !== "generator log" && (isSaturday || item.sectionName.trim().toLowerCase() !== "saturday only")).every((item) => progress.get(item.id) === "checked") ? "Remove Pass" : "Pass Compartment"}</button>) : null}</div>
+              <div className="flex items-center justify-between gap-2">{!isRedOakEmsAmbulance ? <h2 className="text-base font-black sm:text-lg">{section}</h2> : null}{hasRedOakCompartmentPass ? (<button type="button" disabled={savingItemId !== null || savingSectionName !== null || items.every((item) => item.itemLabel.trim().toLowerCase() === "generator log" || (!isSaturday && item.sectionName.trim().toLowerCase() === "saturday only"))} onClick={() => void markSectionPass(section, items)} className="min-h-10 shrink-0 rounded-lg border border-emerald-400/40 bg-emerald-500/10 px-3 text-[10px] font-black uppercase tracking-wide text-emerald-100 disabled:opacity-50">{savingSectionName === section ? "Saving..." : items.filter((item) => item.itemLabel.trim().toLowerCase() !== "generator log" && (isSaturday || item.sectionName.trim().toLowerCase() !== "saturday only")).length > 0 && items.filter((item) => item.itemLabel.trim().toLowerCase() !== "generator log" && (isSaturday || item.sectionName.trim().toLowerCase() !== "saturday only")).every((item) => progress.get(item.id) === "checked") ? "Remove Pass" : isRedOakEmsAmbulance ? "Pass All Compartment" : "Pass Compartment"}</button>) : null}</div>
               <div className="mt-2 grid grid-cols-2 gap-2 lg:grid-cols-3">
                 {items.sort((left, right) => left.displayOrder - right.displayOrder).map((item) => {
                   const saturdayOnly = item.sectionName.trim().toLowerCase() === "saturday only";
