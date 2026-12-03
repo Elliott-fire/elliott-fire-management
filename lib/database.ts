@@ -49,6 +49,8 @@ export async function getApparatus(client?: SupabaseClient, departmentId?: strin
     query = query.eq("department_id", departmentId);
   }
 
+  const { data, error } = await query;
+
   if (error) {
     console.error("[getApparatus] apparatus query failed", {
       code: error.code,
