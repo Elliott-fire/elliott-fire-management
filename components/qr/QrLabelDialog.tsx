@@ -35,8 +35,8 @@ function escapeHtml(value: string) {
 export default function QrLabelDialog({ title, subtitle, value, onClose }: Props) {
   const [dataUrl, setDataUrl] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [preset, setPreset] = useState<LabelPreset>("2");
-  const [customWidth, setCustomWidth] = useState("2");
+  const [preset, setPreset] = useState<LabelPreset>("1");
+  const [customWidth, setCustomWidth] = useState("1");
   const [customHeight, setCustomHeight] = useState("2");
 
   const dimensions = useMemo(() => {
