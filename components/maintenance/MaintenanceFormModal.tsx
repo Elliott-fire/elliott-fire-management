@@ -187,6 +187,7 @@ export default function MaintenanceFormModal({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [departmentId, setDepartmentId] = useState<string | null>(null);
+  const [isDepartmentResolved, setIsDepartmentResolved] = useState(false);
   const [apparatusOptions, setApparatusOptions] = useState<SelectOption[]>([]);
   const [memberOptions, setMemberOptions] = useState<SelectOption[]>([]);
   const [serviceSpecifications, setServiceSpecifications] = useState<ServiceSpecificationReference | null>(null);
@@ -230,18 +231,26 @@ export default function MaintenanceFormModal({
   }, [apparatusOptions, formState.apparatusId]);
 
   useEffect(() => {
-    if (!isOpen || departmentId) {
+    if (!isOpen) {
       return;
     }
 
     let isMounted = true;
 
     async function loadDepartmentId() {
+      setIsDepartmentResolved(false);
+      setDepartmentId(null);
+      setApparatusOptions([]);
+      setMemberOptions([]);
+      setServiceSpecifications(null);
       const {
         data: { user },
       } = await supabase.auth.getUser();
 
       if (!user) {
+        if (isMounted) {
+          setErrorMessage("Your session could not be verified. Please sign in again.");
+        }
         return;
       }
 
@@ -253,7 +262,11 @@ export default function MaintenanceFormModal({
         member?: { department_id?: string | null } | null;
       } | null;
 
-      if (!isMounted || !result?.ok) {
+      if (!isMounted) {
+        return;
+      }
+      if (!result?.ok) {
+        setErrorMessage("Unable to determine your active department. Close and reopen this form.");
         return;
       }
 
@@ -262,6 +275,12 @@ export default function MaintenanceFormModal({
 
       if (nextDepartmentId) {
         setDepartmentId(nextDepartmentId);
+        setIsDepartmentResolved(true);
+      } else {
+        setDepartmentId(null);
+        setApparatusOptions([]);
+        setMemberOptions([]);
+        setErrorMessage("Unable to determine your active department. Close and reopen this form.");
       }
     }
 
@@ -270,10 +289,10 @@ export default function MaintenanceFormModal({
     return () => {
       isMounted = false;
     };
-  }, [isOpen, departmentId]);
+  }, [isOpen]);
 
   useEffect(() => {
-    if (!isOpen) {
+    if (!isOpen || !isDepartmentResolved || !departmentId) {
       return;
     }
 
@@ -284,8 +303,8 @@ export default function MaintenanceFormModal({
       setErrorMessage(null);
 
       const [activeApparatusOptions, membersResult] = await Promise.all([
-        getActiveApparatusOptions(),
-        supabase.from("members").select("id, first_name, last_name"),
+        getActiveApparatusOptions({ departmentId }),
+        supabase.from("members").select("id, first_name, last_name").eq("department_id", departmentId),
       ]);
 
       if (!isMounted) {
@@ -331,6 +350,7 @@ export default function MaintenanceFormModal({
             .from("apparatus")
             .select("id, name")
             .eq("id", boundApparatusId)
+            .eq("department_id", departmentId)
             .maybeSingle();
 
           if (defaultApparatusData) {
@@ -412,6 +432,7 @@ export default function MaintenanceFormModal({
             .from("deficiencies")
             .select("id, apparatus_id, description")
             .eq("id", defaultDeficiencyId)
+            .eq("department_id", departmentId)
             .maybeSingle();
 
           const record = (deficiencyData ?? {}) as Record<string, unknown>;
@@ -464,11 +485,10 @@ export default function MaintenanceFormModal({
     return () => {
       isMounted = false;
     };
-  }, [isOpen, mode, initialRecord, defaultDeficiencyId, defaultApparatusId]);
+  }, [isOpen, departmentId, isDepartmentResolved, mode, initialRecord, defaultDeficiencyId, defaultApparatusId, lockApparatusSelection]);
 
   useEffect(() => {
-    if (!isOpen || !formState.apparatusId) {
-      setServiceSpecifications(null);
+    if (!isOpen || !formState.apparatusId || !departmentId) {
       return;
     }
 
@@ -479,6 +499,7 @@ export default function MaintenanceFormModal({
         .from("apparatus")
         .select("oil_type, oil_capacity, oil_filter_part_number, fuel_filter_part_number, air_filter_part_number, hydraulic_fluid, transmission_fluid, coolant_type, pump_oil, generator_oil, belt_numbers, battery_type, tire_size, other_common_parts")
         .eq("id", formState.apparatusId)
+        .eq("department_id", departmentId ?? "")
         .maybeSingle();
 
       if (!isMounted) {
@@ -522,7 +543,7 @@ export default function MaintenanceFormModal({
     return () => {
       isMounted = false;
     };
-  }, [isOpen, formState.apparatusId]);
+  }, [isOpen, formState.apparatusId, departmentId]);
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
