@@ -232,6 +232,14 @@ export default function MyReadinessPanel() {
     let isMounted = true;
 
     async function loadMyReadinessData() {
+      // Never leave the previous department's readiness visible while the newly
+      // selected department is loading or cannot be resolved.
+      setIsLoading(true);
+      setLoadError(null);
+      setReadinessScore(null);
+      setAssignedDeficiencies([]);
+      setPersonalAssignmentStartedAtByDeficiencyId(new Map());
+
       if (!memberId || !departmentId) {
         if (isMounted) {
           setReadinessScore(null);
@@ -335,6 +343,7 @@ export default function MyReadinessPanel() {
           .select(
             "id, deficiency_number, description, assigned_to, created_at, reported_at, status_info:deficiency_statuses!fk_deficiencies_status(name, active), priority_info:deficiency_priorities!fk_deficiencies_priority(name)",
           )
+          .eq("department_id", departmentId)
           .eq("assigned_to", memberId),
       ]);
 
