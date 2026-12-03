@@ -71,7 +71,10 @@ export default async function ApparatusPage() {
         .maybeSingle()
     : { data: null };
 
-  const apparatusData = await getApparatus(supabase);
+  // Never load the global apparatus list into a department page.
+  const apparatusData = currentMember?.departmentId
+    ? await getApparatus(supabase, currentMember.departmentId)
+    : [];
   const apparatusIds = apparatusData.map((unit) => String(unit.id));
   const openDeficiencyCountByApparatusId = await getOpenDeficiencyCountsByApparatusIds(apparatusIds, supabase);
   const readinessRows = await getApparatusReadinessList(currentMember?.departmentId ?? null, supabase);
