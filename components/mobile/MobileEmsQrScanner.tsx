@@ -68,6 +68,11 @@ export default function MobileEmsQrScanner({ onResolved, onFallback, onFinish, s
           },
           () => undefined,
         );
+        scannerStarted = true;
+        if (!active) {
+          await stopScanner();
+          return;
+        }
         if (active) {
           const reader = document.getElementById("ems-supply-qr-reader");
           if (reader && previewRef.current) {
