@@ -9,12 +9,22 @@ test("selects the exact department stored in the active-department cookie", () =
   assert.equal(selectCurrentMemberRow([elliott, redOak], "dept-red-oak"), redOak);
 });
 
-test("does not fall back to another department for a stale or unauthorized cookie", () => {
-  assert.equal(selectCurrentMemberRow([elliott, redOak], "dept-lewis"), null);
+test("uses the unique administrator department when a stale cookie is present", () => {
+  const firefighter = { id: "member-cedar", department_id: "dept-cedar", role: "Firefighter" };
+  const administrator = { ...elliott, role: "Administrator" };
+  assert.equal(selectCurrentMemberRow([firefighter, administrator], "dept-lewis"), administrator);
 });
 
-test("does not guess a department for a multi-department account with no selection", () => {
-  assert.equal(selectCurrentMemberRow([elliott, redOak], ""), null);
+test("uses the unique administrator department when there is no saved selection", () => {
+  const firefighter = { id: "member-cedar", department_id: "dept-cedar", role: "Firefighter" };
+  const administrator = { ...elliott, role: "Administrator" };
+  assert.equal(selectCurrentMemberRow([firefighter, administrator], ""), administrator);
+});
+
+test("does not guess between multiple administrator departments", () => {
+  const firstAdmin = { ...elliott, role: "Administrator" };
+  const secondAdmin = { ...redOak, role: "Administrator" };
+  assert.equal(selectCurrentMemberRow([firstAdmin, secondAdmin], "dept-lewis"), null);
 });
 
 test("automatically selects the only membership when there is no saved selection", () => {
@@ -25,7 +35,7 @@ test("recovers a single-department login when a previous account left a stale co
   assert.equal(selectCurrentMemberRow([redOak], "dept-elliott"), redOak);
 });
 
-test("does not recover a stale cookie by guessing between multiple memberships", () => {
+test("does not recover a stale cookie when multiple memberships have no unique administrator", () => {
   assert.equal(selectCurrentMemberRow([elliott, redOak], "dept-lewis"), null);
 });
 
