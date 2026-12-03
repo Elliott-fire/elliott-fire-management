@@ -67,7 +67,10 @@ export default async function ApparatusDetailPage({
   }
 
   const currentMember = await getCurrentMember(supabase);
-  const apparatusImageUrl = getApparatusImagePath(truck, currentMember?.departmentId);
+  if (!currentMember || truck.department_id !== currentMember.departmentId) {
+    notFound();
+  }
+  const apparatusImageUrl = getApparatusImagePath(truck, currentMember.departmentId);
   const readinessEvaluation = await calculateApparatusReadinessForApparatusId(truck.id);
   const readiness = readinessEvaluation?.readiness ?? null;
 
