@@ -1,5 +1,14 @@
 "use client";
 
+function shouldHideMarkAllPass(apparatusName: string) {
+  const normalizedName = apparatusName
+    .trim()
+    .toLowerCase()
+    .replace(/^(unit|engine|truck|tanker|rescue)\s*#?\s*/, "")
+    .replace(/\s+/g, " ");
+  return new Set(["120", "121", "130", "131", "135", "140", "142", "145", "rofd ranger"]).has(normalizedName);
+}
+
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -352,6 +361,7 @@ export default function ApparatusChecklistWorkspace({
       ) : (
         <>
           <div className="flex justify-end">
+            {!shouldHideMarkAllPass(apparatusName) ? (
             <button
               type="button"
               disabled={savingItemId !== null || savingSectionName !== null || items.length === 0}
@@ -360,6 +370,7 @@ export default function ApparatusChecklistWorkspace({
             >
               {statusByItemId.size > 0 && items.filter((item) => item.itemLabel.trim().toLowerCase() !== "generator log" && (isSaturday || item.sectionName.trim().toLowerCase() !== "saturday only")).every((item) => statusByItemId.get(item.id) === "checked") ? "Clear All Pass" : "Mark All Pass"}
             </button>
+            ) : null}
           </div>
           {groupedItems.map((group) => (
           <section key={group.sectionName} className="rounded-2xl border border-neutral-800 bg-[#2E2E2E] p-5">
