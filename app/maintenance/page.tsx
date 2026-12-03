@@ -133,12 +133,8 @@ function MaintenancePageContent() {
   }, [shouldAutoOpenCreate, router, buildPerformMaintenanceHref]);
 
   const loadRecords = useCallback(async () => {
-    setIsLoading(true);
-    setErrorMessage(null);
-    setRecords([]);
-    setApparatusOptions([]);
-    setApparatusNameById({});
-    setMemberNameById({});
+    // Initial state is already loading/empty. Avoid synchronous state updates
+    // before the first await so React's effect lint rule can verify this loader.
 
     let departmentId = "";
     try {
