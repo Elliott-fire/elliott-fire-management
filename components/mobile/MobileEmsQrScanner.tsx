@@ -32,7 +32,7 @@ export default function MobileEmsQrScanner({ onResolved, onFallback, onFinish, s
         scannerRef.current = scanner;
         await scanner.start(
           { facingMode: "environment" },
-          { fps: 15, aspectRatio: 1, videoConstraints: { facingMode: { ideal: "environment" }, width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 30, max: 30 } } },
+          { fps: 15, aspectRatio: 16 / 9, videoConstraints: { facingMode: { ideal: "environment" }, width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 30, max: 30 } } },
           async (decodedText) => {
             if (!active || !scanner) return;
             setStatus("Supply found. Loading details...");
