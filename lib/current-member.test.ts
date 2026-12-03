@@ -21,6 +21,14 @@ test("automatically selects the only membership when there is no saved selection
   assert.equal(selectCurrentMemberRow([elliott], ""), elliott);
 });
 
+test("recovers a single-department login when a previous account left a stale cookie", () => {
+  assert.equal(selectCurrentMemberRow([redOak], "dept-elliott"), redOak);
+});
+
+test("does not recover a stale cookie by guessing between multiple memberships", () => {
+  assert.equal(selectCurrentMemberRow([elliott, redOak], "dept-lewis"), null);
+});
+
 test("returns no member when the account has no active memberships", () => {
   assert.equal(selectCurrentMemberRow([], "dept-elliott"), null);
 });
