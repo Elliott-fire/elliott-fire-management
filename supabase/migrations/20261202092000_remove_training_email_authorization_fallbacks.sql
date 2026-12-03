@@ -85,3 +85,39 @@ using (exists (
     and m.active is true
     and lower(coalesce(m.role, '')) = 'administrator'
 ));
+
+
+-- Evidence deletion is administrator-only and must resolve the caller by
+-- authenticated user ID in the same active department (never by email).
+drop policy if exists training_event_attendance_evidence_delete_by_department_admin on public.training_event_attendance_evidence;
+create policy training_event_attendance_evidence_delete_by_department_admin
+on public.training_event_attendance_evidence for delete to authenticated
+using (exists (
+  select 1 from public.members m
+  where m.department_id = training_event_attendance_evidence.department_id
+    and m.auth_user_id = auth.uid()
+    and m.active is true
+    and lower(coalesce(m.role, '')) = 'administrator'
+));
+
+drop policy if exists training_assignment_member_evidence_delete_by_department_admin on public.training_assignment_member_evidence;
+create policy training_assignment_member_evidence_delete_by_department_admin
+on public.training_assignment_member_evidence for delete to authenticated
+using (exists (
+  select 1 from public.members m
+  where m.department_id = training_assignment_member_evidence.department_id
+    and m.auth_user_id = auth.uid()
+    and m.active is true
+    and lower(coalesce(m.role, '')) = 'administrator'
+));
+
+drop policy if exists training_outside_submission_evidence_delete_by_department_admin on public.training_outside_submission_evidence;
+create policy training_outside_submission_evidence_delete_by_department_admin
+on public.training_outside_submission_evidence for delete to authenticated
+using (exists (
+  select 1 from public.members m
+  where m.department_id = training_outside_submission_evidence.department_id
+    and m.auth_user_id = auth.uid()
+    and m.active is true
+    and lower(coalesce(m.role, '')) = 'administrator'
+));
