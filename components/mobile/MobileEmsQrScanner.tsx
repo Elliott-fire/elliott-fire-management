@@ -23,6 +23,19 @@ export default function MobileEmsQrScanner({ onResolved, onFallback, onFinish, s
   useEffect(() => {
     let active = true;
     let scanner: import("html5-qrcode").Html5Qrcode | null = null;
+    let scannerStarted = false;
+    let stopPromise: Promise<void> | null = null;
+    const stopScanner = () => {
+      if (!scanner || !scannerStarted) return Promise.resolve();
+      if (!stopPromise) {
+        stopPromise = scanner.stop().catch(() => undefined).then(() => {
+          scannerStarted = false;
+          scanner?.clear();
+          if (scannerRef.current === scanner) scannerRef.current = null;
+        });
+      }
+      return stopPromise;
+    };
 
     const startScanner = async () => {
       try {
@@ -44,9 +57,9 @@ export default function MobileEmsQrScanner({ onResolved, onFallback, onFinish, s
                 setStatus("Ready to scan again.");
                 return;
               }
-              await scanner.stop();
-              scanner.clear();
-              scannerRef.current = null;
+              stopPreviewRef.current?.();
+              stopPreviewRef.current = null;
+              await stopScanner();
               onResolved(payload.item);
             } catch {
               setError("Supply QR not recognized.");
@@ -76,11 +89,7 @@ export default function MobileEmsQrScanner({ onResolved, onFallback, onFinish, s
       active = false;
       stopPreviewRef.current?.();
       stopPreviewRef.current = null;
-      const currentScanner = scannerRef.current;
-      if (currentScanner) {
-        void currentScanner.stop().catch(() => undefined).finally(() => currentScanner.clear());
-        scannerRef.current = null;
-      }
+      void stopScanner();
     };
   }, [onResolved]);
 
