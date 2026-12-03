@@ -5,6 +5,7 @@ import { Building2, Check, ChevronRight } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { supabase } from "@/lib/supabase";
+import { isConfirmedActiveDepartment } from "@/lib/auth/department-switch-confirmation";
 
 type DepartmentOption = {
   id: string;
@@ -113,8 +114,26 @@ export default function MobileDepartmentSwitcher({ onSwitch }: { onSwitch?: () =
         return;
       }
 
-      // Refresh the auth context first so the new active department is reflected,
-      // then clear the switching state, close the sheet, and reload mobile data.
+      // A successful cookie write is not enough: ask the server to resolve the
+      // current member again and verify it is exactly the requested department.
+      // Never navigate into tenant-scoped pages if that confirmation fails.
+      const confirmationResponse = await fetch("/api/auth/current-member", {
+        cache: "no-store",
+        headers: { "Cache-Control": "no-cache" },
+      });
+      const confirmation = await confirmationResponse.json().catch(() => null);
+
+      if (
+        !confirmationResponse.ok ||
+        !isConfirmedActiveDepartment(confirmation, nextDepartmentId)
+      ) {
+        setError("Department selection could not be verified. Please try again.");
+        setIsSwitching(false);
+        return;
+      }
+
+      // Refresh client auth state and navigate only after the server confirms
+      // the exact selected department.
       await refreshSession();
       setIsSwitching(false);
       onSwitch?.();
