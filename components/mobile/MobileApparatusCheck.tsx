@@ -103,7 +103,7 @@ export default function MobileApparatusCheck({
     return normalizedApparatusName === normalizedUnit || /^\D*\d+$/.test(normalizedApparatusName) && normalizedApparatusName.endsWith(normalizedUnit);
   });
   const isRedOakDepartment = departmentId === "82f50d14-216a-4dd1-80f4-58459dc97b97";
-  const hasRedOakCompartmentPass = isRedOakDepartment && isRedOakUnit(["120", "121", "130", "131", "135", "140", "145", "rofd ranger"]);
+  const hasRedOakCompartmentPass = isRedOakDepartment && isRedOakUnit(["114", "115", "116", "117", "120", "121", "130", "131", "135", "140", "145", "rofd ranger"]);
   const isRedOakEmsAmbulance = isRedOakDepartment && isRedOakUnit(["114", "115", "116", "117"]);
   const isRedOakApparatusDeficiencyWorkflow = isRedOakDepartment && isRedOakUnit(["120", "121", "130", "131", "135", "140", "142", "145", "rofd ranger"]);
   const [progress, setProgress] = useState(new Map(initialProgress.map((row) => [row.checklistItemId, row.status])));
