@@ -189,6 +189,17 @@ test("role with qualification requirements but no certification requirements sco
   assert.equal(score.factors.filter((factor) => factor.category === "certification").length, 0);
 });
 
+test("role with no certification requirements receives neutral certification-bucket credit", () => {
+  const readiness = buildCredentialReadiness({});
+  const score = buildScore({
+    scoredCertificationStatuses: [],
+    qualificationReadiness: readiness,
+  });
+
+  assert.equal(score.factors.some((factor) => factor.category === "certification"), false);
+  assert.equal(score.scorePercent, 100);
+});
+
 test("role with no requirements gives full qualification-bucket credit", () => {
   const readiness = buildCredentialReadiness({});
   const score = buildScore({
