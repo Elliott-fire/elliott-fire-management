@@ -7,6 +7,7 @@ import { supabase } from "@/lib/supabase";
 import PediatricParticipantsPanel, { type PediatricParticipant } from "@/components/inventory/PediatricParticipantsPanel";
 import EmsContainerReplacementPanel from "@/components/inventory/EmsContainerReplacementPanel";
 import type { PediatricTemplateItemRow } from "@/lib/pediatric-bags/data";
+import type { DrugBoxRecord } from "@/lib/drug-boxes/data";
 
 type Bag = { id: string; bagLabel: string; displayName: string; items: PediatricTemplateItemRow[]; expiredItems: Array<{ itemLabel: string; expirationDate: string }> };
 type Props = {
@@ -15,6 +16,7 @@ type Props = {
   inspectorName: string;
   bags: Bag[];
   availableMembers: PediatricParticipant[];
+  drugBoxes: DrugBoxRecord[];
 };
 
 type Status = "checked" | "expired" | "missing";
@@ -29,7 +31,7 @@ const bagArtwork: Record<string, string> = {
 };
 
 export default function MobilePediatricBagCheck({
-  departmentId, currentMemberId, inspectorName, bags, availableMembers,
+  departmentId, currentMemberId, inspectorName, bags, availableMembers, drugBoxes,
 }: Props) {
   const [selectedBagId, setSelectedBagId] = useState<string | null>(null);
   const [progress, setProgress] = useState<Progress>({});
@@ -253,6 +255,21 @@ export default function MobilePediatricBagCheck({
                     <p className="mt-1 text-[10px] font-black uppercase tracking-[0.14em] text-[#ff6565]">Start Check →</p>
                   </div>
                 </button>
+              ))}
+              {drugBoxes.map((box) => (
+                <Link key={box.id} href={`/mobile/ems-drug-box/${box.id}`}
+                  className="overflow-hidden rounded-2xl border border-emerald-500/25 bg-[#151515] text-left active:scale-[0.99]">
+                  <div className="flex aspect-[4/3] items-center justify-center bg-[radial-gradient(circle_at_top,#174536,#080d0b)]">
+                    <div className="text-center">
+                      <p className="text-xs font-black uppercase tracking-[0.2em] text-emerald-200">Drug Box</p>
+                      <p className="mt-2 text-4xl font-black text-white">{box.squadNumber}</p>
+                    </div>
+                  </div>
+                  <div className="p-3">
+                    <p className="text-base font-black">Squad {box.squadNumber}</p>
+                    <p className="mt-1 text-[10px] font-black uppercase tracking-[0.14em] text-emerald-300">Start Check →</p>
+                  </div>
+                </Link>
               ))}
             </div>
             {outstandingReplacements.length > 0 ? (
