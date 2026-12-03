@@ -47,3 +47,22 @@ test("training configuration reads require an active linked member in the same d
     assert.match(configuration, policy);
   }
 });
+
+
+test("training evidence reads require a matching parent, department, and member", () => {
+  const expectations = [
+    ["training_event_attendance_evidence", "training_event_attendance", "event_attendance_id"],
+    ["training_assignment_member_evidence", "training_assignment_members", "assignment_member_id"],
+    ["training_outside_submission_evidence", "training_outside_submissions", "submission_id"],
+  ] as const;
+
+  for (const [evidence, parent, parentId] of expectations) {
+    const policyName = `${evidence}_select_self_or_role`;
+    const policyStart = children.indexOf(`create policy ${policyName}`);
+    assert.notEqual(policyStart, -1, `missing ${policyName}`);
+    const policy = children.slice(policyStart, children.indexOf(");", policyStart) + 2);
+    assert.match(policy, new RegExp(`from public\\.${parent}\\s+\\w+\\s+where[\\s\\S]*?\\.id = ${evidence}\\.${parentId}`, "i"));
+    assert.match(policy, new RegExp(`\\.department_id = ${evidence}\\.department_id`, "i"));
+    assert.match(policy, new RegExp(`\\.member_id = ${evidence}\\.member_id`, "i"));
+  }
+});
