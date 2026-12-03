@@ -58,7 +58,7 @@ export default function QrLabelDialog({ title, subtitle, value, onClose }: Props
 
   useEffect(() => {
     let active = true;
-    QRCode.toDataURL(value, { errorCorrectionLevel: "H", margin: 2, width: 600 })
+    QRCode.toDataURL(value, { errorCorrectionLevel: "M", margin: 4, width: 1200 })
       .then((url) => {
         if (active) setDataUrl(url);
       })
@@ -96,10 +96,10 @@ export default function QrLabelDialog({ title, subtitle, value, onClose }: Props
     * { box-sizing: border-box; }
     html, body { width: ${width}in; height: ${height}in; margin: 0; padding: 0; }
     body { font-family: Arial, sans-serif; color: #111; background: #fff; }
-    .label { width: 100%; height: 100%; padding: 0.045in; display: flex; flex-direction: column; align-items: center; justify-content: space-around; overflow: hidden; text-align: center; }
-    .title { width: 100%; font-size: ${Math.max(7, Math.min(14, width * 9))}pt; font-weight: 700; line-height: 1.08; overflow-wrap: anywhere; }
-    .subtitle { width: 100%; font-size: ${Math.max(6, Math.min(10, width * 6))}pt; font-weight: 600; line-height: 1.05; overflow-wrap: anywhere; }
-    .qr { display: block; width: min(78%, ${Math.max(0.35, Math.min(width, height) * 0.78)}in); height: auto; max-height: 78%; object-fit: contain; image-rendering: pixelated; }
+    .label { width: 100%; height: 100%; padding: 0.02in; display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 0.015in; overflow: hidden; text-align: center; }
+    .title { width: 100%; flex: 0 0 auto; font-size: ${Math.max(6, Math.min(11, width * 7))}pt; font-weight: 700; line-height: 1; overflow-wrap: anywhere; }
+    .subtitle { width: 100%; flex: 0 0 auto; font-size: ${Math.max(5, Math.min(8, width * 5))}pt; font-weight: 600; line-height: 1; overflow-wrap: anywhere; }
+    .qr { display: block; flex: 1 1 auto; min-width: 0; min-height: 0; width: min(92%, ${Math.max(0.35, Math.min(width, height) * 0.92)}in); height: auto; max-height: 92%; object-fit: contain; image-rendering: auto; }
     @media screen { body { margin: 0 auto; } }
   </style>
 </head>
