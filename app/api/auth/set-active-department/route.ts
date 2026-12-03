@@ -16,7 +16,7 @@ async function getAuthenticatedMemberships() {
 
   const { data: memberRows, error: memberError } = await supabase
     .from("members")
-    .select("department_id")
+    .select("department_id, role")
     .eq("auth_user_id", user.id)
     .eq("active", true);
 
@@ -45,7 +45,12 @@ async function getAuthenticatedMemberships() {
   return {
     error: null,
     status: 200 as const,
-    memberships: (departments ?? []).filter((row) => typeof row.id === "string" && typeof row.name === "string"),
+    memberships: (departments ?? [])
+      .filter((row) => typeof row.id === "string" && typeof row.name === "string")
+      .map((row) => ({
+        ...row,
+        role: (memberRows ?? []).find((member) => member.department_id === row.id)?.role ?? null,
+      })),
   };
 }
 
