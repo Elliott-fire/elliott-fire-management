@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { Building2, Loader2 } from "lucide-react";
 import { useAuth } from "@/components/auth/AuthProvider";
 
-type Department = { id: string; name: string };
+type Department = { id: string; name: string; role?: string | null };
 
 export default function SelectDepartmentPage() {
   const router = useRouter();
@@ -36,8 +36,15 @@ export default function SelectDepartmentPage() {
         if (cancelled) return;
         const options = result.departments as Department[];
         setDepartments(options);
+        const administratorDepartments = options.filter(
+          (option) => option.role?.toLowerCase() === "administrator" || option.role?.toLowerCase() === "admin",
+        );
+        // Auto-open only when there is exactly one administrator department.
+        // If the account has multiple administrator memberships, require an explicit choice.
         if (options.length === 1) {
           await chooseDepartment(options[0].id);
+        } else if (administratorDepartments.length === 1) {
+          await chooseDepartment(administratorDepartments[0].id);
         } else if (options.length === 0) {
           setError("No active department access was found for this login.");
         }
