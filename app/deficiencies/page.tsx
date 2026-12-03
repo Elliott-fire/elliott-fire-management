@@ -709,22 +709,13 @@ function DeficienciesPageContent() {
 	const [submitErrorMessage, setSubmitErrorMessage] = useState<string | null>(null);
 	const [isSubmitting, setIsSubmitting] = useState(false);
 	const [formState, setFormState] = useState<ReportFormState>(initialFormState);
-	const [hasAutoOpenedFromReturnTarget, setHasAutoOpenedFromReturnTarget] = useState(false);
-
-	function buildReportDeficiencyHref() {
+	const reportDeficiencyHref = useMemo(() => {
 		const params = new URLSearchParams();
-
-		if (safeReturnTo) {
-			params.set("returnTo", safeReturnTo);
-		}
-
-		if (apparatusIdParam) {
-			params.set("apparatusId", apparatusIdParam);
-		}
-
+		if (safeReturnTo) params.set("returnTo", safeReturnTo);
+		if (apparatusIdParam) params.set("apparatusId", apparatusIdParam);
 		const query = params.toString();
 		return query ? `/deficiencies/report?${query}` : "/deficiencies/report";
-	}
+	}, [safeReturnTo, apparatusIdParam]);
 
 	const filteredDeficiencies = useMemo(() => {
 		const normalizedSearch = searchQuery.trim().toLowerCase();
@@ -876,20 +867,12 @@ function DeficienciesPageContent() {
 	}
 
 	useEffect(() => {
-		if (!hasInspectionReturnTarget || hasAutoOpenedFromReturnTarget || isModalOpen) {
+		if (!hasInspectionReturnTarget || isModalOpen) {
 			return;
 		}
 
-		router.push(buildReportDeficiencyHref());
-		setHasAutoOpenedFromReturnTarget(true);
-	}, [
-		hasAutoOpenedFromReturnTarget,
-		hasInspectionReturnTarget,
-		isModalOpen,
-		router,
-		safeReturnTo,
-		apparatusIdParam,
-	]);
+		router.push(reportDeficiencyHref);
+	}, [hasInspectionReturnTarget, isModalOpen, reportDeficiencyHref, router]);
 
 	useEffect(() => {
 		let isMounted = true;
@@ -1149,7 +1132,7 @@ function DeficienciesPageContent() {
 
 					<button
 						type="button"
-						onClick={() => router.push(buildReportDeficiencyHref())}
+						onClick={() => router.push(reportDeficiencyHref)}
 						className="inline-flex items-center justify-center rounded-xl border border-red-500/30 bg-red-600 px-5 py-3 text-sm font-semibold text-white shadow-[0_12px_30px_rgba(184,18,18,0.25)] transition hover:bg-red-500"
 					>
 						Report Deficiency
