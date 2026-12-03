@@ -582,10 +582,6 @@ function getDeficiencyEquipmentCategoryLabel(deficiency: Deficiency) {
 type DeficiencyStatusFilter = "all" | "open" | "in progress" | "resolved";
 
 async function fetchDeficiencies(departmentId: string) {
-	if (!departmentId) {
-		return { data: null, error: new Error("Active department could not be verified.") };
-	}
-
 	const result = await supabase
 		.from("deficiencies")
 		.select(
