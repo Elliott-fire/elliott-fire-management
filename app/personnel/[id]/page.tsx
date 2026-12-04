@@ -638,6 +638,8 @@ export default async function PersonnelProfilePage({
     active: typeof row.active === "boolean" ? row.active : true,
   }));
 
+  const departmentRoleName = departmentRoles.find((role) => role.id === String(member.department_role_id))?.name?.trim() || "No department role assigned";
+
   const certificationTypes: CertificationTypeRow[] = (certificationTypesData ?? []).map((row) => ({
     id: String(row.id),
     name: typeof row.name === "string" ? row.name : "",
@@ -1067,7 +1069,7 @@ export default async function PersonnelProfilePage({
         </h1>
 
         <p className="mt-2 text-2xl text-neutral-400">
-          {rank}
+          {departmentRoleName}
         </p>
       </div>
 
