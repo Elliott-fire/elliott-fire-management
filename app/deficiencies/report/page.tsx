@@ -1171,6 +1171,53 @@ function ReportDeficiencyPageContent() {
       uploadedPhotoPath = photoPath;
     }
 
+    let deficiencyCausedOutOfService = markOutOfService;
+    if (markOutOfService && inventoryItemId) {
+      const statusTables: Record<string, string> = {
+        "fire-hose": "fire_hose",
+        "scba-cylinders": "scba_cylinders",
+        "scba-packs": "scba_packs",
+        pie: "pie_equipment",
+        "gas-monitors": "gas_monitors",
+        battery: "batteries",
+        "thermal-cameras": "thermal_imaging_cameras",
+        "ground-ladders": "ground_ladders",
+      };
+      const statusTable = statusTables[normalizedInventoryCategory];
+      if (statusTable) {
+        const { data: existingItem, error: existingItemError } = await supabase
+          .from(statusTable)
+          .select("status")
+          .eq("id", inventoryItemId)
+          .maybeSingle();
+        if (existingItemError) {
+          setErrorMessage(existingItemError.message || "Unable to verify the equipment's current service status.");
+          setIsSubmitting(false);
+          return;
+        }
+        if ((existingItem?.status ?? "").toString().trim().toLowerCase() === "out of service") {
+          deficiencyCausedOutOfService = false;
+        }
+      } else {
+        // This reporting route does not manage OOS status for this inventory type.
+        deficiencyCausedOutOfService = false;
+      }
+    } else if (markOutOfService && effectiveApparatusId && effectiveApparatusId !== STATION_SUPPLY_OPTION.id) {
+      const { data: existingApparatus, error: existingApparatusError } = await supabase
+        .from("apparatus")
+        .select("status")
+        .eq("id", effectiveApparatusId)
+        .maybeSingle();
+      if (existingApparatusError) {
+        setErrorMessage(existingApparatusError.message || "Unable to verify the apparatus's current service status.");
+        setIsSubmitting(false);
+        return;
+      }
+      if ((existingApparatus?.status ?? "").toString().trim().toLowerCase() === "out_of_service") {
+        deficiencyCausedOutOfService = false;
+      }
+    }
+
     const now = new Date().toISOString();
     const payload = {
       id: deficiencyId,
@@ -1184,9 +1231,9 @@ function ReportDeficiencyPageContent() {
       status: openStatusId,
       photo_path: uploadedPhotoPath,
       reported_by: reporter.memberId,
-      marked_out_of_service: markOutOfService,
-      out_of_service_marked_by: markOutOfService ? reporter.memberId : null,
-      out_of_service_marked_at: markOutOfService ? now : null,
+      marked_out_of_service: deficiencyCausedOutOfService,
+      out_of_service_marked_by: deficiencyCausedOutOfService ? reporter.memberId : null,
+      out_of_service_marked_at: deficiencyCausedOutOfService ? now : null,
       check_session_id: activeCheckSessionId || null,
       fire_hose_id: isFireHoseDeficiency && inventoryItemId ? inventoryItemId : null,
       scba_cylinder_id: isScbaCylinderDeficiency && inventoryItemId ? inventoryItemId : null,
