@@ -568,6 +568,7 @@ function ReportDeficiencyPageContent() {
   const [isLoadingOptions, setIsLoadingOptions] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [hydroOutOfService, setHydroOutOfService] = useState(false);
+  const [markOutOfService, setMarkOutOfService] = useState(false);
   const [submittedHydroDeficiencyId, setSubmittedHydroDeficiencyId] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [resolvedInventoryItemLabel, setResolvedInventoryItemLabel] = useState(inventoryItemLabel);
@@ -1169,6 +1170,7 @@ function ReportDeficiencyPageContent() {
       uploadedPhotoPath = photoPath;
     }
 
+    const deficiencyCausedOutOfService = markOutOfService || hydroOutOfService;
     const now = new Date().toISOString();
     const payload = {
       id: deficiencyId,
@@ -1182,6 +1184,9 @@ function ReportDeficiencyPageContent() {
       status: openStatusId,
       photo_path: uploadedPhotoPath,
       reported_by: reporter.memberId,
+      marked_out_of_service: deficiencyCausedOutOfService,
+      out_of_service_marked_by: deficiencyCausedOutOfService ? reporter.memberId : null,
+      out_of_service_marked_at: deficiencyCausedOutOfService ? now : null,
       check_session_id: activeCheckSessionId || null,
       fire_hose_id: isFireHoseDeficiency && inventoryItemId ? inventoryItemId : null,
       scba_cylinder_id: isScbaCylinderDeficiency && inventoryItemId ? inventoryItemId : null,
@@ -1219,8 +1224,12 @@ function ReportDeficiencyPageContent() {
       member_id: reporter.memberId,
     });
 
-    const shouldUpdateScbaCylinderDeficiency = isScbaCylinderDeficiency && shouldMarkCylinderOutOfService(isHydrostaticDeficiency, hydroOutOfService);
-    if ((isFireHoseDeficiency || shouldUpdateScbaCylinderDeficiency || isScbaPackDeficiency || isPieDeficiency || isGasMonitorDeficiency || isBatteryDeficiency || isThermalImagingCameraDeficiency || isGroundLadderDeficiency) && inventoryItemId) {
+    if (deficiencyCausedOutOfService && !inventoryItemId && effectiveApparatusId && effectiveApparatusId !== STATION_SUPPLY_OPTION.id) {
+      const { error: apparatusOosError } = await supabase.from("apparatus").update({ status: "out_of_service", out_of_service_source: "deficiency" }).eq("id", effectiveApparatusId).neq("status", "out_of_service");
+      if (apparatusOosError) { setErrorMessage(`The deficiency was saved, but the apparatus could not be marked Out of Service: ${apparatusOosError.message}`); setIsSubmitting(false); return; }
+    }
+    const shouldUpdateScbaCylinderDeficiency = isScbaCylinderDeficiency && shouldMarkCylinderOutOfService(isHydrostaticDeficiency, deficiencyCausedOutOfService);
+    if (deficiencyCausedOutOfService && (isFireHoseDeficiency || shouldUpdateScbaCylinderDeficiency || isScbaPackDeficiency || isPieDeficiency || isGasMonitorDeficiency || isBatteryDeficiency || isThermalImagingCameraDeficiency || isGroundLadderDeficiency || isEmsEquipmentDeficiency || normalizedInventoryCategory === "fire-extinguishers" || normalizedInventoryCategory === "misc-fire-equipment" || normalizedInventoryCategory === "portable-radios" || normalizedInventoryCategory === "ppe" || normalizedInventoryCategory === "rope") && inventoryItemId) {
       let inventoryTable = "fire_hose";
 
       if (isScbaCylinderDeficiency) {
@@ -1250,6 +1259,14 @@ function ReportDeficiencyPageContent() {
       if (isGroundLadderDeficiency) {
         inventoryTable = "ground_ladders";
       }
+      if (isEmsEquipmentDeficiency) {
+        inventoryTable = "ems_equipment";
+      }
+      if (normalizedInventoryCategory === "fire-extinguishers") inventoryTable = "fire_extinguishers";
+      if (normalizedInventoryCategory === "misc-fire-equipment") inventoryTable = "misc_fire_equipment";
+      if (normalizedInventoryCategory === "portable-radios") inventoryTable = "portable_radios";
+      if (normalizedInventoryCategory === "ppe") inventoryTable = "ppe_items";
+      if (normalizedInventoryCategory === "rope") inventoryTable = "rope_items";
 
       const { data: updatedRow, error: rowUpdateError } = await supabase
         .from(inventoryTable)
@@ -1402,6 +1419,13 @@ function ReportDeficiencyPageContent() {
                   ))}
                 </select>
               </label>
+
+              {((Boolean(inventoryItemId) && normalizedInventoryCategory !== "pagers") || (!inventoryItemId && Boolean(formState.apparatusId && formState.apparatusId !== STATION_SUPPLY_OPTION.id))) && (
+                <label className="flex items-center gap-2 rounded-xl border border-red-500/20 bg-red-500/[0.06] px-4 py-3 text-sm text-zinc-200 md:col-span-2">
+                  <input type="checkbox" checked={markOutOfService} onChange={(event) => setMarkOutOfService(event.target.checked)} />
+                  Mark the affected item Out of Service when this deficiency is submitted
+                </label>
+              )}
 
               <label className="block md:col-span-2">
                 <span className="mb-2 block text-sm font-semibold text-zinc-200">Description</span>
