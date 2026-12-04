@@ -396,7 +396,7 @@ export default function MobileApparatusCheck({
       setIsSavingDeficiency(false);
       return;
     }
-    if (markDeficiencyOutOfService) {
+    if (deficiencyCausedOutOfService) {
       const { error: apparatusOosError } = await supabase
         .from("apparatus")
         .update({ status: "out_of_service", out_of_service_source: "deficiency" })
