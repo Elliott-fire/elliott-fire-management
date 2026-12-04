@@ -2474,7 +2474,7 @@ export default function TrainingWorkspace({
                   No assigned training yet.
                 </div>
               ) : (
-                <div className="mt-5 space-y-3">
+                <div className="mt-5 max-h-[32rem] space-y-3 overflow-y-auto overscroll-contain pr-1">
                   {myHomeworkRows.map((assignmentMember) => {
                     const assignment = assignmentById.get(assignmentMember.training_assignment_id);
                     if (!assignment) {
@@ -2945,7 +2945,7 @@ export default function TrainingWorkspace({
             No pending training submissions.
           </div>
         ) : (
-          <div className="mt-4 space-y-3">
+          <div className="mt-4 max-h-[32rem] space-y-3 overflow-y-auto overscroll-contain pr-1">
             {pendingAssignmentReviews.map((assignmentMember) => {
               const assignment = assignmentById.get(assignmentMember.training_assignment_id);
               if (!assignment) {
@@ -3060,7 +3060,7 @@ export default function TrainingWorkspace({
             No assigned training yet.
           </div>
         ) : (
-          <div className="mt-4 max-h-[32rem] space-y-3 overflow-y-auto pr-1">
+          <div className="mt-4 max-h-[32rem] space-y-3 overflow-y-auto overscroll-contain pr-1">
             {sortedAssignments.map((assignment) => {
               const memberRows = assignmentMembersByAssignmentId.get(assignment.id) ?? [];
               const completedCount = memberRows.filter((row) => row.completion_status === "approved").length;
@@ -3130,7 +3130,7 @@ export default function TrainingWorkspace({
             No pending self-reported training submissions.
           </div>
         ) : (
-          <div className="mt-4 space-y-3">
+          <div className="mt-4 max-h-[32rem] space-y-3 overflow-y-auto overscroll-contain pr-1">
             {pendingOutsideSubmissions.map((submission) => {
               const submitterName = departmentMemberNameById.get(submission.member_id) ?? "Unknown Member";
               const evidenceCount = outsideEvidenceCountBySubmissionId.get(submission.id) ?? 0;
