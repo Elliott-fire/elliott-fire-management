@@ -370,7 +370,7 @@ export default async function PersonnelProfilePage({
   const firstName = typeof member.first_name === "string" ? member.first_name.trim() : "";
   const lastName = typeof member.last_name === "string" ? member.last_name.trim() : "";
   const fullName = `${firstName} ${lastName}`.trim() || "Unknown Member";
-  const departmentRoleName = (departmentRolesData ?? []).find((role) => String(role.id) === String(member.department_role_id))?.name?.trim() || "No department role assigned";
+  const rank = typeof member.rank === "string" && member.rank.trim() ? member.rank.trim() : "Unassigned";
   const email = typeof member.email === "string" && member.email.trim() ? member.email.trim() : "-";
   const phone = typeof member.phone === "string" && member.phone.trim() ? member.phone.trim() : "-";
   const hasAuthAccount = typeof member.auth_user_id === "string" && member.auth_user_id.length > 0;
@@ -637,6 +637,8 @@ export default async function PersonnelProfilePage({
     code: typeof row.code === "string" ? row.code : "",
     active: typeof row.active === "boolean" ? row.active : true,
   }));
+
+  const departmentRoleName = departmentRoles.find((role) => role.id === String(member.department_role_id))?.name?.trim() || "No department role assigned";
 
   const certificationTypes: CertificationTypeRow[] = (certificationTypesData ?? []).map((row) => ({
     id: String(row.id),
