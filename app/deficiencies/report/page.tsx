@@ -1224,6 +1224,19 @@ function ReportDeficiencyPageContent() {
       member_id: reporter.memberId,
     });
 
+    if (markOutOfService && effectiveApparatusId && effectiveApparatusId !== STATION_SUPPLY_OPTION.id) {
+      const { error: apparatusOosError } = await supabase
+        .from("apparatus")
+        .update({ status: "out_of_service", out_of_service_source: "deficiency" })
+        .eq("id", effectiveApparatusId)
+        .neq("status", "out_of_service");
+      if (apparatusOosError) {
+        setErrorMessage(`The deficiency was saved, but the apparatus could not be marked Out of Service: ${apparatusOosError.message}`);
+        setIsSubmitting(false);
+        return;
+      }
+    }
+
     const shouldUpdateScbaCylinderDeficiency = isScbaCylinderDeficiency && shouldMarkCylinderOutOfService(isHydrostaticDeficiency, markOutOfService);
     if (markOutOfService && (isFireHoseDeficiency || shouldUpdateScbaCylinderDeficiency || isScbaPackDeficiency || isPieDeficiency || isGasMonitorDeficiency || isBatteryDeficiency || isThermalImagingCameraDeficiency || isGroundLadderDeficiency) && inventoryItemId) {
       let inventoryTable = "fire_hose";
