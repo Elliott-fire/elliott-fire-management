@@ -582,7 +582,7 @@ export default function PersonnelCertificationsSection({
           No certifications on file for this firefighter.
         </div>
       ) : (
-        <div className="mt-5 space-y-4">
+        <div className="mt-5 max-h-[42rem] space-y-4 overflow-y-auto overscroll-contain pr-2" role="region" aria-label="Certification records" tabIndex={0}>
           {sortedRecords.map((record) => {
             const status = getStatusDetails(record.expires_at, warningDays);
 

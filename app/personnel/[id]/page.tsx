@@ -1183,6 +1183,7 @@ export default async function PersonnelProfilePage({
               warnings={emsProgress.visibleWarnings}
               unclassifiedCount={emsProgress.unclassifiedRecordIds.length}
               emptyMessage="No EMS continuing education tracks are configured for this member."
+              compact
             />
           </div>
         </>
@@ -1195,7 +1196,7 @@ export default async function PersonnelProfilePage({
             <p className="mt-2 text-sm text-neutral-400">
               Completed training records for this member.
             </p>
-            {trainingHistory.length > 6 ? (
+            {trainingHistory.length > 3 ? (
               <p className="mt-1 text-xs text-neutral-400">Scroll within the history list to view older records.</p>
             ) : null}
           </div>
@@ -1212,7 +1213,7 @@ export default async function PersonnelProfilePage({
           </div>
         ) : (
           <div
-            className="mt-5 max-h-[60vh] overflow-auto rounded-xl border border-neutral-800 bg-[#111111] md:max-h-[336px]"
+            className="mt-5 max-h-[600px] overflow-auto overscroll-contain rounded-xl border border-neutral-800 bg-[#111111] md:max-h-[220px]"
             role="region"
             aria-labelledby="training-history-heading"
             tabIndex={0}
