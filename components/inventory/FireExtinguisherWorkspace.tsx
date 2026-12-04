@@ -596,7 +596,7 @@ export default function FireExtinguisherWorkspace({
 								<div className="sticky top-0 grid grid-cols-[1fr_0.8fr_1fr_1fr_0.7fr_0.7fr] gap-0 border-b border-white/10 bg-[#151515] px-4 py-3 text-xs font-semibold uppercase tracking-[0.16em] text-zinc-500">
 									<div>Number</div>
 									<div>Last Serviced</div>
-									<div>Type</div>
+									<div className="pl-3">Type</div>
 									<div>Location</div>
 									<div>Status</div>
 									<div>Deficiencies</div>
@@ -614,14 +614,14 @@ export default function FireExtinguisherWorkspace({
 													key={row.id}
 													type="button"
 													onClick={() => void loadDetail(row.id)}
-													className={`grid w-full grid-cols-[1.1fr_1fr_1fr_0.7fr_0.7fr] gap-0 px-4 py-4 text-left transition ${isSelected ? "bg-white/[0.05]" : "hover:bg-white/[0.03]"}`}
+													className={`grid w-full grid-cols-[1fr_0.8fr_1fr_1fr_0.7fr_0.7fr] gap-0 px-4 py-4 text-left transition ${isSelected ? "bg-white/[0.05]" : "hover:bg-white/[0.03]"}`}
 												>
 													<div className="pr-3">
 														<p className="font-semibold text-white">{row.extinguisher_number}</p>
 														<p className="mt-1 text-xs text-zinc-500">{row.created_at ? formatDate(row.created_at) : "-"}</p>
 													</div>
 													<div className="pr-3 text-sm text-zinc-300">{row.last_serviced_date ? formatDate(row.last_serviced_date) : "-"}</div>
-													<div className="pr-3 text-sm text-zinc-300">{getDisplayExtinguisherType(row)}</div>
+													<div className="pl-3 pr-3 text-sm text-zinc-300">{getDisplayExtinguisherType(row)}</div>
 													<div className="pr-3 text-sm text-zinc-300">
 														{row.location_type === "Apparatus"
 															? row.apparatus_name ?? "Unknown apparatus"
