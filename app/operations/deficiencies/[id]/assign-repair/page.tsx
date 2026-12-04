@@ -50,9 +50,28 @@ export default function AssignRepairPage() {
         return;
       }
 
+      const { data: deficiency, error: deficiencyError } = await supabase
+        .from("deficiencies")
+        .select("department_id")
+        .eq("id", deficiencyId)
+        .maybeSingle();
+
+      if (!isMounted) {
+        return;
+      }
+
+      if (deficiencyError || !deficiency?.department_id) {
+        setMembersError("Unable to determine which department owns this deficiency.");
+        setMembers([]);
+        setIsLoadingMembers(false);
+        return;
+      }
+
       const { data, error } = await supabase
         .from("members")
         .select("id, first_name, last_name")
+        .eq("department_id", deficiency.department_id)
+        .eq("active", true)
         .order("last_name", { ascending: true })
         .order("first_name", { ascending: true });
 
@@ -93,9 +112,24 @@ export default function AssignRepairPage() {
       return;
     }
 
-    const permissionResult = await supabase.rpc("can_edit_deficiency", { p_deficiency_id: deficiencyId });
+    const [permissionResult, deficiencyResult, selectedMemberResult] = await Promise.all([
+      supabase.rpc("can_edit_deficiency", { p_deficiency_id: deficiencyId }),
+      supabase.from("deficiencies").select("department_id").eq("id", deficiencyId).maybeSingle(),
+      supabase.from("members").select("id, department_id, active").eq("id", selectedMemberId).maybeSingle(),
+    ]);
     if (permissionResult.error || !permissionResult.data) {
       setAssignError("You do not have permission to assign repairs for this deficiency.");
+      return;
+    }
+    if (
+      deficiencyResult.error ||
+      !deficiencyResult.data?.department_id ||
+      selectedMemberResult.error ||
+      !selectedMemberResult.data ||
+      selectedMemberResult.data.department_id !== deficiencyResult.data.department_id ||
+      selectedMemberResult.data.active !== true
+    ) {
+      setAssignError("The selected member must be active and belong to the department that owns this deficiency.");
       return;
     }
 
