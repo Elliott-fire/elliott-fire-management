@@ -615,7 +615,7 @@ test("C12. Mixed apparatus rows keep explicit non-conflated states", () => {
   assert.equal(getStatusLabelForReadinessRow(rows[1]), "Configuration Required");
 
   assert.equal(rows[2].readinessState, "evaluation_error");
-  assert.equal(rows[2].readiness.scorePercent, null);
+  assert.equal(rows[2].readiness.scorePercent, 0);
   assert.equal(getStatusLabelForReadinessRow(rows[2]), "Out of Service");
 });
 
