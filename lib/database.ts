@@ -165,9 +165,13 @@ export async function getOpenDeficiencyCountsByApparatusIds(apparatusIds: string
 export async function getApparatusById(id: string, client?: SupabaseClient) {
   const targetClient = client ?? supabase;
 
+  // Do not use a PostgREST embedded department join here: some department
+  // databases do not have an apparatus.department_id -> departments.id FK,
+  // which makes the relationship select fail and incorrectly turns a valid
+  // apparatus detail page into a 404.
   const { data, error } = await targetClient
     .from("apparatus")
-    .select("*, department:departments(name)")
+    .select("*")
     .eq("id", id)
     .maybeSingle();
 
@@ -183,7 +187,31 @@ export async function getApparatusById(id: string, client?: SupabaseClient) {
     return null;
   }
 
-  return data ?? null;
+  if (!data) {
+    return null;
+  }
+
+  let departmentName: string | null = null;
+  if (typeof data.department_id === "string" && data.department_id.length > 0) {
+    const { data: department, error: departmentError } = await targetClient
+      .from("departments")
+      .select("name")
+      .eq("id", data.department_id)
+      .maybeSingle();
+
+    if (departmentError) {
+      console.error("[getApparatusById] department name lookup failed", {
+        apparatusId: id,
+        departmentId: data.department_id,
+        code: departmentError.code,
+        message: departmentError.message,
+      });
+    } else {
+      departmentName = typeof department?.name === "string" ? department.name : null;
+    }
+  }
+
+  return { ...data, department_name: departmentName };
 }
 
 export async function getAssetById(id: string) {
