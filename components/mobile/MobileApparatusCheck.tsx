@@ -102,6 +102,7 @@ export default function MobileApparatusCheck({
   const [deficiencyPriorityId, setDeficiencyPriorityId] = useState(priorities[0]?.id ?? "");
   const [deficiencyPhoto, setDeficiencyPhoto] = useState<File | null>(null);
   const [isSavingDeficiency, setIsSavingDeficiency] = useState(false);
+  const [markDeficiencyOutOfService, setMarkDeficiencyOutOfService] = useState(false);
   const [isConfirmOpen, setIsConfirmOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const syncedParticipantPropsRef = useRef({
@@ -358,11 +359,15 @@ export default function MobileApparatusCheck({
         return;
       }
     }
+    const now = new Date().toISOString();
     const { error: insertError } = await supabase.from("deficiencies").insert({
       id: deficiencyId,
       department_id: departmentId,
       apparatus_id: apparatusId,
       reported_by: memberId,
+      marked_out_of_service: markDeficiencyOutOfService,
+      out_of_service_marked_by: markDeficiencyOutOfService ? memberId : null,
+      out_of_service_marked_at: markDeficiencyOutOfService ? now : null,
       category_id: deficiencyCategoryId,
       priority: deficiencyPriorityId,
       status: openStatusId,
@@ -375,6 +380,18 @@ export default function MobileApparatusCheck({
       setIsSavingDeficiency(false);
       return;
     }
+    if (markDeficiencyOutOfService) {
+      const { error: apparatusOosError } = await supabase
+        .from("apparatus")
+        .update({ status: "out_of_service", out_of_service_source: "deficiency" })
+        .eq("id", apparatusId)
+        .neq("status", "out_of_service");
+      if (apparatusOosError) {
+        setError("The deficiency was saved, but the apparatus could not be marked Out of Service.");
+        setIsSavingDeficiency(false);
+        return;
+      }
+    }
     await supabase.from("deficiency_history").insert({
       deficiency_id: deficiencyId,
       event_type: "Reported",
@@ -384,6 +401,7 @@ export default function MobileApparatusCheck({
     setIsDeficiencyOpen(false);
     setDeficiencyDescription("");
     setDeficiencyPhoto(null);
+    setMarkDeficiencyOutOfService(false);
     setIsSavingDeficiency(false);
   }
 
@@ -552,6 +570,10 @@ export default function MobileApparatusCheck({
             <div className="flex items-start justify-between gap-4"><div><p className="text-xs font-bold uppercase tracking-[0.18em] text-amber-300">Deficiency report</p><h2 className="mt-1 text-2xl font-black">{deficiencyItem?.itemLabel ?? apparatusName}</h2></div><button type="button" onClick={() => setIsDeficiencyOpen(false)} className="min-h-12 min-w-12 rounded-xl border border-white/15 text-xl text-white/75" aria-label="Close deficiency panel">×</button></div>
             <label className="mt-5 block text-sm font-bold text-white/75">Description<textarea value={deficiencyDescription} onChange={(event) => setDeficiencyDescription(event.target.value)} rows={4} className="mt-2 w-full rounded-xl border border-white/15 bg-[#101010] p-3 text-base text-white outline-none" placeholder="Describe what was found" /></label>
             <div className="mt-4 grid gap-3 sm:grid-cols-2"><label className="text-sm font-bold text-white/75">Category<select value={deficiencyCategoryId} onChange={(event) => setDeficiencyCategoryId(event.target.value)} className="mt-2 min-h-12 w-full rounded-xl border border-white/15 bg-[#101010] px-3 text-white">{categories.map((option) => <option key={option.id} value={option.id}>{option.name}</option>)}</select></label><label className="text-sm font-bold text-white/75">Priority<select value={deficiencyPriorityId} onChange={(event) => setDeficiencyPriorityId(event.target.value)} className="mt-2 min-h-12 w-full rounded-xl border border-white/15 bg-[#101010] px-3 text-white">{priorities.map((option) => <option key={option.id} value={option.id}>{option.name}</option>)}</select></label></div>
+            <label className="mt-4 flex items-start gap-3 rounded-xl border border-amber-300/20 bg-amber-300/[0.06] p-3 text-sm text-white/85">
+              <input type="checkbox" checked={markDeficiencyOutOfService} onChange={(event) => setMarkDeficiencyOutOfService(event.target.checked)} className="mt-0.5 h-5 w-5 accent-red-500" />
+              <span><strong className="block">Mark apparatus Out of Service</strong><span className="mt-1 block text-white/55">Optional. Unchecked by default.</span></span>
+            </label>
             <label className="mt-4 block text-sm font-bold text-white/75">Photo<input type="file" accept="image/*" capture="environment" onChange={(event) => setDeficiencyPhoto(event.target.files?.[0] ?? null)} className="mt-2 block min-h-12 w-full rounded-xl border border-white/15 bg-[#101010] p-3 text-sm text-white/70" /></label>
             <button type="button" disabled={isSavingDeficiency} onClick={() => void saveDeficiency()} className="mt-5 min-h-14 w-full rounded-xl bg-amber-500 px-4 text-sm font-black uppercase tracking-wide text-black disabled:opacity-50">{isSavingDeficiency ? "Saving deficiency..." : "Save deficiency"}</button>
           </div>
