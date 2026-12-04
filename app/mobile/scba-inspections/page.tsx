@@ -10,7 +10,7 @@ type Pack = { id: string; pack_number: string; manufacturer: string | null; mode
 
 export default async function MobileScbaInspectionPage({ searchParams }: { searchParams: Promise<{ returnTo?: string; packId?: string }> }) {
   const params = await searchParams;
-  const returnTo = params.returnTo === "/inventory/scba-packs" ? "/inventory/scba-packs" : "/mobile";
+  const returnTo = params.returnTo === "/mobile" ? "/mobile" : "/inventory/scba-packs";
   const supabase = await createSupabaseServerClient();
   const member = await getCurrentMember(supabase);
   if (!member?.departmentId) redirect("/login");
