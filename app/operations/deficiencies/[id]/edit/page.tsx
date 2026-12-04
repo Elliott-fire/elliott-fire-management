@@ -83,6 +83,7 @@ export default function EditDeficiencyPage() {
   const [priorityOptions, setPriorityOptions] = useState<SelectOption[]>([]);
   const [statusOptions, setStatusOptions] = useState<SelectOption[]>([]);
   const [formState, setFormState] = useState<FormState>(initialFormState);
+  const [originalStatusId, setOriginalStatusId] = useState("");
   const [photoUrl, setPhotoUrl] = useState<string | null>(null);
 
   useEffect(() => {
@@ -176,13 +177,15 @@ export default function EditDeficiencyPage() {
       const priorityIdRaw = typeof deficiency.priority === "string" ? deficiency.priority : "";
       const statusIdRaw = typeof deficiency.status === "string" ? deficiency.status : "";
 
+      const resolvedStatusId = resolveOptionId(normalizedStatusOptions, statusIdRaw);
+      setOriginalStatusId(resolvedStatusId);
       setFormState({
         apparatusId,
         description,
         location,
         categoryId,
         priorityId: resolveOptionId(normalizedPriorityOptions, priorityIdRaw),
-        statusId: resolveOptionId(normalizedStatusOptions, statusIdRaw),
+        statusId: resolvedStatusId,
       });
 
       const photoPath = typeof deficiency.photo_path === "string" ? deficiency.photo_path : "";
@@ -211,6 +214,16 @@ export default function EditDeficiencyPage() {
       !formState.description.trim()
     ) {
       setSaveError("Complete all required fields before saving.");
+      return;
+    }
+
+    const selectedStatus = statusOptions.find((option) => option.id === formState.statusId)?.label.trim().toLowerCase();
+    const originalStatus = statusOptions.find((option) => option.id === originalStatusId)?.label.trim().toLowerCase();
+    const isTransitioningToResolved = ["resolved", "closed"].includes(selectedStatus ?? "") &&
+      !["resolved", "closed"].includes(originalStatus ?? "");
+
+    if (isTransitioningToResolved) {
+      setSaveError("Use the Resolve action to complete a deficiency. Changing the status here does not record who resolved it or return eligible equipment to service.");
       return;
     }
 
