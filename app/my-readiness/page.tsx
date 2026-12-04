@@ -963,23 +963,6 @@ export default async function MyReadinessPage() {
   const calendarYearTotalTrainingHours =
     calendarYearFireTrainingHours + calendarYearEmsTrainingHours + calendarYearOtherTrainingHours;
 
-  const fireTrainingByCategoryMap = new Map<string, { categoryName: string; hours: number }>();
-  const emsTrainingByCategoryMap = new Map<string, { categoryName: string; hours: number }>();
-  const otherTrainingByCategoryMap = new Map<string, { categoryName: string; hours: number }>();
-
-  for (const row of calendarYearRecords) {
-    const key = row.categoryId ?? `uncategorized-${row.bucket}`;
-    const sourceMap =
-      row.bucket === "ems" ? emsTrainingByCategoryMap : row.bucket === "other" ? otherTrainingByCategoryMap : fireTrainingByCategoryMap;
-    const current = sourceMap.get(key) ?? { categoryName: row.categoryName, hours: 0 };
-    current.hours += row.hours;
-    sourceMap.set(key, current);
-  }
-
-  const fireTrainingBreakdown = Array.from(fireTrainingByCategoryMap.values()).sort((a, b) => b.hours - a.hours);
-  const emsTrainingBreakdown = Array.from(emsTrainingByCategoryMap.values()).sort((a, b) => b.hours - a.hours);
-  const otherTrainingBreakdown = Array.from(otherTrainingByCategoryMap.values()).sort((a, b) => b.hours - a.hours);
-
   const assignedDeficiencyIds = assignedDeficiencies.map((row) => row.id).filter((id) => typeof id === "string" && id.length > 0);
   let assignmentHistoryRows: DeficiencyAssignmentHistoryRow[] = [];
 
@@ -1295,6 +1278,15 @@ export default async function MyReadinessPage() {
           </div>
         </section>
 
+        <div className="flex justify-end">
+             <AddTrainingButton
+               departmentId={currentMember.departmentId}
+               currentMemberId={currentMember.id}
+               categories={addTrainingCategories}
+               emsCourseDefinitions={emsCourseDefinitions}
+             />
+        </div>
+
         <EmsContinuingEducationSection
           emsRecordsCounted={emsTrainingRecords.length}
           iowaProfile={activeIowaProfile}
@@ -1311,12 +1303,7 @@ export default async function MyReadinessPage() {
                <h2 className="text-2xl font-semibold uppercase tracking-[0.04em] text-white">Training</h2>
                <p className="mt-1 text-sm text-neutral-400">Calendar Year {currentCalendarYear}</p>
              </div>
-             <AddTrainingButton
-               departmentId={currentMember.departmentId}
-               currentMemberId={currentMember.id}
-               categories={addTrainingCategories}
-               emsCourseDefinitions={emsCourseDefinitions}
-             />
+
            </div>
 
            <div className="mt-4 grid gap-3 md:grid-cols-4">
@@ -1399,59 +1386,7 @@ export default async function MyReadinessPage() {
              )}
            </div>
 
-           <div className="mt-4 rounded-xl border border-white/10 bg-[#121212] p-4">
-             <h3 className="text-sm font-semibold uppercase tracking-[0.14em] text-neutral-200">Training Breakdown</h3>
-             <p className="mt-1 text-xs text-neutral-500">Where your calendar-year training hours came from.</p>
-             <div className="mt-3 grid gap-3 lg:grid-cols-2 lg:items-start">
-               <div className="self-start rounded-lg border border-red-500/20 bg-[#151515] p-3">
-                 <p className="text-xs font-semibold uppercase tracking-[0.12em] text-red-300">Fire Training</p>
-                 {fireTrainingBreakdown.length === 0 ? (
-                   <p className="mt-2 text-sm text-neutral-400">No Fire training hours recorded this year.</p>
-                 ) : (
-                   <div className="mt-2 space-y-1.5">
-                     {fireTrainingBreakdown.map((row, index) => (
-                       <div key={`fire-${row.categoryName}-${index}`} className="flex items-center justify-between rounded-md border border-red-500/10 bg-white/[0.02] px-2.5 py-1.5 text-sm text-neutral-200">
-                         <span>{row.categoryName}</span>
-                         <span className="font-semibold text-red-100">{row.hours.toFixed(2)} hrs</span>
-                       </div>
-                     ))}
-                   </div>
-                 )}
-               </div>
 
-               <div className="self-start rounded-lg border border-sky-500/20 bg-[#151515] p-3">
-                 <p className="text-xs font-semibold uppercase tracking-[0.12em] text-sky-300">EMS Training</p>
-                 {emsTrainingBreakdown.length === 0 ? (
-                   <p className="mt-2 text-sm text-neutral-400">No EMS training hours recorded this year.</p>
-                 ) : (
-                   <div className="mt-2 space-y-1.5">
-                     {emsTrainingBreakdown.map((row, index) => (
-                       <div key={`ems-${row.categoryName}-${index}`} className="flex items-center justify-between rounded-md border border-sky-500/10 bg-white/[0.02] px-2.5 py-1.5 text-sm text-neutral-200">
-                         <span>{row.categoryName}</span>
-                         <span className="font-semibold text-sky-100">{row.hours.toFixed(2)} hrs</span>
-                       </div>
-                     ))}
-                   </div>
-                 )}
-               </div>
-
-               <div className="self-start rounded-lg border border-amber-500/20 bg-[#151515] p-3">
-                 <p className="text-xs font-semibold uppercase tracking-[0.12em] text-amber-300">Other Training</p>
-                 {otherTrainingBreakdown.length === 0 ? (
-                   <p className="mt-2 text-sm text-neutral-400">No other training hours recorded this year.</p>
-                 ) : (
-                   <div className="mt-2 space-y-1.5">
-                     {otherTrainingBreakdown.map((row, index) => (
-                       <div key={`other-${row.categoryName}-${index}`} className="flex items-center justify-between rounded-md border border-amber-500/10 bg-white/[0.02] px-2.5 py-1.5 text-sm text-neutral-200">
-                         <span>{row.categoryName}</span>
-                         <span className="font-semibold text-amber-100">{row.hours.toFixed(2)} hrs</span>
-                       </div>
-                     ))}
-                   </div>
-                 )}
-               </div>
-             </div>
-           </div>
          </section>
 
          <section className="rounded-2xl border border-white/10 bg-neutral-900/70 p-6">
