@@ -9,6 +9,7 @@ export type FireExtinguisherApparatusOption = {
 
 export type FireExtinguisherFormValues = {
 	extinguisherNumber: string;
+	lastServicedDate: string;
 	extinguisherType: string;
 	customExtinguisherType: string;
 	locationType: "Apparatus" | "Station Storage" | "Station/Building" | "Other";
@@ -59,6 +60,7 @@ export default function FireExtinguisherFormModal({
 	hasExistingPhoto = false,
 }: FireExtinguisherFormModalProps) {
 	const [extinguisherNumber, setExtinguisherNumber] = useState(initialValues?.extinguisherNumber ?? "");
+	const [lastServicedDate, setLastServicedDate] = useState(initialValues?.lastServicedDate ?? "");
 	const [extinguisherType, setExtinguisherType] = useState(initialValues?.extinguisherType ?? "Water");
 	const [customExtinguisherType, setCustomExtinguisherType] = useState(initialValues?.customExtinguisherType ?? "");
 	const [locationType, setLocationType] = useState<FireExtinguisherFormValues["locationType"]>(initialValues?.locationType ?? "Station Storage");
@@ -105,6 +107,11 @@ export default function FireExtinguisherFormModal({
 							className="w-full rounded-xl border border-white/10 bg-[#0c0c0c] px-4 py-3 text-sm text-white placeholder:text-zinc-600 focus:border-red-500/50 focus:outline-none"
 							placeholder="EXT-001"
 						/>
+					</label>
+
+					<label className="space-y-2">
+						<span className="text-xs font-semibold uppercase tracking-[0.18em] text-zinc-400">Last Date Serviced</span>
+						<input type="date" value={lastServicedDate} onChange={(event) => setLastServicedDate(event.target.value)} className="w-full rounded-xl border border-white/10 bg-[#0c0c0c] px-4 py-3 text-sm text-white focus:border-red-500/50 focus:outline-none" />
 					</label>
 
 					<label className="space-y-2">
@@ -263,6 +270,7 @@ export default function FireExtinguisherFormModal({
 
 								onSave({
 									extinguisherNumber: extinguisherNumber.trim(),
+					lastServicedDate,
 									extinguisherType: finalType,
 									customExtinguisherType: customExtinguisherType.trim(),
 									locationType,

@@ -9,6 +9,7 @@ type UploadPayload = {
 
 type CreateFireExtinguisherPayload = {
 	extinguisherNumber?: unknown;
+	lastServicedDate?: unknown;
 	extinguisherType?: unknown;
 	customExtinguisherType?: unknown;
 	locationType?: unknown;
@@ -159,7 +160,7 @@ export async function GET() {
 
 		const { data, error } = await supabase
 			.from("fire_extinguishers")
-			.select("id, extinguisher_number, extinguisher_type, location_type, apparatus_id, apparatus:apparatus_id(name), other_location, status, notes, photo_path, created_at, updated_at")
+			.select("id, extinguisher_number, last_serviced_date, extinguisher_type, location_type, apparatus_id, apparatus:apparatus_id(name), other_location, status, notes, photo_path, created_at, updated_at")
 			.eq("department_id", currentMember.departmentId)
 			.order("status", { ascending: true })
 			.order("extinguisher_number", { ascending: true });
@@ -191,6 +192,7 @@ export async function POST(request: Request) {
 		}
 
 		const extinguisherNumber = asTrimmedString(payload.extinguisherNumber);
+		const lastServicedDate = asTrimmedString(payload.lastServicedDate) || null;
 		const extinguisherTypeInput = asTrimmedString(payload.extinguisherType);
 		const customExtinguisherType = asTrimmedString(payload.customExtinguisherType);
 		const locationType = asTrimmedString(payload.locationType);
@@ -247,6 +249,7 @@ export async function POST(request: Request) {
 				id: parentId,
 				department_id: currentMember.departmentId,
 				extinguisher_number: extinguisherNumber,
+				last_serviced_date: lastServicedDate,
 				extinguisher_type: extinguisherType,
 				location_type: locationType,
 				apparatus_id: locationType === "Apparatus" ? apparatusId : null,

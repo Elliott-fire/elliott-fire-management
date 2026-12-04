@@ -12,6 +12,7 @@ import { calculateFireExtinguisherReadiness } from "@/lib/inventory/fire-extingu
 export type FireExtinguisherRow = {
 	id: string;
 	extinguisher_number: string;
+	last_serviced_date: string | null;
 	extinguisher_type: string;
 	location_type: "Apparatus" | "Station Storage" | "Station/Building" | "Other";
 	apparatus_id: string | null;
@@ -132,6 +133,7 @@ function toFormValues(row: FireExtinguisherRow): FireExtinguisherFormValues {
 
 	return {
 		extinguisherNumber: row.extinguisher_number,
+		lastServicedDate: row.last_serviced_date ?? "",
 		extinguisherType: typeIsCustom ? "Other" : storedType || "Water",
 		customExtinguisherType: typeIsCustom ? storedType : "",
 		locationType: row.location_type,
@@ -429,6 +431,7 @@ export default function FireExtinguisherWorkspace({
 			const photoUpload = values.photoFile ? await fileToUploadPayload(values.photoFile) : null;
 			const requestPayload = {
 				extinguisherNumber: values.extinguisherNumber,
+				lastServicedDate: values.lastServicedDate,
 				extinguisherType: values.extinguisherType,
 				customExtinguisherType: values.customExtinguisherType,
 				locationType: values.locationType,
@@ -590,8 +593,9 @@ export default function FireExtinguisherWorkspace({
 
 						<div className="mt-5 overflow-hidden rounded-2xl border border-white/10">
 							<div className="h-[692px] overflow-x-auto overflow-y-auto">
-								<div className="sticky top-0 grid grid-cols-[1.1fr_1fr_1fr_0.7fr_0.7fr] gap-0 border-b border-white/10 bg-[#151515] px-4 py-3 text-xs font-semibold uppercase tracking-[0.16em] text-zinc-500">
+								<div className="sticky top-0 grid grid-cols-[1fr_0.8fr_1fr_1fr_0.7fr_0.7fr] gap-0 border-b border-white/10 bg-[#151515] px-4 py-3 text-xs font-semibold uppercase tracking-[0.16em] text-zinc-500">
 									<div>Number</div>
+									<div>Last Serviced</div>
 									<div>Type</div>
 									<div>Location</div>
 									<div>Status</div>
@@ -616,6 +620,7 @@ export default function FireExtinguisherWorkspace({
 														<p className="font-semibold text-white">{row.extinguisher_number}</p>
 														<p className="mt-1 text-xs text-zinc-500">{row.created_at ? formatDate(row.created_at) : "-"}</p>
 													</div>
+													<div className="pr-3 text-sm text-zinc-300">{row.last_serviced_date ? formatDate(row.last_serviced_date) : "-"}</div>
 													<div className="pr-3 text-sm text-zinc-300">{getDisplayExtinguisherType(row)}</div>
 													<div className="pr-3 text-sm text-zinc-300">
 														{row.location_type === "Apparatus"
