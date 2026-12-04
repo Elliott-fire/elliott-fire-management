@@ -21,5 +21,5 @@ export function hydroResultButtonClass(result: "Pass" | "Fail", selected: boolea
 }
 
 export function shouldMarkCylinderOutOfService(isHydrostatic: boolean, requested: boolean) {
-  return !isHydrostatic || requested;
+  return requested;
 }
