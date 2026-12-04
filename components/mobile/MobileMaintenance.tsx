@@ -322,7 +322,11 @@ export default function MobileMaintenance({
                 <span className="text-xs font-bold text-white/45">{filteredRows.length}</span>
               </div>
               {filteredRows.length === 0 ? <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-5 text-sm font-bold text-white/45">No maintenance records found.</div> : null}
-              {filteredRows.map((record) => <MaintenanceCard key={record.id} record={record} />)}
+              {filteredRows.length > 0 ? (
+                <div className="max-h-[100rem] overflow-y-auto overscroll-contain pr-1">
+                  {filteredRows.map((record) => <MaintenanceCard key={record.id} record={record} />)}
+                </div>
+              ) : null}
             </section>
           </>
         ) : null}
