@@ -139,7 +139,7 @@ export default function HydrostaticWorkspace({ departmentId, cylinderId, resultI
       {!editing && <div className="flex gap-2">
         {(["Pass", "Fail", ""] as const).map((value) => <button key={value || "clear"} className={`rounded-lg border px-3 py-2 text-xs font-semibold transition ${value === "Pass" ? "border-emerald-500/30 bg-emerald-900/20 text-emerald-100 hover:bg-emerald-900/30" : value === "Fail" ? "border-red-500/30 bg-red-900/20 text-red-100 hover:bg-red-900/30" : "border-white/15 bg-neutral-900 text-white hover:bg-neutral-800"}`} onClick={() => setForm({ ...form, results: setAllHydroResults(selectable.map((c) => c.id), value) })}>{value ? `Select All ${value}` : "Clear All"}</button>)}
       </div>}
-      <div className="max-h-80 overflow-auto">{selectable.map((cylinder) => <div key={cylinder.id} className="flex items-center justify-between gap-3 border-b border-white/10 py-2">
+      <div className="max-h-96 overflow-y-auto overscroll-contain pr-2">{selectable.map((cylinder) => <div key={cylinder.id} className="flex items-center justify-between gap-3 border-b border-white/10 py-2">
         <span>{cylinder.cylinder_number} <span className="text-neutral-400">({cylinder.status})</span></span>
         <div className="flex gap-2">{(["Pass", "Fail"] as const).map((result) => <button key={result}
           aria-pressed={form.results[cylinder.id] === result}
@@ -152,9 +152,10 @@ export default function HydrostaticWorkspace({ departmentId, cylinderId, resultI
     <h2 className="text-xl font-bold">{cylinderId ? `History: ${cylinders.find((c) => c.id === cylinderId)?.cylinder_number ?? "Cylinder"}` : "Completed sessions and cylinder history"}</h2>
     {(cylinderId || resultId) && <Link className="text-blue-300 underline" href="/inventory/scba-cylinders/hydrostatic-testing">Show all sessions</Link>}
     {displayedSessions.length === 0 && <p className="text-neutral-400">No recorded hydrostatic sessions.</p>}
-    {displayedSessions.map((session) => <section key={session.id} className="space-y-3 rounded-xl border border-neutral-700 bg-[#2E2E2E] p-5">
+    {displayedSessions.map((session) => <section key={session.id} className="rounded-xl border border-neutral-700 bg-[#2E2E2E] p-4">
       <div className="flex flex-wrap justify-between gap-2"><h3 className="font-bold">{session.test_date} — {session.tester_name}, {session.company_name}</h3>
         <button className={buttonClass} disabled={busy} onClick={() => editSession(session)}>Correct Session</button></div>
+      <div className="mt-3 max-h-[34rem] space-y-3 overflow-y-auto overscroll-contain pr-2">
       {session.notes && <p className="text-sm">{session.notes}</p>}
       {session.scba_hydro_results.map((result) => {
         const cylinder = cylinders.find((c) => c.id === result.cylinder_id);
@@ -174,6 +175,7 @@ export default function HydrostaticWorkspace({ departmentId, cylinderId, resultI
         <label className="block text-sm">Upload PDF or photo (maximum 15 MB)
           <input disabled={busy} type="file" accept=".pdf,.jpg,.jpeg,.png,.webp,.heic,.heif" onChange={(e) => { const file = e.target.files?.[0]; if (file) void upload(session.id, file); e.target.value = ""; }} />
         </label>
+      </div>
       </div>
     </section>)}
   </div>;
