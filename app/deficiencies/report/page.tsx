@@ -470,7 +470,11 @@ async function resolveCurrentInventoryApparatusDefault(
   return "";
 }
 
-async function resolveCurrentReporter(apparatusId?: string) {
+async function resolveCurrentReporter(
+  apparatusId?: string,
+  inventoryCategory?: string,
+  inventoryItemId?: string,
+) {
   const {
     data: { user },
   } = await supabase.auth.getUser();
@@ -480,7 +484,21 @@ async function resolveCurrentReporter(apparatusId?: string) {
   }
 
   let departmentId = "";
-  if (apparatusId && apparatusId !== STATION_SUPPLY_OPTION.id) {
+  if (inventoryCategory === "ems-equipment" && inventoryItemId) {
+    const { data: equipment, error: equipmentError } = await supabase
+      .from("ems_equipment")
+      .select("department_id")
+      .eq("id", inventoryItemId)
+      .maybeSingle();
+
+    if (equipmentError || typeof equipment?.department_id !== "string") {
+      console.error("[deficiency-report] unable to resolve EMS equipment department for reporter", equipmentError);
+      return null;
+    }
+    departmentId = equipment.department_id;
+  }
+
+  if (!departmentId && apparatusId && apparatusId !== STATION_SUPPLY_OPTION.id) {
     const { data: apparatus, error: apparatusError } = await supabase
       .from("apparatus")
       .select("department_id")
@@ -1002,7 +1020,7 @@ function ReportDeficiencyPageContent() {
       return;
     }
 
-    const reporter = await resolveCurrentReporter(formState.apparatusId || apparatusIdParam || undefined);
+    const reporter = await resolveCurrentReporter(formState.apparatusId || apparatusIdParam || undefined, normalizedInventoryCategory, inventoryItemId);
     if (!reporter) {
       setErrorMessage("Unable to determine your Redline HQ member identity.");
       return;
