@@ -1224,7 +1224,7 @@ function ReportDeficiencyPageContent() {
       member_id: reporter.memberId,
     });
 
-    if (deficiencyCausedOutOfService && effectiveApparatusId && effectiveApparatusId !== STATION_SUPPLY_OPTION.id) {
+    if (deficiencyCausedOutOfService && !inventoryItemId && effectiveApparatusId && effectiveApparatusId !== STATION_SUPPLY_OPTION.id) {
       const { error: apparatusOosError } = await supabase.from("apparatus").update({ status: "out_of_service", out_of_service_source: "deficiency" }).eq("id", effectiveApparatusId).neq("status", "out_of_service");
       if (apparatusOosError) { setErrorMessage(`The deficiency was saved, but the apparatus could not be marked Out of Service: ${apparatusOosError.message}`); setIsSubmitting(false); return; }
     }
