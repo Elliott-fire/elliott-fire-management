@@ -270,6 +270,7 @@ export default function FireExtinguisherFormModal({
 
 								onSave({
 									extinguisherNumber: extinguisherNumber.trim(),
+					lastServicedDate,
 									extinguisherType: finalType,
 									customExtinguisherType: customExtinguisherType.trim(),
 									locationType,
