@@ -59,6 +59,7 @@ type EmsContinuingEducationSectionProps = {
   warnings: string[];
   unclassifiedCount: number;
   emptyMessage: string;
+  compact?: boolean;
 };
 
 // Read-only display shared by My Readiness and the Personnel profile.
@@ -70,6 +71,7 @@ export default function EmsContinuingEducationSection({
   warnings,
   unclassifiedCount,
   emptyMessage,
+  compact = false,
 }: EmsContinuingEducationSectionProps) {
   return (
     <section className="rounded-2xl border border-white/10 bg-neutral-900/70 p-6">
@@ -83,6 +85,7 @@ export default function EmsContinuingEducationSection({
        </div>
      </div>
 
+     <div className={compact ? "mt-4 max-h-[24rem] overflow-y-auto pr-2" : ""}>
      {iowaProfile === null && nremtProfile === null ? (
        <div className="mt-4 rounded-xl border border-dashed border-neutral-700 bg-neutral-950 p-6 text-sm text-neutral-400">
          {emptyMessage}
@@ -181,6 +184,7 @@ export default function EmsContinuingEducationSection({
          ) : null}
        </>
      )}
+     </div>
     </section>
   );
 }
