@@ -96,6 +96,7 @@ export default function MobileHoseQuickTest({
   const [participantSearch, setParticipantSearch] = useState("");
 
   const activeDeficiencyIds = new Set(localDeficiencyHoseIds);
+  const activeOosDeficiencyIds = new Set(localOosDeficiencyHoseIds);
   const matches = useMemo(() => {
     const query = quickInput.trim().toLowerCase();
     if (!query) return [];
@@ -195,7 +196,7 @@ export default function MobileHoseQuickTest({
         .neq("status", "Out of Service")
         .select("id, status")
         .maybeSingle();
-      if (hoseUpdate.error || (hoseUpdate.data && hoseUpdate.data.status !== "Out of Service")) {
+      if (hoseUpdate.error || !hoseUpdate.data || hoseUpdate.data.status !== "Out of Service") {
         setError(hoseUpdate.error?.message || "The deficiency was saved, but the hose could not be marked Out of Service. Finish the test to retry the status update.");
       }
     }
@@ -229,7 +230,7 @@ export default function MobileHoseQuickTest({
     const nextTestDate = addOneYearIso(testingDate);
 
     for (const hose of testedHoses) {
-      const hasExplicitOosDeficiency = localOosDeficiencyHoseIds.has(hose.id);
+      const hasExplicitOosDeficiency = activeOosDeficiencyIds.has(hose.id);
       const wasAlreadyOutOfService = hose.status.trim().toLowerCase() === "out of service";
       const nextStatus = statuses[hose.id] === "failed" || hasExplicitOosDeficiency || wasAlreadyOutOfService ? "Out of Service" : "Ready";
       const update = await supabase.from("fire_hose").update({ next_test_date: nextTestDate, status: nextStatus }).eq("id", hose.id).eq("department_id", departmentId).select("id, next_test_date, status").single();
