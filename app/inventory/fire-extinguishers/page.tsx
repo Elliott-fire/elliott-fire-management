@@ -110,6 +110,7 @@ export default async function FireExtinguishersInventoryPage() {
 			.map((row) => ({
 				id: typeof row.id === "string" ? row.id : String(row.id ?? ""),
 				extinguisher_number: typeof row.extinguisher_number === "string" ? row.extinguisher_number : "",
+				last_serviced_date: typeof row.last_serviced_date === "string" ? row.last_serviced_date : null,
 				extinguisher_type: typeof row.extinguisher_type === "string" ? row.extinguisher_type : "",
 				location_type:
 					typeof row.location_type === "string" &&
