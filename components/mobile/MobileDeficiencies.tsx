@@ -174,6 +174,7 @@ export default function MobileDeficiencies({
   const [categoryId, setCategoryId] = useState("");
   const [priorityId, setPriorityId] = useState("");
   const [selectedItem, setSelectedItem] = useState<RelatedItem | null>(null);
+  const [markOutOfService, setMarkOutOfService] = useState(false);
   const [itemType, setItemType] = useState("apparatus_id");
   const [itemSearch, setItemSearch] = useState("");
   const [photo, setPhoto] = useState<File | null>(null);
@@ -218,6 +219,7 @@ export default function MobileDeficiencies({
     setCategoryId("");
     setPriorityId("");
     setSelectedItem(null);
+    setMarkOutOfService(false);
     setItemType("apparatus_id");
     setItemSearch("");
     setPhoto(null);
@@ -293,6 +295,9 @@ export default function MobileDeficiencies({
       status: openStatusId,
       photo_path: photoPath,
       reported_by: memberId,
+      marked_out_of_service: markOutOfService,
+      out_of_service_marked_by: markOutOfService ? memberId : null,
+      out_of_service_marked_at: markOutOfService ? now : null,
       ...linkFields,
     };
 
@@ -310,8 +315,30 @@ export default function MobileDeficiencies({
       member_id: memberId,
     });
 
-    if (selectedItem && sideEffectTables[selectedItem.type]) {
-      await supabase.from(sideEffectTables[selectedItem.type]).update({ status: "Out of Service" }).eq("id", selectedItem.id);
+    if (markOutOfService && selectedItem?.type === "apparatus_id") {
+      const { error: apparatusError } = await supabase
+        .from("apparatus")
+        .update({ status: "out_of_service", out_of_service_source: "deficiency" })
+        .eq("id", selectedItem.id)
+        .neq("status", "out_of_service");
+      if (apparatusError) {
+        setError("The deficiency was saved, but the apparatus could not be marked Out of Service.");
+        setSaving(false);
+        return;
+      }
+    }
+
+    if (markOutOfService && selectedItem && sideEffectTables[selectedItem.type]) {
+      const { error: equipmentError } = await supabase
+        .from(sideEffectTables[selectedItem.type])
+        .update({ status: "Out of Service" })
+        .eq("id", selectedItem.id)
+        .neq("status", "Out of Service");
+      if (equipmentError) {
+        setError("The deficiency was saved, but the selected equipment could not be marked Out of Service.");
+        setSaving(false);
+        return;
+      }
     }
 
     const savedRow: Deficiency = {
@@ -470,6 +497,13 @@ export default function MobileDeficiencies({
                   ))}
                 </div>
               </section>
+
+              {selectedItem ? (
+                <label className="flex items-start gap-3 rounded-2xl border border-amber-300/20 bg-amber-300/[0.06] p-4 text-sm text-white/85">
+                  <input type="checkbox" checked={markOutOfService} onChange={(event) => setMarkOutOfService(event.target.checked)} className="mt-0.5 h-5 w-5 accent-red-500" />
+                  <span><strong className="block">Mark this item Out of Service</strong><span className="mt-1 block text-white/55">Optional. Leave unchecked to record the deficiency without changing the item's service status.</span></span>
+                </label>
+              ) : null}
 
               <section className="rounded-2xl border border-white/12 bg-white/[0.03] p-4">
                 <h2 className="text-sm font-black uppercase tracking-[0.16em] text-white/75">Photo</h2>
