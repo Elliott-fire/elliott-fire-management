@@ -1386,6 +1386,7 @@ export default async function MyReadinessPage() {
           warnings={firefighterVisibleEmsWarnings}
           unclassifiedCount={displayUnclassifiedRecordIds.length}
           emptyMessage="No EMS track profile configured for this member yet. Set Iowa/NREMT status on the Personnel profile."
+          compact
         />
 
 <section className="rounded-2xl border border-white/10 bg-neutral-900/70 p-6">
@@ -1404,7 +1405,7 @@ export default async function MyReadinessPage() {
                No EMS certifications are currently on your record.
              </div>
            ) : (
-             <div className="mt-4 space-y-3">
+             <div className="mt-4 max-h-[24rem] space-y-3 overflow-y-auto pr-2">
                {emsCertificationCards.map((row) => (
                  <div key={row.id} className="rounded-xl border border-white/10 bg-[#141414] px-4 py-3">
                    <div className="flex flex-wrap items-center justify-between gap-3">
@@ -1452,7 +1453,7 @@ export default async function MyReadinessPage() {
                No general certifications are currently on your record.
              </div>
            ) : (
-             <div className="mt-4 space-y-3">
+             <div className="mt-4 max-h-[24rem] space-y-3 overflow-y-auto pr-2">
                {generalCertificationCards.map((row) => (
                  <div key={row.id} className="rounded-xl border border-white/10 bg-[#141414] px-4 py-3">
                    <div className="flex flex-wrap items-center justify-between gap-3">
