@@ -569,7 +569,7 @@ function ReportDeficiencyPageContent() {
   const [openStatusId, setOpenStatusId] = useState("");
   const [isLoadingOptions, setIsLoadingOptions] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [hydroOutOfService, setHydroOutOfService] = useState(false);
+  const [markOutOfService, setMarkOutOfService] = useState(false);
   const [submittedHydroDeficiencyId, setSubmittedHydroDeficiencyId] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [resolvedInventoryItemLabel, setResolvedInventoryItemLabel] = useState(inventoryItemLabel);
@@ -1184,6 +1184,9 @@ function ReportDeficiencyPageContent() {
       status: openStatusId,
       photo_path: uploadedPhotoPath,
       reported_by: reporter.memberId,
+      marked_out_of_service: markOutOfService,
+      out_of_service_marked_by: markOutOfService ? reporter.memberId : null,
+      out_of_service_marked_at: markOutOfService ? now : null,
       check_session_id: activeCheckSessionId || null,
       fire_hose_id: isFireHoseDeficiency && inventoryItemId ? inventoryItemId : null,
       scba_cylinder_id: isScbaCylinderDeficiency && inventoryItemId ? inventoryItemId : null,
@@ -1221,8 +1224,8 @@ function ReportDeficiencyPageContent() {
       member_id: reporter.memberId,
     });
 
-    const shouldUpdateScbaCylinderDeficiency = isScbaCylinderDeficiency && shouldMarkCylinderOutOfService(isHydrostaticDeficiency, hydroOutOfService);
-    if ((isFireHoseDeficiency || shouldUpdateScbaCylinderDeficiency || isScbaPackDeficiency || isPieDeficiency || isGasMonitorDeficiency || isBatteryDeficiency || isThermalImagingCameraDeficiency || isGroundLadderDeficiency) && inventoryItemId) {
+    const shouldUpdateScbaCylinderDeficiency = isScbaCylinderDeficiency && shouldMarkCylinderOutOfService(isHydrostaticDeficiency, markOutOfService);
+    if (markOutOfService && (isFireHoseDeficiency || shouldUpdateScbaCylinderDeficiency || isScbaPackDeficiency || isPieDeficiency || isGasMonitorDeficiency || isBatteryDeficiency || isThermalImagingCameraDeficiency || isGroundLadderDeficiency) && inventoryItemId) {
       let inventoryTable = "fire_hose";
 
       if (isScbaCylinderDeficiency) {
@@ -1443,9 +1446,9 @@ function ReportDeficiencyPageContent() {
               </div>
             </div>
 
-            {isHydrostaticDeficiency && <label className="flex items-center gap-2 text-sm text-zinc-200">
-              <input type="checkbox" checked={hydroOutOfService} onChange={(event) => setHydroOutOfService(event.target.checked)} />
-              Mark this cylinder Out of Service when the deficiency is submitted
+            {(Boolean(inventoryItemId) || Boolean(effectiveApparatusId && effectiveApparatusId !== STATION_SUPPLY_OPTION.id)) && <label className="flex items-center gap-2 text-sm text-zinc-200">
+              <input type="checkbox" checked={markOutOfService} onChange={(event) => setMarkOutOfService(event.target.checked)} />
+              Mark the affected item Out of Service when this deficiency is submitted
             </label>}
             <div className="flex justify-end gap-3 border-t border-white/10 pt-6">
               <Link
