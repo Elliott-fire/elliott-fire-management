@@ -9,7 +9,7 @@ export default function MobileScanPage() {
   const router = useRouter();
   const handleResolved = useCallback((result: QrResolvedObject) => {
     if (result.type === "scba_pack") {
-      router.push(`/mobile/scba-inspections?packId=${encodeURIComponent(result.id)}`);
+      router.push(`/mobile/scba-inspections?returnTo=%2Fmobile&packId=${encodeURIComponent(result.id)}`);
       return;
     }
 
