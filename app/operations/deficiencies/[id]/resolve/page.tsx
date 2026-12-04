@@ -176,10 +176,11 @@ export default function ResolveDeficiencyPage() {
       setIsLoadingContext(true);
       setErrorMessage(null);
 
-      const [permissionResult, statusesResult, deficiencyResult] = await Promise.all([
+      const [permissionResult, membersResult, statusesResult, deficiencyResult] = await Promise.all([
         supabase.rpc("can_resolve_deficiency", { p_deficiency_id: deficiencyId }),
+        supabase.from("members").select("id, first_name, last_name").order("last_name").order("first_name"),
         supabase.from("deficiency_statuses").select("id, name").order("display_order"),
-        supabase.from("deficiencies").select("id, apparatus_id, department_id").eq("id", deficiencyId).maybeSingle(),
+        supabase.from("deficiencies").select("id, apparatus_id").eq("id", deficiencyId).maybeSingle(),
       ]);
 
       if (!isMounted) {
@@ -192,32 +193,18 @@ export default function ResolveDeficiencyPage() {
         return;
       }
 
-      if (statusesResult.error || deficiencyResult.error || !deficiencyResult.data?.department_id) {
+      if (membersResult.error || statusesResult.error || deficiencyResult.error) {
         setErrorMessage(
-          statusesResult.error?.message ||
+          membersResult.error?.message ||
+            statusesResult.error?.message ||
             deficiencyResult.error?.message ||
-            "Unable to determine which department owns this deficiency."
+            "Unable to load resolve workflow context."
         );
         setIsLoadingContext(false);
         return;
       }
 
-      const deficiencyDepartmentId = String(deficiencyResult.data.department_id);
-      const { data: membersData, error: membersError } = await supabase
-        .from("members")
-        .select("id, first_name, last_name")
-        .eq("department_id", deficiencyDepartmentId)
-        .eq("active", true)
-        .order("last_name")
-        .order("first_name");
-
-      if (membersError) {
-        setErrorMessage(membersError.message || "Unable to load department members.");
-        setIsLoadingContext(false);
-        return;
-      }
-
-      const normalizedMembers: MemberOption[] = (membersData ?? []).map((memberRow) => {
+      const normalizedMembers: MemberOption[] = (membersResult.data ?? []).map((memberRow) => {
         const row = memberRow as Record<string, unknown>;
         return {
           id: typeof row.id === "string" ? row.id : String(row.id ?? ""),
@@ -268,25 +255,9 @@ export default function ResolveDeficiencyPage() {
       return;
     }
 
-    const [permissionResult, deficiencyResult, selectedMemberResult] = await Promise.all([
-      supabase.rpc("can_resolve_deficiency", { p_deficiency_id: deficiencyId }),
-      supabase.from("deficiencies").select("department_id").eq("id", deficiencyId).maybeSingle(),
-      supabase.from("members").select("id, department_id, active").eq("id", selectedResolvedByMemberId).maybeSingle(),
-    ]);
+    const permissionResult = await supabase.rpc("can_resolve_deficiency", { p_deficiency_id: deficiencyId });
     if (permissionResult.error || !permissionResult.data) {
       setErrorMessage("You do not have permission to resolve this deficiency.");
-      return;
-    }
-    const expectedDepartmentId = deficiencyResult.data?.department_id;
-    if (
-      deficiencyResult.error ||
-      !expectedDepartmentId ||
-      selectedMemberResult.error ||
-      !selectedMemberResult.data ||
-      selectedMemberResult.data.department_id !== expectedDepartmentId ||
-      selectedMemberResult.data.active !== true
-    ) {
-      setErrorMessage("The selected member must be active and belong to the department that owns this deficiency. Please select a member from this department.");
       return;
     }
 
@@ -341,7 +312,7 @@ export default function ResolveDeficiencyPage() {
   
         const { data: linkedDeficiencies, error: linkedDeficienciesError } = await supabase
           .from("deficiencies")
-          .select("id, marked_out_of_service, status_info:deficiency_statuses!fk_deficiencies_status(active, name)")
+          .select("id, status_info:deficiency_statuses!fk_deficiencies_status(active, name)")
           .eq("fire_hose_id", linkedHoseId);
   
         if (linkedDeficienciesError) {
@@ -364,11 +335,11 @@ export default function ResolveDeficiencyPage() {
             const statusInfo = Array.isArray(row.status_info) ? row.status_info[0] : row.status_info;
             const statusName = typeof statusInfo?.name === "string" ? statusInfo.name.trim().toLowerCase() : "";
   
-            if (row.marked_out_of_service !== true || statusName === "resolved" || statusName === "closed") {
+            if (statusName === "resolved" || statusName === "closed") {
               return count;
             }
   
-            if (row.marked_out_of_service === true && statusInfo?.active === true) {
+            if (statusInfo?.active === true) {
               return count + 1;
             }
   
@@ -376,7 +347,7 @@ export default function ResolveDeficiencyPage() {
               return count;
             }
   
-            const isUnresolvedByName = row.marked_out_of_service === true && statusName !== "resolved" && statusName !== "closed";
+            const isUnresolvedByName = statusName !== "resolved" && statusName !== "closed";
             return isUnresolvedByName ? count + 1 : count;
           }, 0);
   
@@ -407,7 +378,7 @@ export default function ResolveDeficiencyPage() {
   
         const { data: linkedDeficiencies, error: linkedDeficienciesError } = await supabase
           .from("deficiencies")
-          .select("id, marked_out_of_service, status_info:deficiency_statuses!fk_deficiencies_status(name)")
+          .select("id, status_info:deficiency_statuses!fk_deficiencies_status(name)")
           .eq("scba_cylinder_id", linkedCylinderId);
   
         if (linkedDeficienciesError) {
@@ -424,7 +395,7 @@ export default function ResolveDeficiencyPage() {
         const unresolvedCount = (linkedDeficiencies ?? []).reduce((count, row) => {
           const statusInfo = Array.isArray(row.status_info) ? row.status_info[0] : row.status_info;
           const statusName = typeof statusInfo?.name === "string" ? statusInfo.name.trim().toLowerCase() : "";
-          const isUnresolved = row.marked_out_of_service === true && statusName !== "resolved" && statusName !== "closed";
+          const isUnresolved = statusName !== "resolved" && statusName !== "closed";
           return isUnresolved ? count + 1 : count;
         }, 0);
   
@@ -481,7 +452,7 @@ export default function ResolveDeficiencyPage() {
   
         const { data: linkedDeficiencies, error: linkedDeficienciesError } = await supabase
           .from("deficiencies")
-          .select("id, marked_out_of_service, status_info:deficiency_statuses!fk_deficiencies_status(active, name)")
+          .select("id, status_info:deficiency_statuses!fk_deficiencies_status(active, name)")
           .eq("scba_pack_id", linkedPackId);
   
         if (linkedDeficienciesError) {
@@ -503,11 +474,11 @@ export default function ResolveDeficiencyPage() {
           const statusInfo = Array.isArray(row.status_info) ? row.status_info[0] : row.status_info;
   
           const statusName = typeof statusInfo?.name === "string" ? statusInfo.name.trim().toLowerCase() : "";
-          if (row.marked_out_of_service !== true || statusName === "resolved" || statusName === "closed") {
+          if (statusName === "resolved" || statusName === "closed") {
             return count;
           }
   
-          if (row.marked_out_of_service === true && statusInfo?.active === true) {
+          if (statusInfo?.active === true) {
             return count + 1;
           }
   
@@ -515,7 +486,7 @@ export default function ResolveDeficiencyPage() {
             return count;
           }
   
-          const isUnresolvedByName = row.marked_out_of_service === true && statusName !== "resolved" && statusName !== "closed";
+          const isUnresolvedByName = statusName !== "resolved" && statusName !== "closed";
           return isUnresolvedByName ? count + 1 : count;
         }, 0);
   
@@ -570,7 +541,7 @@ export default function ResolveDeficiencyPage() {
   
         const { data: linkedDeficiencies, error: linkedDeficienciesError } = await supabase
           .from("deficiencies")
-          .select("id, marked_out_of_service, status_info:deficiency_statuses!fk_deficiencies_status(name)")
+          .select("id, status_info:deficiency_statuses!fk_deficiencies_status(name)")
           .eq("pie_equipment_id", linkedPieId);
   
         if (linkedDeficienciesError) {
@@ -591,7 +562,7 @@ export default function ResolveDeficiencyPage() {
   
           const statusInfo = Array.isArray(row.status_info) ? row.status_info[0] : row.status_info;
           const statusName = typeof statusInfo?.name === "string" ? statusInfo.name.trim().toLowerCase() : "";
-          const isUnresolved = row.marked_out_of_service === true && statusName !== "resolved" && statusName !== "closed";
+          const isUnresolved = statusName !== "resolved" && statusName !== "closed";
           return isUnresolved ? count + 1 : count;
         }, 0);
   
@@ -672,7 +643,7 @@ export default function ResolveDeficiencyPage() {
   
         const { data: linkedDeficiencies, error: linkedDeficienciesError } = await supabase
           .from("deficiencies")
-          .select("id, marked_out_of_service, status_info:deficiency_statuses!fk_deficiencies_status(active, name)")
+          .select("id, status_info:deficiency_statuses!fk_deficiencies_status(active, name)")
           .eq("gas_monitor_id", linkedMonitorId);
   
         if (linkedDeficienciesError) {
@@ -694,11 +665,11 @@ export default function ResolveDeficiencyPage() {
           const statusInfo = Array.isArray(row.status_info) ? row.status_info[0] : row.status_info;
           const statusName = typeof statusInfo?.name === "string" ? statusInfo.name.trim().toLowerCase() : "";
   
-          if (row.marked_out_of_service !== true || statusName === "resolved" || statusName === "closed") {
+          if (statusName === "resolved" || statusName === "closed") {
             return count;
           }
   
-          if (row.marked_out_of_service === true && statusInfo?.active === true) {
+          if (statusInfo?.active === true) {
             return count + 1;
           }
   
@@ -706,7 +677,7 @@ export default function ResolveDeficiencyPage() {
             return count;
           }
   
-          const isUnresolvedByName = row.marked_out_of_service === true && statusName !== "resolved" && statusName !== "closed";
+          const isUnresolvedByName = statusName !== "resolved" && statusName !== "closed";
           return isUnresolvedByName ? count + 1 : count;
         }, 0);
   
@@ -787,7 +758,7 @@ export default function ResolveDeficiencyPage() {
   
         const { data: linkedDeficiencies, error: linkedDeficienciesError } = await supabase
           .from("deficiencies")
-          .select("id, marked_out_of_service, status_info:deficiency_statuses!fk_deficiencies_status(active, name)")
+          .select("id, status_info:deficiency_statuses!fk_deficiencies_status(active, name)")
           .eq("battery_id", linkedBatteryId);
   
         if (linkedDeficienciesError) {
@@ -809,11 +780,11 @@ export default function ResolveDeficiencyPage() {
           const statusInfo = Array.isArray(row.status_info) ? row.status_info[0] : row.status_info;
           const statusName = typeof statusInfo?.name === "string" ? statusInfo.name.trim().toLowerCase() : "";
   
-          if (row.marked_out_of_service !== true || statusName === "resolved" || statusName === "closed") {
+          if (statusName === "resolved" || statusName === "closed") {
             return count;
           }
   
-          if (row.marked_out_of_service === true && statusInfo?.active === true) {
+          if (statusInfo?.active === true) {
             return count + 1;
           }
   
@@ -821,7 +792,7 @@ export default function ResolveDeficiencyPage() {
             return count;
           }
   
-          const isUnresolvedByName = row.marked_out_of_service === true && statusName !== "resolved" && statusName !== "closed";
+          const isUnresolvedByName = statusName !== "resolved" && statusName !== "closed";
           return isUnresolvedByName ? count + 1 : count;
         }, 0);
   
@@ -902,7 +873,7 @@ export default function ResolveDeficiencyPage() {
   
         const { data: linkedDeficiencies, error: linkedDeficienciesError } = await supabase
           .from("deficiencies")
-          .select("id, marked_out_of_service, status_info:deficiency_statuses!fk_deficiencies_status(active, name)")
+          .select("id, status_info:deficiency_statuses!fk_deficiencies_status(active, name)")
           .eq("thermal_imaging_camera_id", linkedCameraId);
   
         if (linkedDeficienciesError) {
@@ -924,11 +895,11 @@ export default function ResolveDeficiencyPage() {
           const statusInfo = Array.isArray(row.status_info) ? row.status_info[0] : row.status_info;
           const statusName = typeof statusInfo?.name === "string" ? statusInfo.name.trim().toLowerCase() : "";
   
-          if (row.marked_out_of_service !== true || statusName === "resolved" || statusName === "closed") {
+          if (statusName === "resolved" || statusName === "closed") {
             return count;
           }
   
-          if (row.marked_out_of_service === true && statusInfo?.active === true) {
+          if (statusInfo?.active === true) {
             return count + 1;
           }
   
@@ -936,7 +907,7 @@ export default function ResolveDeficiencyPage() {
             return count;
           }
   
-          const isUnresolvedByName = row.marked_out_of_service === true && statusName !== "resolved" && statusName !== "closed";
+          const isUnresolvedByName = statusName !== "resolved" && statusName !== "closed";
           return isUnresolvedByName ? count + 1 : count;
         }, 0);
   
@@ -1017,7 +988,7 @@ export default function ResolveDeficiencyPage() {
   
         const { data: linkedDeficiencies, error: linkedDeficienciesError } = await supabase
           .from("deficiencies")
-          .select("id, marked_out_of_service, status_info:deficiency_statuses!fk_deficiencies_status(active, name)")
+          .select("id, status_info:deficiency_statuses!fk_deficiencies_status(active, name)")
           .eq("ground_ladder_id", linkedLadderId);
   
         if (linkedDeficienciesError) {
@@ -1039,11 +1010,11 @@ export default function ResolveDeficiencyPage() {
           const statusInfo = Array.isArray(row.status_info) ? row.status_info[0] : row.status_info;
           const statusName = typeof statusInfo?.name === "string" ? statusInfo.name.trim().toLowerCase() : "";
   
-          if (row.marked_out_of_service !== true || statusName === "resolved" || statusName === "closed") {
+          if (statusName === "resolved" || statusName === "closed") {
             return count;
           }
   
-          if (row.marked_out_of_service === true && statusInfo?.active === true) {
+          if (statusInfo?.active === true) {
             return count + 1;
           }
   
@@ -1051,7 +1022,7 @@ export default function ResolveDeficiencyPage() {
             return count;
           }
   
-          const isUnresolvedByName = row.marked_out_of_service === true && statusName !== "resolved" && statusName !== "closed";
+          const isUnresolvedByName = statusName !== "resolved" && statusName !== "closed";
           return isUnresolvedByName ? count + 1 : count;
         }, 0);
   
@@ -1134,14 +1105,15 @@ export default function ResolveDeficiencyPage() {
           p_deficiency_id: deficiencyId,
         },
       );
-
+  
       if (apparatusReconciliationError) {
-        setErrorMessage(apparatusReconciliationError.message || "Unable to reconcile apparatus service status.");
+        setErrorMessage(
+          apparatusReconciliationError.message || "Unable to reconcile apparatus out-of-service status.",
+        );
         setIsResolving(false);
         return;
       }
     }
-
 
     setIsResolving(false);
 
