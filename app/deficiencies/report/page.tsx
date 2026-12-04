@@ -1468,6 +1468,13 @@ function ReportDeficiencyPageContent() {
                 </select>
               </label>
 
+              {((Boolean(inventoryItemId) && ["fire-hose", "scba-cylinders", "scba-packs", "pie", "gas-monitors", "battery", "thermal-cameras", "ground-ladders"].includes(normalizedInventoryCategory)) || (!inventoryItemId && Boolean(formState.apparatusId && formState.apparatusId !== STATION_SUPPLY_OPTION.id))) && (
+                <label className="flex items-center gap-2 rounded-xl border border-red-500/20 bg-red-500/[0.06] px-4 py-3 text-sm text-zinc-200 md:col-span-2">
+                  <input type="checkbox" checked={markOutOfService} onChange={(event) => setMarkOutOfService(event.target.checked)} />
+                  Mark the affected item Out of Service when this deficiency is submitted
+                </label>
+              )}
+
               <label className="block md:col-span-2">
                 <span className="mb-2 block text-sm font-semibold text-zinc-200">Description</span>
                 <textarea
@@ -1506,10 +1513,6 @@ function ReportDeficiencyPageContent() {
               </div>
             </div>
 
-            {((Boolean(inventoryItemId) && ["fire-hose", "scba-cylinders", "scba-packs", "pie", "gas-monitors", "battery", "thermal-cameras", "ground-ladders"].includes(normalizedInventoryCategory)) || (!inventoryItemId && Boolean(formState.apparatusId && formState.apparatusId !== STATION_SUPPLY_OPTION.id))) && <label className="flex items-center gap-2 text-sm text-zinc-200">
-              <input type="checkbox" checked={markOutOfService} onChange={(event) => setMarkOutOfService(event.target.checked)} />
-              Mark the affected item Out of Service when this deficiency is submitted
-            </label>}
             <div className="flex justify-end gap-3 border-t border-white/10 pt-6">
               <Link
                 href={backHref}
