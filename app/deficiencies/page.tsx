@@ -1197,7 +1197,7 @@ function DeficienciesPageContent() {
 					) : filteredDeficiencies.length === 0 ? (
 						<div className="px-6 py-10 text-sm text-zinc-400">No deficiencies found.</div>
 					) : (
-						<div className="max-h-[calc(3.5rem+8*3.75rem)] overflow-x-auto overflow-y-auto">
+						<div className="max-h-[calc(3.5rem+10*3.75rem)] overflow-x-auto overflow-y-auto">
 							<table className="min-w-full divide-y divide-white/10 text-sm">
 								<thead className="bg-[#0d0d0d] text-left text-xs font-semibold uppercase tracking-[0.18em] text-zinc-400">
 									<tr>

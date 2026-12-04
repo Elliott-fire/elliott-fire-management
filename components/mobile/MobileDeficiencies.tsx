@@ -373,7 +373,7 @@ export default function MobileDeficiencies({
                 <h2 className="text-sm font-black uppercase tracking-[0.2em] text-white/80">Open / In Progress</h2>
                 <span className="text-xs font-bold text-white/45">{activeRows.length}</span>
               </div>
-              {activeRows.length === 0 ? <EmptyState label="No open deficiencies." /> : activeRows.map((row) => <DeficiencyCard key={row.id} deficiency={row} onOpen={openDetail} />)}
+              {activeRows.length === 0 ? <EmptyState label="No open deficiencies." /> : <div className="max-h-[60rem] space-y-3 overflow-y-auto overscroll-contain pr-1">{activeRows.map((row) => <DeficiencyCard key={row.id} deficiency={row} onOpen={openDetail} />)}</div>}
             </section> : null}
 
             {resolvedRows.length > 0 ? (
