@@ -1506,7 +1506,7 @@ function ReportDeficiencyPageContent() {
               </div>
             </div>
 
-            {(Boolean(inventoryItemId) || Boolean(formState.apparatusId && formState.apparatusId !== STATION_SUPPLY_OPTION.id)) && <label className="flex items-center gap-2 text-sm text-zinc-200">
+            {((Boolean(inventoryItemId) && ["fire-hose", "scba-cylinders", "scba-packs", "pie", "gas-monitors", "battery", "thermal-cameras", "ground-ladders"].includes(normalizedInventoryCategory)) || (!inventoryItemId && Boolean(formState.apparatusId && formState.apparatusId !== STATION_SUPPLY_OPTION.id))) && <label className="flex items-center gap-2 text-sm text-zinc-200">
               <input type="checkbox" checked={markOutOfService} onChange={(event) => setMarkOutOfService(event.target.checked)} />
               Mark the affected item Out of Service when this deficiency is submitted
             </label>}
