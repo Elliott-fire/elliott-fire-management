@@ -507,7 +507,7 @@ export default function MobileDeficiencies({
                 </div>
               </section>
 
-              {selectedItem ? (
+              {selectedItem && (selectedItem.type === "apparatus_id" || Boolean(sideEffectTables[selectedItem.type])) ? (
                 <label className="flex items-start gap-3 rounded-2xl border border-amber-300/20 bg-amber-300/[0.06] p-4 text-sm text-white/85">
                   <input type="checkbox" checked={markOutOfService} onChange={(event) => setMarkOutOfService(event.target.checked)} className="mt-0.5 h-5 w-5 accent-red-500" />
                   <span><strong className="block">Mark this item Out of Service</strong><span className="mt-1 block text-white/55">Optional. Leave unchecked to record the deficiency without changing the item's service status.</span></span>
