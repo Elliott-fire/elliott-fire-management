@@ -1328,7 +1328,7 @@ function ReportDeficiencyPageContent() {
     }
 
     const shouldUpdateScbaCylinderDeficiency = isScbaCylinderDeficiency && shouldMarkCylinderOutOfService(isHydrostaticDeficiency, deficiencyCausedOutOfService);
-    if (deficiencyCausedOutOfService && (isFireHoseDeficiency || shouldUpdateScbaCylinderDeficiency || isScbaPackDeficiency || isPieDeficiency || isGasMonitorDeficiency || isBatteryDeficiency || isThermalImagingCameraDeficiency || isGroundLadderDeficiency) && inventoryItemId) {
+    if (deficiencyCausedOutOfService && (isFireHoseDeficiency || shouldUpdateScbaCylinderDeficiency || isScbaPackDeficiency || isPieDeficiency || isGasMonitorDeficiency || isBatteryDeficiency || isThermalImagingCameraDeficiency || isGroundLadderDeficiency || isEmsEquipmentDeficiency) && inventoryItemId) {
       let inventoryTable = "fire_hose";
 
       if (isScbaCylinderDeficiency) {
