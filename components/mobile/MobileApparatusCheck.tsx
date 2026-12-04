@@ -414,6 +414,9 @@ export default function MobileApparatusCheck({
       event_description: "Deficiency reported during apparatus check.",
       member_id: memberId,
     });
+    if (deficiencyCausedOutOfService) {
+      setSelectedResult("out_of_service");
+    }
     setIsDeficiencyOpen(false);
     setDeficiencyDescription("");
     setDeficiencyPhoto(null);
