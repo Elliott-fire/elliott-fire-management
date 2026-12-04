@@ -1271,7 +1271,7 @@ function ReportDeficiencyPageContent() {
       member_id: reporter.memberId,
     });
 
-    if (markOutOfService && effectiveApparatusId && effectiveApparatusId !== STATION_SUPPLY_OPTION.id) {
+    if (deficiencyCausedOutOfService && effectiveApparatusId && effectiveApparatusId !== STATION_SUPPLY_OPTION.id) {
       const { error: apparatusOosError } = await supabase
         .from("apparatus")
         .update({ status: "out_of_service", out_of_service_source: "deficiency" })
@@ -1284,8 +1284,8 @@ function ReportDeficiencyPageContent() {
       }
     }
 
-    const shouldUpdateScbaCylinderDeficiency = isScbaCylinderDeficiency && shouldMarkCylinderOutOfService(isHydrostaticDeficiency, markOutOfService);
-    if (markOutOfService && (isFireHoseDeficiency || shouldUpdateScbaCylinderDeficiency || isScbaPackDeficiency || isPieDeficiency || isGasMonitorDeficiency || isBatteryDeficiency || isThermalImagingCameraDeficiency || isGroundLadderDeficiency) && inventoryItemId) {
+    const shouldUpdateScbaCylinderDeficiency = isScbaCylinderDeficiency && shouldMarkCylinderOutOfService(isHydrostaticDeficiency, deficiencyCausedOutOfService);
+    if (deficiencyCausedOutOfService && (isFireHoseDeficiency || shouldUpdateScbaCylinderDeficiency || isScbaPackDeficiency || isPieDeficiency || isGasMonitorDeficiency || isBatteryDeficiency || isThermalImagingCameraDeficiency || isGroundLadderDeficiency) && inventoryItemId) {
       let inventoryTable = "fire_hose";
 
       if (isScbaCylinderDeficiency) {
