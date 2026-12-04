@@ -1229,7 +1229,7 @@ function ReportDeficiencyPageContent() {
       if (apparatusOosError) { setErrorMessage(`The deficiency was saved, but the apparatus could not be marked Out of Service: ${apparatusOosError.message}`); setIsSubmitting(false); return; }
     }
     const shouldUpdateScbaCylinderDeficiency = isScbaCylinderDeficiency && shouldMarkCylinderOutOfService(isHydrostaticDeficiency, deficiencyCausedOutOfService);
-    if (deficiencyCausedOutOfService && (isFireHoseDeficiency || shouldUpdateScbaCylinderDeficiency || isScbaPackDeficiency || isPieDeficiency || isGasMonitorDeficiency || isBatteryDeficiency || isThermalImagingCameraDeficiency || isGroundLadderDeficiency || isEmsEquipmentDeficiency) && inventoryItemId) {
+    if (deficiencyCausedOutOfService && (isFireHoseDeficiency || shouldUpdateScbaCylinderDeficiency || isScbaPackDeficiency || isPieDeficiency || isGasMonitorDeficiency || isBatteryDeficiency || isThermalImagingCameraDeficiency || isGroundLadderDeficiency || isEmsEquipmentDeficiency || normalizedInventoryCategory === "fire-extinguishers" || normalizedInventoryCategory === "misc-fire-equipment" || normalizedInventoryCategory === "portable-radios" || normalizedInventoryCategory === "ppe" || normalizedInventoryCategory === "rope") && inventoryItemId) {
       let inventoryTable = "fire_hose";
 
       if (isScbaCylinderDeficiency) {
@@ -1262,6 +1262,11 @@ function ReportDeficiencyPageContent() {
       if (isEmsEquipmentDeficiency) {
         inventoryTable = "ems_equipment";
       }
+      if (normalizedInventoryCategory === "fire-extinguishers") inventoryTable = "fire_extinguishers";
+      if (normalizedInventoryCategory === "misc-fire-equipment") inventoryTable = "misc_fire_equipment";
+      if (normalizedInventoryCategory === "portable-radios") inventoryTable = "portable_radios";
+      if (normalizedInventoryCategory === "ppe") inventoryTable = "ppe_items";
+      if (normalizedInventoryCategory === "rope") inventoryTable = "rope_items";
 
       const { data: updatedRow, error: rowUpdateError } = await supabase
         .from(inventoryTable)
