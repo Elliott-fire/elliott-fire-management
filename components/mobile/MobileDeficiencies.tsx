@@ -277,6 +277,15 @@ export default function MobileDeficiencies({
       }
     }
 
+    let deficiencyCausedOutOfService = markOutOfService;
+    if (markOutOfService && selectedItem) {
+      if (!sideEffectTables[selectedItem.type] && selectedItem.type !== "apparatus_id") {
+        deficiencyCausedOutOfService = false;
+      } else if (normalize(selectedItem.status) === "out of service") {
+        deficiencyCausedOutOfService = false;
+      }
+    }
+
     const now = new Date().toISOString();
     const linkFields = emptyPayloadLinks();
     if (selectedItem && selectedItem.type in linkFields) {
@@ -295,9 +304,9 @@ export default function MobileDeficiencies({
       status: openStatusId,
       photo_path: photoPath,
       reported_by: memberId,
-      marked_out_of_service: markOutOfService,
-      out_of_service_marked_by: markOutOfService ? memberId : null,
-      out_of_service_marked_at: markOutOfService ? now : null,
+      marked_out_of_service: deficiencyCausedOutOfService,
+      out_of_service_marked_by: deficiencyCausedOutOfService ? memberId : null,
+      out_of_service_marked_at: deficiencyCausedOutOfService ? now : null,
       ...linkFields,
     };
 
@@ -315,7 +324,7 @@ export default function MobileDeficiencies({
       member_id: memberId,
     });
 
-    if (markOutOfService && selectedItem?.type === "apparatus_id") {
+    if (deficiencyCausedOutOfService && selectedItem?.type === "apparatus_id") {
       const { error: apparatusError } = await supabase
         .from("apparatus")
         .update({ status: "out_of_service", out_of_service_source: "deficiency" })
@@ -328,7 +337,7 @@ export default function MobileDeficiencies({
       }
     }
 
-    if (markOutOfService && selectedItem && sideEffectTables[selectedItem.type]) {
+    if (deficiencyCausedOutOfService && selectedItem && sideEffectTables[selectedItem.type]) {
       const { error: equipmentError } = await supabase
         .from(sideEffectTables[selectedItem.type])
         .update({ status: "Out of Service" })
