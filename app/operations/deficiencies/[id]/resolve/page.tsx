@@ -1113,13 +1113,6 @@ export default function ResolveDeficiencyPage() {
       }
     }
 
-    if (apparatusReconciliationError) {
-      setErrorMessage(
-        apparatusReconciliationError.message || "Unable to reconcile apparatus out-of-service status.",
-      );
-      setIsResolving(false);
-      return;
-    }
 
     setIsResolving(false);
 
