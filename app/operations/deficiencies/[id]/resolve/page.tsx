@@ -1113,6 +1113,16 @@ export default function ResolveDeficiencyPage() {
         setIsResolving(false);
         return;
       }
+
+      const { error: inventoryReconciliationError } = await supabase.rpc(
+        "reconcile_inventory_oos_after_deficiency_resolution",
+        { p_deficiency_id: deficiencyId },
+      );
+      if (inventoryReconciliationError) {
+        setErrorMessage(inventoryReconciliationError.message || "Unable to reconcile inventory service status.");
+        setIsResolving(false);
+        return;
+      }
     }
 
     setIsResolving(false);
