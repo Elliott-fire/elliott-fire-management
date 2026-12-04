@@ -318,8 +318,8 @@ export default function PagersWorkspace({
 			</section>
 
 			{isModalOpen ? (
-				<div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
-					<form onSubmit={handleSave} className="w-full max-w-2xl rounded-2xl border border-neutral-800 bg-[#242424] p-6 shadow-2xl">
+				<div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto overscroll-contain bg-black/70 p-3 sm:items-center sm:p-4">
+					<form onSubmit={handleSave} className="my-auto max-h-[calc(100dvh-1.5rem)] w-full max-w-2xl overflow-y-auto overscroll-contain rounded-2xl border border-neutral-800 bg-[#242424] p-4 shadow-2xl sm:max-h-[calc(100dvh-2rem)] sm:p-6">
 						<div className="flex items-start justify-between gap-4">
 							<div>
 								<h2 className="text-2xl font-black">{editingPager ? "Edit Pager" : "Add Pager"}</h2>
