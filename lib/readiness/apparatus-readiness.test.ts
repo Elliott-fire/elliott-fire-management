@@ -559,7 +559,7 @@ test("E. One Significant deficiency", () => {
   assert.equal(result.bucketScores.conditionSafety, 35);
 });
 
-test("F. One Critical deficiency triggers OOS and 40-point condition loss", () => {
+test("F. One Critical deficiency deducts 40 points without automatically triggering OOS", () => {
   const input = buildBaseInput();
   input.conditionDeficiencies = [
     { id: "d-1", priorityName: "Critical", isActive: true, countInCondition: true },
@@ -567,7 +567,7 @@ test("F. One Critical deficiency triggers OOS and 40-point condition loss", () =
 
   const result = calculateOverallApparatusReadiness(input);
   assert.equal(result.bucketScores.conditionSafety, 0);
-  assert.equal(result.isOutOfService, true);
+  assert.equal(result.isOutOfService, false);
 });
 
 test("F2. Critical linked to non-critical equipment remains OOS and keeps condition at 0", () => {
@@ -612,7 +612,7 @@ test("F3. Critical linked to critical equipment remains OOS and keeps condition 
   assert.equal(result.isOutOfService, true);
 });
 
-test("F4. Critical cannot be suppressed by dedupe flag", () => {
+test("F4. Critical cannot be suppressed by dedupe flag and does not independently trigger OOS", () => {
   const input = buildBaseInput();
   input.conditionDeficiencies = [
     { id: "d-critical", priorityName: "Critical", isActive: true, countInCondition: false },
@@ -620,7 +620,7 @@ test("F4. Critical cannot be suppressed by dedupe flag", () => {
 
   const result = calculateOverallApparatusReadiness(input);
   assert.equal(result.bucketScores.conditionSafety, 0);
-  assert.equal(result.isOutOfService, true);
+  assert.equal(result.isOutOfService, false);
 });
 
 test("G. Critical resolved + remaining Minor deficiencies", () => {
@@ -735,7 +735,7 @@ test("M2. Critical + Significant still floors at 0", () => {
 
   const result = calculateOverallApparatusReadiness(input);
   assert.equal(result.bucketScores.conditionSafety, 0);
-  assert.equal(result.isOutOfService, true);
+  assert.equal(result.isOutOfService, false);
 });
 
 test("N. Multiple maintenance methods use whichever comes first", () => {
