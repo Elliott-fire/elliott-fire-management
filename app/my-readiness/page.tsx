@@ -1278,31 +1278,18 @@ export default async function MyReadinessPage() {
           </div>
         </section>
 
-        <div className="flex justify-end">
-             <AddTrainingButton
-               departmentId={currentMember.departmentId}
-               currentMemberId={currentMember.id}
-               categories={addTrainingCategories}
-               emsCourseDefinitions={emsCourseDefinitions}
-             />
-        </div>
-
-        <EmsContinuingEducationSection
-          emsRecordsCounted={emsTrainingRecords.length}
-          iowaProfile={activeIowaProfile}
-          nremtProfile={activeNremtProfile}
-          emsReadiness={emsReadiness}
-          warnings={firefighterVisibleEmsWarnings}
-          unclassifiedCount={displayUnclassifiedRecordIds.length}
-          emptyMessage="No EMS track profile configured for this member yet. Set Iowa/NREMT status on the Personnel profile."
-        />
-
          <section className="rounded-2xl border border-white/10 bg-neutral-900/70 p-5">
            <div className="flex items-center justify-between gap-3 border-b border-neutral-800 pb-4">
              <div>
                <h2 className="text-2xl font-semibold uppercase tracking-[0.04em] text-white">Training</h2>
                <p className="mt-1 text-sm text-neutral-400">Calendar Year {currentCalendarYear}</p>
              </div>
+             <AddTrainingButton
+               departmentId={currentMember.departmentId}
+               currentMemberId={currentMember.id}
+               categories={addTrainingCategories}
+               emsCourseDefinitions={emsCourseDefinitions}
+             />
 
            </div>
 
@@ -1389,7 +1376,19 @@ export default async function MyReadinessPage() {
 
          </section>
 
-         <section className="rounded-2xl border border-white/10 bg-neutral-900/70 p-6">
+         
+
+        <EmsContinuingEducationSection
+          emsRecordsCounted={emsTrainingRecords.length}
+          iowaProfile={activeIowaProfile}
+          nremtProfile={activeNremtProfile}
+          emsReadiness={emsReadiness}
+          warnings={firefighterVisibleEmsWarnings}
+          unclassifiedCount={displayUnclassifiedRecordIds.length}
+          emptyMessage="No EMS track profile configured for this member yet. Set Iowa/NREMT status on the Personnel profile."
+        />
+
+<section className="rounded-2xl border border-white/10 bg-neutral-900/70 p-6">
            <div className="flex flex-col gap-3 border-b border-neutral-800 pb-4 md:flex-row md:items-end md:justify-between">
              <div>
                <h2 className="text-2xl font-semibold text-white">EMS Certifications</h2>
