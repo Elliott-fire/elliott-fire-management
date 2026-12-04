@@ -359,15 +359,31 @@ export default function MobileApparatusCheck({
         return;
       }
     }
+    let deficiencyCausedOutOfService = markDeficiencyOutOfService;
+    if (deficiencyCausedOutOfService) {
+      const { data: currentApparatus, error: currentApparatusError } = await supabase
+        .from("apparatus")
+        .select("status")
+        .eq("id", apparatusId)
+        .maybeSingle();
+      if (currentApparatusError) {
+        setError(currentApparatusError.message || "Unable to verify apparatus service status.");
+        setIsSavingDeficiency(false);
+        return;
+      }
+      if ((currentApparatus?.status ?? "").toString().trim().toLowerCase() === "out_of_service") {
+        deficiencyCausedOutOfService = false;
+      }
+    }
     const now = new Date().toISOString();
     const { error: insertError } = await supabase.from("deficiencies").insert({
       id: deficiencyId,
       department_id: departmentId,
       apparatus_id: apparatusId,
       reported_by: memberId,
-      marked_out_of_service: markDeficiencyOutOfService,
-      out_of_service_marked_by: markDeficiencyOutOfService ? memberId : null,
-      out_of_service_marked_at: markDeficiencyOutOfService ? now : null,
+      marked_out_of_service: deficiencyCausedOutOfService,
+      out_of_service_marked_by: deficiencyCausedOutOfService ? memberId : null,
+      out_of_service_marked_at: deficiencyCausedOutOfService ? now : null,
       category_id: deficiencyCategoryId,
       priority: deficiencyPriorityId,
       status: openStatusId,
