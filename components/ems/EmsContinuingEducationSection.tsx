@@ -85,7 +85,7 @@ export default function EmsContinuingEducationSection({
        </div>
      </div>
 
-     <div className={compact ? "mt-4 max-h-[24rem] overflow-y-auto pr-2" : ""}>
+     <div className={compact ? "mt-4 max-h-[22rem] overflow-y-auto overscroll-contain pr-2" : ""}>
      {iowaProfile === null && nremtProfile === null ? (
        <div className="mt-4 rounded-xl border border-dashed border-neutral-700 bg-neutral-950 p-6 text-sm text-neutral-400">
          {emptyMessage}
