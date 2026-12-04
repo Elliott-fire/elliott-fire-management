@@ -76,8 +76,8 @@ export default function MiscFireEquipmentFormModal({
 	}
 
 	return (
-		<div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 px-4 py-8 backdrop-blur-sm">
-			<div className="w-full max-w-3xl overflow-hidden rounded-3xl border border-white/10 bg-[#111111] shadow-[0_30px_90px_rgba(0,0,0,0.55)]">
+		<div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto overscroll-contain bg-black/70 px-3 py-3 sm:items-center sm:px-4 sm:py-4 backdrop-blur-sm">
+			<div className="my-auto max-h-[calc(100dvh-1.5rem)] w-full max-w-3xl overflow-y-auto overscroll-contain rounded-3xl border border-white/10 bg-[#111111] shadow-[0_30px_90px_rgba(0,0,0,0.55)] sm:max-h-[calc(100dvh-2rem)]">
 				<div className="flex items-center justify-between border-b border-white/10 px-6 py-5">
 					<div>
 						<p className="text-xs font-semibold uppercase tracking-[0.28em] text-red-500">

@@ -151,8 +151,8 @@ export default function ThermalImagingCameraFormModal({
 	}
 
 	return (
-		<div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 px-4 py-6">
-			<div className="w-full max-w-3xl rounded-2xl border border-neutral-800 bg-[#2E2E2E] p-6 shadow-[0_30px_90px_rgba(0,0,0,0.5)]">
+		<div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto overscroll-contain bg-black/70 px-3 py-3 sm:items-center sm:px-4 sm:py-4">
+			<div className="my-auto max-h-[calc(100dvh-1.5rem)] w-full max-w-3xl overflow-y-auto overscroll-contain rounded-2xl border border-neutral-800 bg-[#2E2E2E] p-4 shadow-[0_30px_90px_rgba(0,0,0,0.5)] sm:max-h-[calc(100dvh-2rem)] sm:p-6">
 				<div className="flex items-start justify-between gap-4">
 					<div>
 						<h3 className="text-xl font-black text-white">{mode === "add" ? "Add Thermal Imaging Camera" : "Edit Thermal Imaging Camera"}</h3>
