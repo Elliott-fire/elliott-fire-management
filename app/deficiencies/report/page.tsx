@@ -470,29 +470,53 @@ async function resolveCurrentInventoryApparatusDefault(
   return "";
 }
 
-async function resolveCurrentReporter() {
+async function resolveCurrentReporter(apparatusId?: string) {
   const {
     data: { user },
   } = await supabase.auth.getUser();
 
-  const email = user?.email?.trim();
-  if (!email) {
+  if (!user?.id) {
     return null;
   }
 
-  const { data, error } = await supabase
+  let departmentId = "";
+  if (apparatusId && apparatusId !== STATION_SUPPLY_OPTION.id) {
+    const { data: apparatus, error: apparatusError } = await supabase
+      .from("apparatus")
+      .select("department_id")
+      .eq("id", apparatusId)
+      .maybeSingle();
+
+    if (apparatusError || !apparatus?.department_id) {
+      console.error("[deficiency-report] unable to resolve apparatus department for reporter", apparatusError);
+      return null;
+    }
+    departmentId = String(apparatus.department_id);
+  }
+
+  let memberQuery = supabase
     .from("members")
     .select("id")
-    .eq("email", email)
-    .maybeSingle();
+    .eq("auth_user_id", user.id)
+    .eq("active", true);
 
-  if (error || !data) {
+  if (departmentId) {
+    memberQuery = memberQuery.eq("department_id", departmentId);
+  }
+
+  const { data, error } = await memberQuery.limit(2);
+
+  if (error || !data || data.length !== 1) {
+    console.error("[deficiency-report] member identity lookup was missing or ambiguous", {
+      authUserId: user.id,
+      departmentId: departmentId || null,
+      matchCount: data?.length ?? 0,
+      error,
+    });
     return null;
   }
 
-  const row = data as Record<string, unknown>;
-  const memberId = typeof row.id === "string" ? row.id : "";
-
+  const memberId = typeof data[0]?.id === "string" ? data[0].id : "";
   return memberId ? { memberId } : null;
 }
 
@@ -978,7 +1002,7 @@ function ReportDeficiencyPageContent() {
       return;
     }
 
-    const reporter = await resolveCurrentReporter();
+    const reporter = await resolveCurrentReporter(formState.apparatusId || apparatusIdParam || undefined);
     if (!reporter) {
       setErrorMessage("Unable to determine your Redline HQ member identity.");
       return;
