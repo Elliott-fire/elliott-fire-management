@@ -1098,12 +1098,20 @@ export default function ResolveDeficiencyPage() {
   
     }
 
-    const { error: apparatusReconciliationError } = await supabase.rpc(
-      "reconcile_apparatus_oos_after_deficiency_resolution",
-      {
-        p_deficiency_id: deficiencyId,
-      },
-    );
+    if (deficiencyLinkRow?.marked_out_of_service === true) {
+      const { error: apparatusReconciliationError } = await supabase.rpc(
+        "reconcile_apparatus_oos_after_deficiency_resolution",
+        {
+          p_deficiency_id: deficiencyId,
+        },
+      );
+
+      if (apparatusReconciliationError) {
+        setErrorMessage(apparatusReconciliationError.message || "Unable to reconcile apparatus service status.");
+        setIsResolving(false);
+        return;
+      }
+    }
 
     if (apparatusReconciliationError) {
       setErrorMessage(
