@@ -378,20 +378,6 @@ export default async function SettingsPage() {
         </p>
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-2">
-        <CertificationTypesSection
-          departmentId={currentMember.departmentId}
-          currentMemberId={currentMember.id}
-          certificationTypes={certificationTypes}
-        />
-
-        <DepartmentRolesSection
-          departmentId={currentMember.departmentId}
-          currentMemberId={currentMember.id}
-          departmentRoles={departmentRoles}
-        />
-      </div>
-
       <div className="mt-6">
         <RoleRequirementsSection
           departmentId={currentMember.departmentId}
@@ -473,6 +459,20 @@ export default async function SettingsPage() {
           departmentId={currentMember.departmentId}
           currentMemberId={currentMember.id}
           initialCalibrationIntervalMonths={gasMonitorCalibrationIntervalMonths}
+        />
+      </div>
+
+      <div className="grid gap-6 lg:grid-cols-2">
+        <CertificationTypesSection
+          departmentId={currentMember.departmentId}
+          currentMemberId={currentMember.id}
+          certificationTypes={certificationTypes}
+        />
+
+        <DepartmentRolesSection
+          departmentId={currentMember.departmentId}
+          currentMemberId={currentMember.id}
+          departmentRoles={departmentRoles}
         />
       </div>
     </div>
