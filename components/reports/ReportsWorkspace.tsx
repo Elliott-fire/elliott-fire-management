@@ -1334,7 +1334,7 @@ export default function ReportsWorkspace({
 			</section>
 
 			{result && !result.comingSoon && result.rows.length > 0 ? (
-				<section className="hidden print:block">
+				<section className="report-print-document hidden print:block">
 					<h1 className="text-2xl font-bold text-black">{result.source.name}{result.source.key === "scba-mask-fit" ? "" : " Report"}</h1>
 					{result.source.key === "scba-mask-fit" && result.message ? <p className="text-sm text-black">{result.message}</p> : null}
 					<p className="mt-1 text-sm text-black">Department: {result.departmentName ?? "Unknown Department"}</p>
