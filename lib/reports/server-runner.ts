@@ -959,23 +959,14 @@ async function runDeficiencyReport(
 		comingSoon: false,
 		source: {
 			key: source.key,
-			name: includeSupplies ? "EMS Supplies" : source.name,
-			description: includeSupplies ? "Current EMS supply inventory and stock levels." : source.description,
+			name: source.name,
+			description: source.description,
 		},
 		departmentName: context.departmentName,
 		generatedAt: new Date().toISOString(),
 		period,
-		filtersApplied: buildAppliedFilters(source, request.filters, request.searchTerm).filter((filter) => !includeSupplies || !["report_scope", "report_type"].includes(filter.key)),
-		columns: includeSupplies
-			? [
-				{ key: "item_name", label: "Supply Item" },
-				{ key: "status", label: "Status" },
-				{ key: "stock_level", label: "Stock Level" },
-				{ key: "quantity_on_hand", label: "On Hand" },
-				{ key: "reorder_threshold", label: "Reorder At" },
-				{ key: "critical_threshold", label: "Critical Level" },
-			]
-			: source.columns,
+		filtersApplied: buildAppliedFilters(source, request.filters, request.searchTerm),
+		columns: source.columns,
 		rows: pagedRows,
 		totalRows: rows.length,
 		page,
@@ -2566,6 +2557,7 @@ async function runEmsReport(
 	const offset = (page - 1) * pageSize;
 	const pagedRows = filteredRows.slice(offset, offset + pageSize).map((row) => includeSupplies
 		? {
+			record_type: "Supply",
 			item_name: row.item_name,
 			status: row.status,
 			stock_level: row.stock_level,
@@ -2590,8 +2582,8 @@ async function runEmsReport(
 		comingSoon: false,
 		source: {
 			key: source.key,
-			name: source.name,
-			description: source.description,
+			name: includeSupplies ? "EMS Supplies" : source.name,
+			description: includeSupplies ? "Current EMS supply inventory and stock levels." : source.description,
 		},
 		departmentName: context.departmentName,
 		generatedAt: new Date().toISOString(),
@@ -2601,9 +2593,18 @@ async function runEmsReport(
 			label: includeSupplies ? "Current Inventory" : formatReportPeriodLabel(request.dateRange.from, request.dateRange.to),
 			basisLabel: includeSupplies ? "Current Stock Snapshot" : "EMS Activity Date",
 		},
-		filtersApplied: buildAppliedFilters(source, request.filters, request.searchTerm),
+		filtersApplied: buildAppliedFilters(source, request.filters, request.searchTerm).filter((filter) => !includeSupplies || !["Report Type", "Report Scope"].includes(filter.label)),
 		summary,
-		columns: source.columns,
+		columns: includeSupplies
+			? [
+				{ key: "item_name", label: "Supply Item" },
+				{ key: "status", label: "Status" },
+				{ key: "stock_level", label: "Stock Level" },
+				{ key: "quantity_on_hand", label: "On Hand" },
+				{ key: "reorder_threshold", label: "Reorder At" },
+				{ key: "critical_threshold", label: "Critical Level" },
+			]
+			: source.columns,
 		rows: pagedRows,
 		totalRows: filteredRows.length,
 		page,
