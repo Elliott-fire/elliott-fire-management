@@ -23,6 +23,7 @@ type DeficiencyRow = {
   id: string;
   priority: string | null;
   status: string | null;
+  marked_out_of_service: boolean | null;
   asset_id: string | null;
   fire_hose_id: string | null;
   scba_cylinder_id: string | null;
@@ -404,7 +405,7 @@ export async function calculateApparatusReadinessForApparatusId(apparatusId: str
   const { data: deficienciesData } = await supabase
     .from("deficiencies")
     .select(
-      "id, priority, status, asset_id, fire_hose_id, scba_cylinder_id, scba_pack_id, pie_equipment_id, gas_monitor_id, battery_id, thermal_imaging_camera_id, ground_ladder_id, portable_radio_id, portable_radio_mic_id"
+      "id, priority, status, marked_out_of_service, asset_id, fire_hose_id, scba_cylinder_id, scba_pack_id, pie_equipment_id, gas_monitor_id, battery_id, thermal_imaging_camera_id, ground_ladder_id, portable_radio_id, portable_radio_mic_id"
     )
     .eq("apparatus_id", apparatus.id)
     .order("created_at", { ascending: false });
@@ -474,7 +475,7 @@ export async function calculateApparatusReadinessForApparatusId(apparatusId: str
   const equipmentOperationalByKey = await buildEquipmentOperationalMap(equipmentRequirementRows);
 
   const unresolvedDeficiencyEquipmentKeys = new Set<string>();
-  for (const deficiency of unresolvedDeficiencies) {
+  for (const deficiency of unresolvedDeficiencies.filter((row) => row.marked_out_of_service === true)) {
     for (const [source, fieldName] of Object.entries(DEFICIENCY_FIELD_BY_SOURCE)) {
       const equipmentId = deficiency[fieldName as keyof DeficiencyRow];
       if (typeof equipmentId === "string" && equipmentId.length > 0) {
@@ -615,7 +616,7 @@ export async function calculateApparatusReadinessForApparatusId(apparatusId: str
     maintenanceRequirements: maintenanceRequirementEvaluations,
     equipmentRequirements: equipmentRequirementRows.map((row) => {
       const equipmentKey = keyForEquipment(row.equipment_source, row.equipment_id);
-      const hasOpenDeficiency = unresolvedDeficiencyEquipmentKeys.has(equipmentKey);
+      const hasExplicitOosDeficiency = unresolvedDeficiencyEquipmentKeys.has(equipmentKey);
       const baseOperational = equipmentOperationalByKey[equipmentKey] ?? false;
 
       return {
@@ -624,7 +625,7 @@ export async function calculateApparatusReadinessForApparatusId(apparatusId: str
         equipmentId: row.equipment_id,
         isRequired: row.is_required,
         isCritical: row.is_critical,
-        isOperational: baseOperational && !hasOpenDeficiency,
+        isOperational: baseOperational && !hasExplicitOosDeficiency,
       };
     }),
   });

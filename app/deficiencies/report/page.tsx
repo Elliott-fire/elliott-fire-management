@@ -470,29 +470,71 @@ async function resolveCurrentInventoryApparatusDefault(
   return "";
 }
 
-async function resolveCurrentReporter() {
+async function resolveCurrentReporter(
+  apparatusId?: string,
+  inventoryCategory?: string,
+  inventoryItemId?: string,
+) {
   const {
     data: { user },
   } = await supabase.auth.getUser();
 
-  const email = user?.email?.trim();
-  if (!email) {
+  if (!user?.id) {
     return null;
   }
 
-  const { data, error } = await supabase
+  let departmentId = "";
+  if (inventoryCategory === "ems-equipment" && inventoryItemId) {
+    const { data: equipment, error: equipmentError } = await supabase
+      .from("ems_equipment")
+      .select("department_id")
+      .eq("id", inventoryItemId)
+      .maybeSingle();
+
+    if (equipmentError || typeof equipment?.department_id !== "string") {
+      console.error("[deficiency-report] unable to resolve EMS equipment department for reporter", equipmentError);
+      return null;
+    }
+    departmentId = equipment.department_id;
+  }
+
+  if (!departmentId && apparatusId && apparatusId !== STATION_SUPPLY_OPTION.id) {
+    const { data: apparatus, error: apparatusError } = await supabase
+      .from("apparatus")
+      .select("department_id")
+      .eq("id", apparatusId)
+      .maybeSingle();
+
+    if (apparatusError || !apparatus?.department_id) {
+      console.error("[deficiency-report] unable to resolve apparatus department for reporter", apparatusError);
+      return null;
+    }
+    departmentId = String(apparatus.department_id);
+  }
+
+  let memberQuery = supabase
     .from("members")
     .select("id")
-    .eq("email", email)
-    .maybeSingle();
+    .eq("auth_user_id", user.id)
+    .eq("active", true);
 
-  if (error || !data) {
+  if (departmentId) {
+    memberQuery = memberQuery.eq("department_id", departmentId);
+  }
+
+  const { data, error } = await memberQuery.limit(2);
+
+  if (error || !data || data.length !== 1) {
+    console.error("[deficiency-report] member identity lookup was missing or ambiguous", {
+      authUserId: user.id,
+      departmentId: departmentId || null,
+      matchCount: data?.length ?? 0,
+      error,
+    });
     return null;
   }
 
-  const row = data as Record<string, unknown>;
-  const memberId = typeof row.id === "string" ? row.id : "";
-
+  const memberId = typeof data[0]?.id === "string" ? data[0].id : "";
   return memberId ? { memberId } : null;
 }
 
@@ -569,7 +611,7 @@ function ReportDeficiencyPageContent() {
   const [openStatusId, setOpenStatusId] = useState("");
   const [isLoadingOptions, setIsLoadingOptions] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [hydroOutOfService, setHydroOutOfService] = useState(false);
+  const [markOutOfService, setMarkOutOfService] = useState(false);
   const [submittedHydroDeficiencyId, setSubmittedHydroDeficiencyId] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [resolvedInventoryItemLabel, setResolvedInventoryItemLabel] = useState(inventoryItemLabel);
@@ -978,7 +1020,7 @@ function ReportDeficiencyPageContent() {
       return;
     }
 
-    const reporter = await resolveCurrentReporter();
+    const reporter = await resolveCurrentReporter(formState.apparatusId || apparatusIdParam || undefined, normalizedInventoryCategory, inventoryItemId);
     if (!reporter) {
       setErrorMessage("Unable to determine your Redline HQ member identity.");
       return;
@@ -1171,6 +1213,54 @@ function ReportDeficiencyPageContent() {
       uploadedPhotoPath = photoPath;
     }
 
+    let deficiencyCausedOutOfService = markOutOfService;
+    if (markOutOfService && inventoryItemId) {
+      const statusTables: Record<string, string> = {
+        "fire-hose": "fire_hose",
+        "scba-cylinders": "scba_cylinders",
+        "scba-packs": "scba_packs",
+        pie: "pie_equipment",
+        "gas-monitors": "gas_monitors",
+        battery: "batteries",
+        "thermal-cameras": "thermal_imaging_cameras",
+        "ground-ladders": "ground_ladders",
+        "ems-equipment": "ems_equipment",
+      };
+      const statusTable = statusTables[normalizedInventoryCategory];
+      if (statusTable) {
+        const { data: existingItem, error: existingItemError } = await supabase
+          .from(statusTable)
+          .select("status")
+          .eq("id", inventoryItemId)
+          .maybeSingle();
+        if (existingItemError) {
+          setErrorMessage(existingItemError.message || "Unable to verify the equipment's current service status.");
+          setIsSubmitting(false);
+          return;
+        }
+        if ((existingItem?.status ?? "").toString().trim().toLowerCase() === "out of service") {
+          deficiencyCausedOutOfService = false;
+        }
+      } else {
+        // This reporting route does not manage OOS status for this inventory type.
+        deficiencyCausedOutOfService = false;
+      }
+    } else if (markOutOfService && effectiveApparatusId && effectiveApparatusId !== STATION_SUPPLY_OPTION.id) {
+      const { data: existingApparatus, error: existingApparatusError } = await supabase
+        .from("apparatus")
+        .select("status")
+        .eq("id", effectiveApparatusId)
+        .maybeSingle();
+      if (existingApparatusError) {
+        setErrorMessage(existingApparatusError.message || "Unable to verify the apparatus's current service status.");
+        setIsSubmitting(false);
+        return;
+      }
+      if ((existingApparatus?.status ?? "").toString().trim().toLowerCase() === "out_of_service") {
+        deficiencyCausedOutOfService = false;
+      }
+    }
+
     const now = new Date().toISOString();
     const payload = {
       id: deficiencyId,
@@ -1184,6 +1274,9 @@ function ReportDeficiencyPageContent() {
       status: openStatusId,
       photo_path: uploadedPhotoPath,
       reported_by: reporter.memberId,
+      marked_out_of_service: deficiencyCausedOutOfService,
+      out_of_service_marked_by: deficiencyCausedOutOfService ? reporter.memberId : null,
+      out_of_service_marked_at: deficiencyCausedOutOfService ? now : null,
       check_session_id: activeCheckSessionId || null,
       fire_hose_id: isFireHoseDeficiency && inventoryItemId ? inventoryItemId : null,
       scba_cylinder_id: isScbaCylinderDeficiency && inventoryItemId ? inventoryItemId : null,
@@ -1221,8 +1314,21 @@ function ReportDeficiencyPageContent() {
       member_id: reporter.memberId,
     });
 
-    const shouldUpdateScbaCylinderDeficiency = isScbaCylinderDeficiency && shouldMarkCylinderOutOfService(isHydrostaticDeficiency, hydroOutOfService);
-    if ((isFireHoseDeficiency || shouldUpdateScbaCylinderDeficiency || isScbaPackDeficiency || isPieDeficiency || isGasMonitorDeficiency || isBatteryDeficiency || isThermalImagingCameraDeficiency || isGroundLadderDeficiency) && inventoryItemId) {
+    if (deficiencyCausedOutOfService && effectiveApparatusId && effectiveApparatusId !== STATION_SUPPLY_OPTION.id) {
+      const { error: apparatusOosError } = await supabase
+        .from("apparatus")
+        .update({ status: "out_of_service", out_of_service_source: "deficiency" })
+        .eq("id", effectiveApparatusId)
+        .neq("status", "out_of_service");
+      if (apparatusOosError) {
+        setErrorMessage(`The deficiency was saved, but the apparatus could not be marked Out of Service: ${apparatusOosError.message}`);
+        setIsSubmitting(false);
+        return;
+      }
+    }
+
+    const shouldUpdateScbaCylinderDeficiency = isScbaCylinderDeficiency && shouldMarkCylinderOutOfService(isHydrostaticDeficiency, deficiencyCausedOutOfService);
+    if (deficiencyCausedOutOfService && (isFireHoseDeficiency || shouldUpdateScbaCylinderDeficiency || isScbaPackDeficiency || isPieDeficiency || isGasMonitorDeficiency || isBatteryDeficiency || isThermalImagingCameraDeficiency || isGroundLadderDeficiency || isEmsEquipmentDeficiency) && inventoryItemId) {
       let inventoryTable = "fire_hose";
 
       if (isScbaCylinderDeficiency) {
@@ -1251,6 +1357,9 @@ function ReportDeficiencyPageContent() {
 
       if (isGroundLadderDeficiency) {
         inventoryTable = "ground_ladders";
+      }
+      if (isEmsEquipmentDeficiency) {
+        inventoryTable = "ems_equipment";
       }
 
       const { data: updatedRow, error: rowUpdateError } = await supabase
@@ -1405,6 +1514,13 @@ function ReportDeficiencyPageContent() {
                 </select>
               </label>
 
+              {((Boolean(inventoryItemId) && normalizedInventoryCategory !== "pagers") || (!inventoryItemId && Boolean(formState.apparatusId && formState.apparatusId !== STATION_SUPPLY_OPTION.id))) && (
+                <label className="flex items-center gap-2 rounded-xl border border-red-500/20 bg-red-500/[0.06] px-4 py-3 text-sm text-zinc-200 md:col-span-2">
+                  <input type="checkbox" checked={markOutOfService} onChange={(event) => setMarkOutOfService(event.target.checked)} />
+                  Mark the affected item Out of Service when this deficiency is submitted
+                </label>
+              )}
+
               <label className="block md:col-span-2">
                 <span className="mb-2 block text-sm font-semibold text-zinc-200">Description</span>
                 <textarea
@@ -1443,10 +1559,6 @@ function ReportDeficiencyPageContent() {
               </div>
             </div>
 
-            {isHydrostaticDeficiency && <label className="flex items-center gap-2 text-sm text-zinc-200">
-              <input type="checkbox" checked={hydroOutOfService} onChange={(event) => setHydroOutOfService(event.target.checked)} />
-              Mark this cylinder Out of Service when the deficiency is submitted
-            </label>}
             <div className="flex justify-end gap-3 border-t border-white/10 pt-6">
               <Link
                 href={backHref}

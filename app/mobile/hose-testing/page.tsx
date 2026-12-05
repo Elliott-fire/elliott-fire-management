@@ -20,6 +20,7 @@ type Hose = {
 
 type DeficiencyRow = {
   fire_hose_id: string | null;
+  marked_out_of_service: boolean | null;
   status_info: { active: boolean | null } | Array<{ active: boolean | null }> | null;
 };
 
@@ -41,7 +42,7 @@ export default async function MobileHoseTestingPage() {
       .order("inventory_number", { ascending: true }),
     supabase
       .from("deficiencies")
-      .select("fire_hose_id, status_info:deficiency_statuses!fk_deficiencies_status(active)")
+      .select("fire_hose_id, marked_out_of_service, status_info:deficiency_statuses!fk_deficiencies_status(active)")
       .eq("department_id", departmentId)
       .not("fire_hose_id", "is", null),
     supabase.from("deficiency_categories").select("id, name").order("display_order"),
@@ -51,9 +52,13 @@ export default async function MobileHoseTestingPage() {
   ]);
 
   const activeDeficiencyHoseIds: string[] = [];
+  const activeOosDeficiencyHoseIds: string[] = [];
   for (const row of (deficienciesResult.data ?? []) as DeficiencyRow[]) {
     const status = Array.isArray(row.status_info) ? row.status_info[0] : row.status_info;
-    if (row.fire_hose_id && status?.active === true) activeDeficiencyHoseIds.push(row.fire_hose_id);
+    if (row.fire_hose_id && status?.active === true) {
+      activeDeficiencyHoseIds.push(row.fire_hose_id);
+      if (row.marked_out_of_service === true) activeOosDeficiencyHoseIds.push(row.fire_hose_id);
+    }
   }
 
   const initialError = [hosesResult.error, deficienciesResult.error, categoriesResult.error, prioritiesResult.error, statusesResult.error, membersResult.error].find(Boolean)?.message ?? null;
@@ -66,6 +71,7 @@ export default async function MobileHoseTestingPage() {
       memberName={currentMember.name}
       hoses={(hosesResult.data ?? []) as Hose[]}
       activeDeficiencyHoseIds={activeDeficiencyHoseIds}
+      activeOosDeficiencyHoseIds={activeOosDeficiencyHoseIds}
       deficiencyCategories={(categoriesResult.data ?? []) as Option[]}
       deficiencyPriorities={(prioritiesResult.data ?? []) as Option[]}
       openStatusId={openStatus?.id ?? ""}

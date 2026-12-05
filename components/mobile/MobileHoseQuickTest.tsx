@@ -30,6 +30,7 @@ type Props = {
   memberName: string;
   hoses: Hose[];
   activeDeficiencyHoseIds: string[];
+  activeOosDeficiencyHoseIds: string[];
   deficiencyCategories: Option[];
   deficiencyPriorities: Option[];
   openStatusId: string;
@@ -65,6 +66,7 @@ export default function MobileHoseQuickTest({
   memberName,
   hoses,
   activeDeficiencyHoseIds,
+  activeOosDeficiencyHoseIds,
   deficiencyCategories,
   deficiencyPriorities,
   openStatusId,
@@ -87,11 +89,14 @@ export default function MobileHoseQuickTest({
   const [deficiencyPhoto, setDeficiencyPhoto] = useState<File | null>(null);
   const [savingDeficiency, setSavingDeficiency] = useState(false);
   const [localDeficiencyHoseIds, setLocalDeficiencyHoseIds] = useState(activeDeficiencyHoseIds);
+  const [localOosDeficiencyHoseIds, setLocalOosDeficiencyHoseIds] = useState(activeOosDeficiencyHoseIds);
+  const [markDeficiencyOutOfService, setMarkDeficiencyOutOfService] = useState(false);
   const [selectedHoseIds, setSelectedHoseIds] = useState<Set<string>>(new Set());
   const [participants, setParticipants] = useState<Participant[]>([]);
   const [participantSearch, setParticipantSearch] = useState("");
 
   const activeDeficiencyIds = new Set(localDeficiencyHoseIds);
+  const activeOosDeficiencyIds = new Set(localOosDeficiencyHoseIds);
   const matches = useMemo(() => {
     const query = quickInput.trim().toLowerCase();
     if (!query) return [];
@@ -132,6 +137,7 @@ export default function MobileHoseQuickTest({
       setDeficiencyHose(selectedHose);
       setDeficiencyDescription("");
       setDeficiencyPhoto(null);
+      setMarkDeficiencyOutOfService(false);
     }
   }
 
@@ -154,6 +160,7 @@ export default function MobileHoseQuickTest({
         return;
       }
     }
+    const deficiencyCausedOutOfService = markDeficiencyOutOfService && deficiencyHose.status.trim().toLowerCase() !== "out of service";
     const now = new Date().toISOString();
     const insert = await supabase.from("deficiencies").insert({
       id: deficiencyId,
@@ -168,6 +175,9 @@ export default function MobileHoseQuickTest({
       status: openStatusId,
       photo_path: photoPath,
       reported_by: memberId,
+      marked_out_of_service: deficiencyCausedOutOfService,
+      out_of_service_marked_by: deficiencyCausedOutOfService ? memberId : null,
+      out_of_service_marked_at: deficiencyCausedOutOfService ? now : null,
       fire_hose_id: deficiencyHose.id,
     }).select("id").single();
     if (insert.error || !insert.data) {
@@ -177,9 +187,23 @@ export default function MobileHoseQuickTest({
     }
     await supabase.from("deficiency_history").insert({ deficiency_id: insert.data.id, event_type: "Reported", event_description: "Deficiency reported during hose Quick Test.", member_id: memberId });
     setLocalDeficiencyHoseIds((current) => Array.from(new Set([...current, deficiencyHose.id])));
+    if (deficiencyCausedOutOfService) {
+      setLocalOosDeficiencyHoseIds((current) => Array.from(new Set([...current, deficiencyHose.id])));
+      const hoseUpdate = await supabase.from("fire_hose")
+        .update({ status: "Out of Service" })
+        .eq("id", deficiencyHose.id)
+        .eq("department_id", departmentId)
+        .neq("status", "Out of Service")
+        .select("id, status")
+        .maybeSingle();
+      if (hoseUpdate.error || !hoseUpdate.data || hoseUpdate.data.status !== "Out of Service") {
+        setError(hoseUpdate.error?.message || "The deficiency was saved, but the hose could not be marked Out of Service. Finish the test to retry the status update.");
+      }
+    }
     setDeficiencyHose(null);
     setDeficiencyDescription("");
     setDeficiencyPhoto(null);
+    setMarkDeficiencyOutOfService(false);
     setSavingDeficiency(false);
   }
 
@@ -206,8 +230,9 @@ export default function MobileHoseQuickTest({
     const nextTestDate = addOneYearIso(testingDate);
 
     for (const hose of testedHoses) {
-      const hasActiveDeficiency = activeDeficiencyIds.has(hose.id);
-      const nextStatus = statuses[hose.id] === "failed" || hasActiveDeficiency ? "Out of Service" : "Ready";
+      const hasExplicitOosDeficiency = activeOosDeficiencyIds.has(hose.id);
+      const wasAlreadyOutOfService = hose.status.trim().toLowerCase() === "out of service";
+      const nextStatus = statuses[hose.id] === "failed" || hasExplicitOosDeficiency || wasAlreadyOutOfService ? "Out of Service" : "Ready";
       const update = await supabase.from("fire_hose").update({ next_test_date: nextTestDate, status: nextStatus }).eq("id", hose.id).eq("department_id", departmentId).select("id, next_test_date, status").single();
       if (update.error || !update.data || update.data.next_test_date !== nextTestDate || update.data.status !== nextStatus) {
         setError(update.error?.message || `Unable to save hose test result for ${hose.inventory_number}.`);
@@ -268,7 +293,7 @@ export default function MobileHoseQuickTest({
           <button type="button" disabled={testedHoses.length === 0} onClick={openSummary} className="mt-5 min-h-16 w-full rounded-xl bg-[#ef2b2d] px-5 font-black uppercase tracking-wide disabled:bg-white/15 disabled:text-white/40">Finish Quick Test</button>
         </> : <section className="mt-5 rounded-2xl border border-white/10 bg-[#17181b] p-5 sm:p-6"><p className="text-xs font-black uppercase tracking-[0.18em] text-[#ef2b2d]">Quick Test Summary</p><h2 className="mt-2 text-2xl font-black">Review before submitting</h2><div className="mt-4 grid grid-cols-2 gap-3"><div className="rounded-xl bg-[#101010] p-3"><p className="text-xs uppercase text-white/40">Date</p><p className="mt-1 font-bold">{formatDate(testingDate)}</p></div><div className="rounded-xl bg-[#101010] p-3"><p className="text-xs uppercase text-white/40">Tester</p><p className="mt-1 font-bold">{memberName}</p></div></div><div className="mt-4 grid grid-cols-3 gap-2 text-center"><div className="rounded-xl border border-white/10 p-3"><p className="text-2xl font-black">{testedHoses.length}</p><p className="text-xs uppercase text-white/45">Tested</p></div><div className="rounded-xl border border-emerald-400/25 bg-emerald-500/10 p-3"><p className="text-2xl font-black text-emerald-100">{passedHoses.length}</p><p className="text-xs uppercase text-white/45">Passed</p></div><div className="rounded-xl border border-red-400/25 bg-red-500/10 p-3"><p className="text-2xl font-black text-red-100">{failedHoses.length}</p><p className="text-xs uppercase text-white/45">Failed</p></div></div><div className="mt-4 space-y-2">{testedHoses.map((hose) => <div key={hose.id} className="flex items-center justify-between rounded-xl border border-white/10 bg-[#101010] p-3"><div><p className="font-bold">{hose.inventory_number}</p><p className="text-sm text-white/55">{formatSize(hose.hose_size)} · {hose.booster_reel ? "Booster Reel" : `${hose.hose_length ?? "-"} ft`}</p></div><span className={`font-black uppercase ${statuses[hose.id] === "failed" ? "text-red-200" : "text-emerald-200"}`}>{statuses[hose.id] === "failed" ? "Fail" : "Pass"}</span></div>)}</div>{failedWithoutDeficiency.length > 0 ? <p className="mt-4 rounded-xl border border-amber-400/30 bg-amber-500/10 p-4 font-bold text-amber-100">Failed hoses require active deficiencies before finishing.</p> : null}<div className="mt-6 grid grid-cols-2 gap-3"><button type="button" onClick={() => setStep("testing")} className="min-h-14 rounded-xl border border-white/15 font-black uppercase text-white/75">Back</button><button type="button" disabled={saving || failedWithoutDeficiency.length > 0} onClick={() => void finishTest()} className="min-h-14 rounded-xl bg-[#ef2b2d] px-4 font-black uppercase tracking-wide disabled:bg-white/15 disabled:text-white/40">{saving ? "Saving..." : "Finish"}</button></div></section>}
       </div>
-      {deficiencyHose ? <div className="fixed inset-0 z-40 flex items-end justify-center bg-black/75 p-3 sm:items-center sm:p-6"><div className="max-h-[92vh] w-full max-w-xl overflow-y-auto rounded-2xl border border-white/15 bg-[#202020] p-5 shadow-2xl sm:p-6"><div className="flex items-start justify-between gap-4"><div><p className="text-xs font-bold uppercase tracking-[0.18em] text-amber-300">Deficiency Report</p><h2 className="mt-1 text-2xl font-black">{deficiencyHose.inventory_number}</h2></div><button type="button" onClick={() => setDeficiencyHose(null)} className="min-h-12 min-w-12 rounded-xl border border-white/15 text-xl text-white/75" aria-label="Close deficiency panel">×</button></div><label className="mt-5 block text-sm font-bold text-white/75">Description *<textarea value={deficiencyDescription} onChange={(event) => setDeficiencyDescription(event.target.value)} rows={4} className="mt-2 w-full rounded-xl border border-white/15 bg-[#101010] p-3 text-base text-white" placeholder="Describe what was found" /></label><div className="mt-4 grid gap-3 sm:grid-cols-2"><label className="text-sm font-bold text-white/75">Category *<select value={deficiencyCategoryId} onChange={(event) => setDeficiencyCategoryId(event.target.value)} className="mt-2 min-h-12 w-full rounded-xl border border-white/15 bg-[#101010] px-3 text-white">{deficiencyCategories.map((option) => <option key={option.id} value={option.id}>{option.name}</option>)}</select></label><label className="text-sm font-bold text-white/75">Priority *<select value={deficiencyPriorityId} onChange={(event) => setDeficiencyPriorityId(event.target.value)} className="mt-2 min-h-12 w-full rounded-xl border border-white/15 bg-[#101010] px-3 text-white">{deficiencyPriorities.map((option) => <option key={option.id} value={option.id}>{option.name}</option>)}</select></label></div><label className="mt-4 block text-sm font-bold text-white/75">Photo<input type="file" accept="image/*" capture="environment" onChange={(event) => setDeficiencyPhoto(event.target.files?.[0] ?? null)} className="mt-2 block min-h-12 w-full rounded-xl border border-white/15 bg-[#101010] p-3 text-sm text-white/70" /></label><button type="button" disabled={savingDeficiency} onClick={() => void saveDeficiency()} className="mt-5 min-h-14 w-full rounded-xl bg-amber-500 px-4 font-black uppercase text-black disabled:opacity-50">{savingDeficiency ? "Saving deficiency..." : "Save deficiency"}</button></div></div> : null}
+      {deficiencyHose ? <div className="fixed inset-0 z-40 flex items-end justify-center bg-black/75 p-3 sm:items-center sm:p-6"><div className="max-h-[92vh] w-full max-w-xl overflow-y-auto rounded-2xl border border-white/15 bg-[#202020] p-5 shadow-2xl sm:p-6"><div className="flex items-start justify-between gap-4"><div><p className="text-xs font-bold uppercase tracking-[0.18em] text-amber-300">Deficiency Report</p><h2 className="mt-1 text-2xl font-black">{deficiencyHose.inventory_number}</h2></div><button type="button" onClick={() => setDeficiencyHose(null)} className="min-h-12 min-w-12 rounded-xl border border-white/15 text-xl text-white/75" aria-label="Close deficiency panel">×</button></div><label className="mt-5 block text-sm font-bold text-white/75">Description *<textarea value={deficiencyDescription} onChange={(event) => setDeficiencyDescription(event.target.value)} rows={4} className="mt-2 w-full rounded-xl border border-white/15 bg-[#101010] p-3 text-base text-white" placeholder="Describe what was found" /></label><div className="mt-4 grid gap-3 sm:grid-cols-2"><label className="text-sm font-bold text-white/75">Category *<select value={deficiencyCategoryId} onChange={(event) => setDeficiencyCategoryId(event.target.value)} className="mt-2 min-h-12 w-full rounded-xl border border-white/15 bg-[#101010] px-3 text-white">{deficiencyCategories.map((option) => <option key={option.id} value={option.id}>{option.name}</option>)}</select></label><label className="text-sm font-bold text-white/75">Priority *<select value={deficiencyPriorityId} onChange={(event) => setDeficiencyPriorityId(event.target.value)} className="mt-2 min-h-12 w-full rounded-xl border border-white/15 bg-[#101010] px-3 text-white">{deficiencyPriorities.map((option) => <option key={option.id} value={option.id}>{option.name}</option>)}</select></label></div><label className="mt-4 flex items-start gap-3 rounded-xl border border-amber-300/20 bg-amber-300/[0.06] p-3 text-sm text-white/85"><input type="checkbox" checked={markDeficiencyOutOfService} onChange={(event) => setMarkDeficiencyOutOfService(event.target.checked)} className="mt-0.5 h-5 w-5 accent-red-500" /><span><strong className="block">Mark hose Out of Service</strong><span className="mt-1 block text-white/55">Optional. Unchecked by default. A failed test still marks the hose Out of Service.</span></span></label><label className="mt-4 block text-sm font-bold text-white/75">Photo<input type="file" accept="image/*" capture="environment" onChange={(event) => setDeficiencyPhoto(event.target.files?.[0] ?? null)} className="mt-2 block min-h-12 w-full rounded-xl border border-white/15 bg-[#101010] p-3 text-sm text-white/70" /></label><button type="button" disabled={savingDeficiency} onClick={() => void saveDeficiency()} className="mt-5 min-h-14 w-full rounded-xl bg-amber-500 px-4 font-black uppercase text-black disabled:opacity-50">{savingDeficiency ? "Saving deficiency..." : "Save deficiency"}</button></div></div> : null}
     </main>
   );
 }

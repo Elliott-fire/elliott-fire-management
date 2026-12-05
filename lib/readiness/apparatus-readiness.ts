@@ -499,9 +499,10 @@ export function calculateOverallApparatusReadiness(input: ApparatusReadinessInpu
     blockingGaps.push(equipmentResult.blockingGap);
   }
 
+  // A critical deficiency carries its full readiness penalty, but it does not
+  // independently place the apparatus out of service. OOS must be explicitly set.
   const isOutOfService =
     input.explicitOutOfService ||
-    conditionResult.hasCriticalGate ||
     equipmentResult.hasCriticalEquipmentGate;
 
   const isScoreAvailable =

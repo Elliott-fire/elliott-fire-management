@@ -23,8 +23,9 @@ test("deficiency list puts dated reports before undated reports", () => {
   assert.deepEqual(deficiencyReportedOrder, { ascending: false, nullsFirst: false });
 });
 
-test("hydro failure changes service status only when requested", () => {
+test("any SCBA cylinder deficiency changes service status only when explicitly requested", () => {
   assert.equal(shouldMarkCylinderOutOfService(true, false), false);
   assert.equal(shouldMarkCylinderOutOfService(true, true), true);
-  assert.equal(shouldMarkCylinderOutOfService(false, false), true);
+  assert.equal(shouldMarkCylinderOutOfService(false, false), false);
+  assert.equal(shouldMarkCylinderOutOfService(false, true), true);
 });

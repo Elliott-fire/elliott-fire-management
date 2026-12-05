@@ -30,8 +30,9 @@ Numerical score does not override safety status.
 Out of Service is triggered by any of the following:
 
 - Apparatus explicitly marked Out of Service
-- Active Critical condition in Condition / Safety
-- Critical required equipment missing or unusable
+- Critical required equipment explicitly marked Out of Service or otherwise unusable
+
+A Critical deficiency alone deducts 40 points from Condition / Safety but does not automatically mark the apparatus Out of Service. The person reporting the deficiency must explicitly choose the Out of Service option. That decision is recorded with the reporting member and timestamp.
 
 When OOS gate is true, readiness status is Out of Service even if numerical score is high.
 
@@ -42,7 +43,7 @@ Locked mapping for apparatus-level condition scoring:
 - Low -> Minor -> -1
 - Medium -> Significant -> -5
 - High -> Significant -> -5
-- Critical -> Critical/OOS -> -40 and OOS gate
+- Critical -> Critical -> -40; no automatic OOS gate
 
 This mapping is local to apparatus readiness calculations.
 
