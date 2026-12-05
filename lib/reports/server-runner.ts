@@ -16,6 +16,7 @@ import {
 import { getCertificationStatus } from "@/lib/readiness/member-readiness";
 import { isWithinCertificationCycle } from "@/lib/ems/member-ems-progress";
 import { parseOutsideSubmissionNotes } from "@/lib/training/outside-submission-notes";
+import { getTrainingComplianceBucketByCategoryId } from "@/lib/training/compliance-buckets";
 import { buildDateRangeFromPreset, buildUtcBoundsForDateRange, formatReportPeriodLabel, parseDateOnly } from "@/lib/reports/date-range";
 import { runInventoryReport } from "@/lib/reports/inventory-report";
 import { runScbaMaskFitReport } from "@/lib/reports/scba-mask-fit-report";
@@ -963,8 +964,8 @@ async function runDeficiencyReport(
 		generatedAt: new Date().toISOString(),
 		period,
 		filtersApplied: buildAppliedFilters(source, request.filters, request.searchTerm),
-		columns: source.columns,
-		rows: pagedRows,
+		columns: summaryColumns,
+		rows: summaryRows.slice(offset, offset + pageSize),
 		totalRows: rows.length,
 		page,
 		pageSize,
@@ -5366,13 +5367,10 @@ async function runTrainingReport(
 	);
 
 	const [membersQuery, categoriesQuery] = await Promise.all([
-		memberIds.length > 0
-			? context.supabase
-					.from("members")
-					.select("id, first_name, last_name")
-					.eq("department_id", context.departmentId)
-					.in("id", memberIds)
-			: Promise.resolve({ data: [] as unknown[], error: null }),
+		context.supabase
+			.from("members")
+			.select("id, first_name, last_name")
+			.eq("department_id", context.departmentId),
 		categoryIds.length > 0
 			? context.supabase
 					.from("training_categories")
@@ -5559,7 +5557,15 @@ async function runTrainingReport(
 		memberName: string;
 		totalHours: number;
 		recordCount: number;
+		fireHours: number;
+		emsHours: number;
+		otherHours: number;
 	}>();
+
+	const categoryBucketByMember = new Map<string, Map<string, number>>();
+	const categoryNameByIdForBuckets = new Map(
+		((categoriesQuery.data ?? []) as TrainingCategoryRow[]).map((category) => [category.id, normalizeText(category.name) || "Uncategorized"]),
+	);
 
 	for (const record of filteredRecords) {
 		const memberName = memberDirectoryById.get(record.memberId);
@@ -5575,16 +5581,26 @@ async function runTrainingReport(
 			memberName,
 			totalHours: 0,
 			recordCount: 0,
+			fireHours: 0,
+			emsHours: 0,
+			otherHours: 0,
 		};
 		current.totalHours += record.hours;
 		current.recordCount += 1;
+
+		const bucket = getTrainingComplianceBucketByCategoryId(record.categoryId, categoryNameByIdForBuckets);
+		if (bucket === "fire_annual") current.fireHours += record.hours;
+		else if (bucket === "ems_ce") current.emsHours += record.hours;
+		else current.otherHours += record.hours;
 		memberBreakdownById.set(record.memberId, current);
+
+		const byCategory = categoryBucketByMember.get(record.memberId) ?? new Map<string, number>();
+		byCategory.set(record.categoryName, (byCategory.get(record.categoryName) ?? 0) + record.hours);
+		categoryBucketByMember.set(record.memberId, byCategory);
 	}
 
 	const memberBreakdown = Array.from(memberBreakdownById.values()).sort((left, right) => {
-		if (right.totalHours !== left.totalHours) {
-			return right.totalHours - left.totalHours;
-		}
+		if (right.totalHours !== left.totalHours) return right.totalHours - left.totalHours;
 		return left.memberName.localeCompare(right.memberName, undefined, { sensitivity: "base" });
 	});
 
@@ -5609,41 +5625,45 @@ async function runTrainingReport(
 	}
 
 	const categoryBreakdown = Array.from(categoryBreakdownByKey.values()).sort((left, right) => {
-		if (right.totalHours !== left.totalHours) {
-			return right.totalHours - left.totalHours;
-		}
+		if (right.totalHours !== left.totalHours) return right.totalHours - left.totalHours;
 		return left.categoryName.localeCompare(right.categoryName, undefined, { sensitivity: "base" });
 	});
+
 	const pageSize = request.pageSize === 0 ? Number.MAX_SAFE_INTEGER : Math.max(1, Math.min(Number(request.pageSize) || 50, 200));
 	const page = Math.max(1, Number(request.page) || 1);
 	const offset = (page - 1) * pageSize;
-	const pagedRows = filteredRecords.slice(offset, offset + pageSize).map((record): ReportRow => ({
-		training_date: formatDateOnlyLabel(record.trainingDateRaw),
-		member_name: record.memberName,
-		training_name: record.trainingName,
-		category_name: record.categoryName,
-		hours: formatHoursValue(record.hours),
-		instructor_name: record.instructorName,
-		training_type: record.trainingType.replaceAll(" | ", " • "),
-		source_type: record.sourceType,
-	}));
+	const summaryColumns = [
+		{ key: "member_name", label: "Member" },
+		{ key: "total_hours", label: "Total Hours" },
+		{ key: "fire_hours", label: "Fire Training" },
+		{ key: "ems_hours", label: "EMS CE" },
+		{ key: "other_hours", label: "Other" },
+	];
+	const summaryRows = memberBreakdown
+		.filter((member) => !searchTerm || member.memberName.toLowerCase().includes(searchTerm))
+		.map((member): ReportRow => ({
+			member_name: member.memberName,
+			total_hours: formatHoursValue(member.totalHours),
+			fire_hours: formatHoursValue(member.fireHours),
+			ems_hours: formatHoursValue(member.emsHours),
+			other_hours: formatHoursValue(member.otherHours),
+		}));
 
-	const memberTotals = new Map<string, number>();
-	for (const record of filteredRecords) {
-		memberTotals.set(record.memberName, (memberTotals.get(record.memberName) ?? 0) + record.hours);
-	}
-
-	const topMemberSummaries = Array.from(memberTotals.entries())
+	const memberTotals = memberBreakdown.map((member) => [member.memberName, member.totalHours] as const);
+	const topMemberSummaries = memberTotals
 		.sort((left, right) => right[1] - left[1])
 		.slice(0, 5)
 		.map(([name, hours]) => `${name}: ${formatHoursValue(hours)} hrs`);
+	const topCategorySummaries = categoryBreakdown
+		.slice(0, 4)
+		.map((category) => `${category.categoryName}: ${formatHoursValue(category.totalHours)} hrs`);
 
 	const summary = [
-		{ label: "Total Hours", value: `${formatHoursValue(totalHours)} hrs` },
-		{ label: "Training Records", value: String(filteredRecords.length) },
-		...(topMemberSummaries.length > 0 ? [{ label: "Top Member Totals", value: topMemberSummaries.join(" | ") }] : []),
+		{ label: "Department Training Hours", value: `${formatHoursValue(totalHours)} hrs` },
+		{ label: "Members With Training", value: String(memberBreakdown.filter((member) => member.totalHours > 0).length) },
+		{ label: "Training Entries", value: String(filteredRecords.length) },
+		...(topCategorySummaries.length > 0 ? [{ label: "Hours by Category", value: topCategorySummaries.join(" | ") }] : []),
 	];
-
 	return {
 		ok: true,
 		comingSoon: false,
