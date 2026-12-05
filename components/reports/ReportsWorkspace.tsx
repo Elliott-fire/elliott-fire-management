@@ -1081,6 +1081,7 @@ export default function ReportsWorkspace({
 					</div>
 				</div>
 
+{!(selectedSource?.key === "ems" && emsReportTypeValue === "supplies") ? (
 				<div className="mt-5 grid gap-4 xl:grid-cols-[220px_1fr]">
 					<div>
 						<label htmlFor="date-preset" className="text-xs font-semibold uppercase tracking-[0.14em] text-zinc-500">
@@ -1129,6 +1130,7 @@ export default function ReportsWorkspace({
 						</div>
 					</div>
 				</div>
+				) : null}
 
 				{selectedSource && selectedSource.filters.length > 0 ? (
 					<div className="mt-5 border-t border-white/10 pt-4">
@@ -1315,11 +1317,10 @@ export default function ReportsWorkspace({
 
 			{result && !result.comingSoon && result.rows.length > 0 ? (
 				<section className="report-print-document hidden print:block">
-					<h1 className="text-2xl font-bold text-black">{result.source.name}{result.source.key === "scba-mask-fit" ? "" : " Report"}</h1>
+					<h1 className="text-2xl font-bold text-black">{result.source.name === "EMS Supplies" ? "EMS Supplies Inventory Report" : `${result.source.name}${result.source.key === "scba-mask-fit" ? "" : " Report"}`}</h1>
 					{result.source.key === "scba-mask-fit" && result.message ? <p className="text-sm text-black">{result.message}</p> : null}
 					<p className="mt-1 text-sm text-black">Department: {result.departmentName ?? "Unknown Department"}</p>
-					<p className="text-sm text-black">Reporting Period: {result.period.label}</p>
-					<p className="text-sm text-black">Period Basis: {result.period.basisLabel}</p>
+					{result.source.name === "EMS Supplies" ? <p className="text-sm text-black">Inventory Snapshot: {generatedDateLabel}</p> : <><p className="text-sm text-black">Reporting Period: {result.period.label}</p><p className="text-sm text-black">Period Basis: {result.period.basisLabel}</p></>}
 					<p className="text-sm text-black">Generated: {generatedDateLabel}</p>
 					{result.filtersApplied.length > 0 ? (
 						<p className="mt-2 text-sm text-black">
