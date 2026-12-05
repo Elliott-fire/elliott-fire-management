@@ -2,6 +2,7 @@ export type ReportCategoryKey =
 	| "red-oak-ems-competency"
 	| "scba-mask-fit"
 	| "training"
+	| "iso-ppc"
 	| "meetings"
 	| "physicals"
 	| "personnel"

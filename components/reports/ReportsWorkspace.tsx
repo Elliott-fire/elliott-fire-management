@@ -5,7 +5,6 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { buildDateRangeFromPreset, REPORT_DATE_PRESETS } from "@/lib/reports/date-range";
 import { REPORT_SOURCES } from "@/lib/reports/registry";
 import { getInventoryReportTypeOptions } from "@/lib/reports/inventory-report";
-import { reportToCsv } from "@/lib/reports/csv";
 import { PrintableReportTable } from "./PrintableReportTable";
 import RedOakEmsCompetencyPrintable from "./RedOakEmsCompetencyPrintable";
 import type {
@@ -1024,8 +1023,6 @@ export default function ReportsWorkspace({
 	};
 
 	const canPrint = Boolean(result && !result.comingSoon && result.rows.length > 0);
-	const canExportPpe = Boolean(result && !result.comingSoon && result.columns.some((column) => column.key === "expiration_date") && result.rows.length > 0);
-	const canExportMaskFit = Boolean(result && !result.comingSoon && result.source.key === "scba-mask-fit" && result.rows.length > 0);
 	const isEmsCertificationStatusResult = Boolean(
 		result &&
 		result.source.key === "ems" &&
@@ -1221,24 +1218,7 @@ export default function ReportsWorkspace({
 					>
 						Print Report
 					</button>
-					{(canExportPpe || canExportMaskFit) && result ? (
-						<button
-							type="button"
-							onClick={() => {
-								const url = URL.createObjectURL(new Blob([reportToCsv(result.columns, sortedRows)], { type: "text/csv;charset=utf-8" }));
-								const link = document.createElement("a");
-								link.href = url;
-								link.download = canExportMaskFit ? "scba-mask-fit-report.csv" : "ppe-inventory-report.csv";
-								document.body.appendChild(link);
-								link.click();
-								link.remove();
-								window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
-							}}
-							className="rounded-xl border border-white/20 bg-[#151515] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#1c1c1c]"
-						>
-							Export CSV
-						</button>
-					) : null}
+
 				</div>
 			</section>
 
@@ -1334,7 +1314,7 @@ export default function ReportsWorkspace({
 			</section>
 
 			{result && !result.comingSoon && result.rows.length > 0 ? (
-				<section className="hidden print:block">
+				<section className="report-print-document hidden print:block">
 					<h1 className="text-2xl font-bold text-black">{result.source.name}{result.source.key === "scba-mask-fit" ? "" : " Report"}</h1>
 					{result.source.key === "scba-mask-fit" && result.message ? <p className="text-sm text-black">{result.message}</p> : null}
 					<p className="mt-1 text-sm text-black">Department: {result.departmentName ?? "Unknown Department"}</p>

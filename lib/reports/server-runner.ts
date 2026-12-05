@@ -1,6 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { department } from "@/lib/department";
-import { createSupabaseAdminClient } from "@/lib/supabase-admin";
 import {
 	calculateEmsReadiness,
 	type EmsManualAllocation,
@@ -17,6 +16,8 @@ import {
 import { getCertificationStatus } from "@/lib/readiness/member-readiness";
 import { isWithinCertificationCycle } from "@/lib/ems/member-ems-progress";
 import { parseOutsideSubmissionNotes } from "@/lib/training/outside-submission-notes";
+import { getTrainingComplianceBucketByCategoryId } from "@/lib/training/compliance-buckets";
+import { ISO_TRAINING_CLASSIFICATIONS, getFacilityIsoCreditLevel } from "@/lib/training/iso-training";
 import { buildDateRangeFromPreset, buildUtcBoundsForDateRange, formatReportPeriodLabel, parseDateOnly } from "@/lib/reports/date-range";
 import { runInventoryReport } from "@/lib/reports/inventory-report";
 import { runScbaMaskFitReport } from "@/lib/reports/scba-mask-fit-report";
@@ -142,6 +143,7 @@ type TrainingAssignmentRow = {
 type TrainingCategoryRow = {
 	id: string;
 	name: string | null;
+	compliance_bucket?: string | null;
 };
 
 type TrainingRecord = {
@@ -5262,6 +5264,53 @@ async function runMeetingReport(request: ReportRunRequest, context: ReportContex
  return {ok:true,comingSoon:false,source:{key:source.key,name:source.name,description:source.description},departmentName:context.departmentName,generatedAt:new Date().toISOString(),period:{from:request.dateRange.from,to:request.dateRange.to,label:formatReportPeriodLabel(request.dateRange.from,request.dateRange.to),basisLabel:"Meeting Date"},filtersApplied:buildAppliedFilters(source,request.filters,request.searchTerm),summary:[{label:"Meetings",value:String(rows.length)},{label:"Total Meeting Hours",value:formatHoursValue(totalHours)},{label:"Recorded Attendance Entries",value:String(totalAttendance)}],columns:source.columns,rows:pagedRows,totalRows:rows.length,page,pageSize};
 }
 
+async function runIsoPpcReport(request: ReportRunRequest, context: ReportContext, source: ReportSourceConfig, fromIso: string, toExclusiveIso: string): Promise<ReportRunResponse> {
+ type Member={id:string;first_name:string|null;last_name:string|null;role:string|null;rank:string|null;hire_start_date:string|null;certifications:string|null};
+ type Event={id:string;status:string;starts_at:string;hours_credit:number|string|null;iso_classifications:string[]|null;iso_qualifying_facility:boolean;iso_facility_credit_level:string|null;iso_facility_id:string|null;iso_pre_plan_id:string|null};
+ type Att={training_event_id:string;member_id:string;attendance_status:string;hours_earned:number|string|null};
+ const [m,e,a,o,om,am,fac,plans]=await Promise.all([
+  context.supabase.from("members").select("id,first_name,last_name,role,rank,hire_start_date,certifications").eq("department_id",context.departmentId).eq("active",true),
+  context.supabase.from("training_events").select("id,status,starts_at,hours_credit,iso_classifications,iso_qualifying_facility,iso_facility_credit_level,iso_facility_id,iso_pre_plan_id").eq("department_id",context.departmentId).eq("status","completed").gte("starts_at",fromIso).lt("starts_at",toExclusiveIso),
+  context.supabase.from("training_event_attendance").select("training_event_id,member_id,attendance_status,hours_earned").eq("department_id",context.departmentId).eq("attendance_status","attending"),
+  context.supabase.from("training_outside_submissions").select("id,member_id,training_date,hours,iso_classifications,iso_facility_credit_level,iso_facility_id,iso_pre_plan_id").eq("department_id",context.departmentId).eq("status","approved").gte("training_date",fromIso.slice(0,10)).lt("training_date",toExclusiveIso.slice(0,10)),
+  context.supabase.from("training_outside_submission_members").select("submission_id,member_id").eq("department_id",context.departmentId),
+  context.supabase.from("training_assignment_members").select("id,training_assignment_id,member_id,completion_status,completed_at,updated_at,hours_earned").eq("department_id",context.departmentId).eq("completion_status","approved"),
+  context.supabase.from("training_facilities").select("id,facility_type,ownership_type,tower_stories,yard_acres,purpose_built_live_fire,formal_agreement,agreement_reference,agreement_start_date,agreement_end_date").eq("department_id",context.departmentId),
+  context.supabase.from("pre_plans").select("id,iso_high_hazard").eq("department_id",context.departmentId).eq("lifecycle_status","active")
+ ]);
+ const err=[m,e,a,o,om,am,fac,plans].find(x=>x.error)?.error;if(err)return buildError("QUERY_ERROR",err.message||"Unable to load ISO / PPC records.");
+ const members=(m.data??[]) as Member[], events=(e.data??[]) as Event[], attendance=(a.data??[]) as Att[];
+ const outside=(o.data??[]) as Array<{id:string;member_id:string;training_date:string;hours:number|string|null;iso_classifications:string[]|null;iso_facility_credit_level:string|null;iso_facility_id:string|null;iso_pre_plan_id:string|null}>;
+ const outsideMembers=(om.data??[]) as Array<{submission_id:string;member_id:string}>;
+ const assignmentMembers=(am.data??[]) as Array<{id:string;training_assignment_id:string;member_id:string;completed_at:string|null;updated_at:string;hours_earned:number|string|null}>;
+ const facilities=(fac.data??[]) as Array<{id:string;facility_type:string;ownership_type:string;tower_stories:number|null;yard_acres:number|null;purpose_built_live_fire:boolean;formal_agreement:boolean;agreement_reference:string|null;agreement_start_date:string|null;agreement_end_date:string|null}>;
+ const prePlans=(plans.data??[]) as Array<{id:string;iso_high_hazard:boolean}>;
+ const assignmentIds=[...new Set(assignmentMembers.map(x=>x.training_assignment_id))];
+ const aq=assignmentIds.length?await context.supabase.from("training_assignments").select("id,iso_classifications,iso_facility_id,iso_pre_plan_id,hours_credit").eq("department_id",context.departmentId).in("id",assignmentIds):{data:[],error:null};
+ if(aq.error)return buildError("QUERY_ERROR",aq.error.message||"Unable to load ISO assignment records.");
+ const assignments=(aq.data??[]) as Array<{id:string;iso_classifications:string[]|null;iso_facility_id:string|null;iso_pre_plan_id:string|null;hours_credit:number|string|null}>;
+ const facilityMap=new Map(facilities.map(x=>[x.id,x])), assignmentMap=new Map(assignments.map(x=>[x.id,x]));
+ const names=new Map(members.map(x=>[x.id,`${normalizeText(x.first_name)} ${normalizeText(x.last_name)}`.trim()||"Unnamed member"]));
+ const now=new Date(), recruitIds=new Set(members.filter(x=>{if(!x.hire_start_date)return false;const d=new Date(x.hire_start_date+"T00:00:00");const days=(now.getTime()-d.getTime())/86400000;return Number.isFinite(d.getTime())&&days>=0&&days<=365&&!(x.certifications??"").toLowerCase().includes("firefighter i");}).map(x=>x.id));
+ const officerIds=new Set(members.filter(x=>{const role=(x.role??"").toLowerCase(),rank=(x.rank??"").toLowerCase();return role.includes("officer")||role.includes("administrator")||/(chief|captain|lieutenant|lieut|battalion)/.test(rank);}).map(x=>x.id));
+ const totals=new Map(members.map(x=>[x.id,Object.fromEntries(ISO_TRAINING_CLASSIFICATIONS.map(k=>[k.code,0])) as Record<string,number>]));
+ const eventsByCode=new Map(ISO_TRAINING_CLASSIFICATIONS.map(x=>[x.code,new Set<string>()]));
+ const peopleByCode=new Map(ISO_TRAINING_CLASSIFICATIONS.map(x=>[x.code,new Set<string>()]));
+ const hoursByCode=new Map(ISO_TRAINING_CLASSIFICATIONS.map(x=>[x.code,0]));
+ const visits=new Map<string,number>();
+ const credits:Array<{id:string;classes:string[];facility:string;plan:string|null;att:Array<{id:string;hours:number}>}>=[];
+ for(const event of events){const level=event.iso_facility_id&&facilityMap.has(event.iso_facility_id)?getFacilityIsoCreditLevel(facilityMap.get(event.iso_facility_id)!,event.starts_at):(event.iso_facility_credit_level??(event.iso_qualifying_facility?"full":"none"));credits.push({id:event.id,classes:event.iso_classifications??[],facility:level,plan:event.iso_pre_plan_id,att:attendance.filter(x=>x.training_event_id===event.id).map(x=>({id:x.member_id,hours:Math.max(0,parseHoursValue(x.hours_earned)||parseHoursValue(event.hours_credit))}))});}
+ for(const row of outside){const ids=new Set([row.member_id,...outsideMembers.filter(x=>x.submission_id===row.id).map(x=>x.member_id)]);const level=row.iso_facility_id&&facilityMap.has(row.iso_facility_id)?getFacilityIsoCreditLevel(facilityMap.get(row.iso_facility_id)!,row.training_date):(row.iso_facility_credit_level??"none");credits.push({id:"outside-"+row.id,classes:row.iso_classifications??[],facility:level,plan:row.iso_pre_plan_id,att:[...ids].map(id=>({id,hours:Math.max(0,parseHoursValue(row.hours))}))});}
+ for(const row of assignmentMembers){const assignment=assignmentMap.get(row.training_assignment_id),date=row.completed_at||row.updated_at;if(!assignment||!date||!isWithinUtcRange(date,fromIso,toExclusiveIso))continue;const facility=assignment.iso_facility_id?facilityMap.get(assignment.iso_facility_id):null;credits.push({id:"assignment-"+row.id,classes:assignment.iso_classifications??[],facility:facility?getFacilityIsoCreditLevel(facility,date):"none",plan:assignment.iso_pre_plan_id,att:[{id:row.member_id,hours:Math.max(0,parseHoursValue(row.hours_earned)||parseHoursValue(assignment.hours_credit))}]});}
+ for(const item of credits)for(const rawCode of item.classes){const code=rawCode as (typeof ISO_TRAINING_CLASSIFICATIONS)[number]["code"];if(!hoursByCode.has(code)||(code==="training_facilities"&&item.facility==="none"))continue;const valid=item.att.filter(x=>names.has(x.id)&&(code!=="officer_training"||officerIds.has(x.id))&&(code!=="recruit"||recruitIds.has(x.id)));if(!valid.length)continue;eventsByCode.get(code)!.add(item.id);for(const attendee of valid){peopleByCode.get(code)!.add(attendee.id);hoursByCode.set(code,(hoursByCode.get(code)??0)+attendee.hours);totals.get(attendee.id)![code]+=attendee.hours;}if(code==="building_familiarization"&&item.plan)visits.set(item.plan,(visits.get(item.plan)??0)+1);}
+ const rows:ReportRow[]=members.map(x=>({member_name:names.get(x.id)!,...Object.fromEntries(ISO_TRAINING_CLASSIFICATIONS.map(k=>[k.code,formatHoursValue(totals.get(x.id)![k.code]??0)]))})).filter(x=>!normalizeText(request.searchTerm)||String(x.member_name).toLowerCase().includes(normalizeText(request.searchTerm).toLowerCase())).sort((x,y)=>String(x.member_name).localeCompare(String(y.member_name)));
+ const summary=ISO_TRAINING_CLASSIFICATIONS.map(k=>`${k.label}: ${formatHoursValue(hoursByCode.get(k.code)??0)} member-hours / ${eventsByCode.get(k.code)!.size} events / ${peopleByCode.get(k.code)!.size} participants (Target: ${k.target})`);
+ const planCount=prePlans.length,plansMet=prePlans.filter(x=>(visits.get(x.id)??0)>=(x.iso_high_hazard?2:1)).length;
+ const total=ISO_TRAINING_CLASSIFICATIONS.reduce((sum,k)=>sum+(hoursByCode.get(k.code)??0),0);
+ const pageSize=request.pageSize===0?Number.MAX_SAFE_INTEGER:Math.max(1,Math.min(Number(request.pageSize)||200,500)),page=Math.max(1,Number(request.page)||1),offset=(page-1)*pageSize;
+ return {ok:true,comingSoon:false,source:{key:source.key,name:source.name,description:source.description},departmentName:context.departmentName,generatedAt:new Date().toISOString(),period:{from:request.dateRange.from,to:request.dateRange.to,label:formatReportPeriodLabel(request.dateRange.from,request.dateRange.to),basisLabel:"Training / Completion Date"},filtersApplied:buildAppliedFilters(source,request.filters,request.searchTerm),summary:[{label:"ISO Classified Member-Hours",value:formatHoursValue(total)+" hrs"},{label:"Active Members",value:String(members.length)},{label:"Pre-Plan Visit Targets Met",value:planCount?`${plansMet}/${planCount} (${Math.round(plansMet/planCount*100)}%)`:"No active pre-plans"},{label:"ISO Category Documentation",value:summary.join(" | ")}],columns:source.columns,rows:rows.slice(offset,offset+pageSize),totalRows:rows.length,page,pageSize};
+}
+
 async function runTrainingReport(
 	request: ReportRunRequest,
 	context: ReportContext,
@@ -5367,17 +5416,14 @@ async function runTrainingReport(
 	);
 
 	const [membersQuery, categoriesQuery] = await Promise.all([
-		memberIds.length > 0
-			? context.supabase
-					.from("members")
-					.select("id, first_name, last_name")
-					.eq("department_id", context.departmentId)
-					.in("id", memberIds)
-			: Promise.resolve({ data: [] as unknown[], error: null }),
+		context.supabase
+			.from("members")
+			.select("id, first_name, last_name")
+			.eq("department_id", context.departmentId),
 		categoryIds.length > 0
 			? context.supabase
 					.from("training_categories")
-					.select("id, name")
+					.select("id, name, compliance_bucket")
 					.eq("department_id", context.departmentId)
 					.in("id", categoryIds)
 			: Promise.resolve({ data: [] as unknown[], error: null }),
@@ -5530,30 +5576,10 @@ async function runTrainingReport(
 		});
 
 	const totalHours = filteredRecords.reduce((total, record) => total + record.hours, 0);
-	const filteredMemberIds = Array.from(new Set(filteredRecords.map((record) => record.memberId).filter(Boolean)));
 	const memberDirectoryById = new Map<string, string>();
-
-	if (filteredMemberIds.length > 0) {
-		const admin = createSupabaseAdminClient();
-		const memberDirectoryQuery = await admin
-			.from("members")
-			.select("id, first_name, last_name")
-			.eq("department_id", context.departmentId)
-			.in("id", filteredMemberIds);
-
-		if (memberDirectoryQuery.error) {
-			return buildError(
-				"QUERY_ERROR",
-				memberDirectoryQuery.error.message || "Unable to resolve Training member names.",
-			);
-		}
-
-		for (const member of (memberDirectoryQuery.data ?? []) as MemberNameRow[]) {
-			const memberName = `${normalizeText(member.first_name)} ${normalizeText(member.last_name)}`.trim();
-			if (memberName) {
-				memberDirectoryById.set(member.id, memberName);
-			}
-		}
+	for (const member of (membersQuery.data ?? []) as MemberNameRow[]) {
+		const memberName = `${normalizeText(member.first_name)} ${normalizeText(member.last_name)}`.trim();
+		if (memberName) memberDirectoryById.set(member.id, memberName);
 	}
 
 	const memberBreakdownById = new Map<string, {
@@ -5561,7 +5587,25 @@ async function runTrainingReport(
 		memberName: string;
 		totalHours: number;
 		recordCount: number;
+		fireHours: number;
+		emsHours: number;
+		otherHours: number;
 	}>();
+
+	const categoryNameByIdForBuckets = new Map(
+		((categoriesQuery.data ?? []) as TrainingCategoryRow[]).map((category) => [category.id, normalizeText(category.name) || "Uncategorized"]),
+	);
+	const categoryBucketById = new Map(
+		((categoriesQuery.data ?? []) as TrainingCategoryRow[]).map((category) => [category.id, category.compliance_bucket]),
+	);
+
+	for (const [memberId, memberName] of memberDirectoryById) {
+		if (memberFilter && memberFilter !== "all" && memberId !== memberFilter) continue;
+		memberBreakdownById.set(memberId, {
+			memberId, memberName, totalHours: 0, recordCount: 0,
+			fireHours: 0, emsHours: 0, otherHours: 0,
+		});
+	}
 
 	for (const record of filteredRecords) {
 		const memberName = memberDirectoryById.get(record.memberId);
@@ -5577,16 +5621,23 @@ async function runTrainingReport(
 			memberName,
 			totalHours: 0,
 			recordCount: 0,
+			fireHours: 0,
+			emsHours: 0,
+			otherHours: 0,
 		};
 		current.totalHours += record.hours;
 		current.recordCount += 1;
+
+		const bucket = getTrainingComplianceBucketByCategoryId(record.categoryId, categoryNameByIdForBuckets, categoryBucketById);
+		if (bucket === "fire_annual") current.fireHours += record.hours;
+		else if (bucket === "ems_ce") current.emsHours += record.hours;
+		else current.otherHours += record.hours;
 		memberBreakdownById.set(record.memberId, current);
+
 	}
 
 	const memberBreakdown = Array.from(memberBreakdownById.values()).sort((left, right) => {
-		if (right.totalHours !== left.totalHours) {
-			return right.totalHours - left.totalHours;
-		}
+		if (right.totalHours !== left.totalHours) return right.totalHours - left.totalHours;
 		return left.memberName.localeCompare(right.memberName, undefined, { sensitivity: "base" });
 	});
 
@@ -5611,41 +5662,40 @@ async function runTrainingReport(
 	}
 
 	const categoryBreakdown = Array.from(categoryBreakdownByKey.values()).sort((left, right) => {
-		if (right.totalHours !== left.totalHours) {
-			return right.totalHours - left.totalHours;
-		}
+		if (right.totalHours !== left.totalHours) return right.totalHours - left.totalHours;
 		return left.categoryName.localeCompare(right.categoryName, undefined, { sensitivity: "base" });
 	});
+
 	const pageSize = request.pageSize === 0 ? Number.MAX_SAFE_INTEGER : Math.max(1, Math.min(Number(request.pageSize) || 50, 200));
 	const page = Math.max(1, Number(request.page) || 1);
 	const offset = (page - 1) * pageSize;
-	const pagedRows = filteredRecords.slice(offset, offset + pageSize).map((record): ReportRow => ({
-		training_date: formatDateOnlyLabel(record.trainingDateRaw),
-		member_name: record.memberName,
-		training_name: record.trainingName,
-		category_name: record.categoryName,
-		hours: formatHoursValue(record.hours),
-		instructor_name: record.instructorName,
-		training_type: record.trainingType.replaceAll(" | ", " • "),
-		source_type: record.sourceType,
-	}));
+	const summaryColumns = [
+		{ key: "member_name", label: "Member" },
+		{ key: "total_hours", label: "Total Hours" },
+		{ key: "fire_hours", label: "Fire Training" },
+		{ key: "ems_hours", label: "EMS CE" },
+		{ key: "other_hours", label: "Other" },
+	];
+	const summaryRows = memberBreakdown
+		.filter((member) => !searchTerm || member.memberName.toLowerCase().includes(searchTerm))
+		.map((member): ReportRow => ({
+			member_name: member.memberName,
+			total_hours: formatHoursValue(member.totalHours),
+			fire_hours: formatHoursValue(member.fireHours),
+			ems_hours: formatHoursValue(member.emsHours),
+			other_hours: formatHoursValue(member.otherHours),
+		}));
 
-	const memberTotals = new Map<string, number>();
-	for (const record of filteredRecords) {
-		memberTotals.set(record.memberName, (memberTotals.get(record.memberName) ?? 0) + record.hours);
-	}
-
-	const topMemberSummaries = Array.from(memberTotals.entries())
-		.sort((left, right) => right[1] - left[1])
-		.slice(0, 5)
-		.map(([name, hours]) => `${name}: ${formatHoursValue(hours)} hrs`);
+	const topCategorySummaries = categoryBreakdown
+		.slice(0, 4)
+		.map((category) => `${category.categoryName}: ${formatHoursValue(category.totalHours)} hrs`);
 
 	const summary = [
-		{ label: "Total Hours", value: `${formatHoursValue(totalHours)} hrs` },
-		{ label: "Training Records", value: String(filteredRecords.length) },
-		...(topMemberSummaries.length > 0 ? [{ label: "Top Member Totals", value: topMemberSummaries.join(" | ") }] : []),
+		{ label: "Department Training Hours", value: `${formatHoursValue(totalHours)} hrs` },
+		{ label: "Members With Training", value: String(memberBreakdown.filter((member) => member.totalHours > 0).length) },
+		{ label: "Training Entries", value: String(filteredRecords.length) },
+		...(topCategorySummaries.length > 0 ? [{ label: "Hours by Category", value: topCategorySummaries.join(" | ") }] : []),
 	];
-
 	return {
 		ok: true,
 		comingSoon: false,
@@ -5668,9 +5718,9 @@ async function runTrainingReport(
 			members: memberBreakdown,
 			categories: categoryBreakdown,
 		},
-		columns: source.columns,
-		rows: pagedRows,
-		totalRows: filteredRecords.length,
+		columns: summaryColumns,
+		rows: summaryRows.slice(offset, offset + pageSize),
+		totalRows: summaryRows.length,
 		page,
 		pageSize,
 	};
@@ -5796,6 +5846,10 @@ export async function runReport(
 
 	if (source.key === "meetings") {
 		return runMeetingReport(request, context, source);
+	}
+
+	if (source.key === "iso-ppc") {
+		return runIsoPpcReport(request, context, source, utcBounds.fromIso, utcBounds.toExclusiveIso);
 	}
 
 	if (source.key === "training") {
