@@ -2369,48 +2369,6 @@ async function runEmsReport(
 
 	const eventById = new Map((eventQuery.data ?? []).map((row) => [row.id, row]));
 
-	const usageBySupplyId = new Map<string, {
-		usedQuantity: number;
-		checkoutEvents: number;
-		restockQuantity: number;
-		netDelta: number;
-	}>();
-
-	for (const usage of (supplyUsageQuery.data ?? []) as Array<{
-		supply_item_id: string;
-		quantity_delta: number | string | null;
-		transaction: { occurred_at: string | null; transaction_type: string | null } | Array<{ occurred_at: string | null; transaction_type: string | null }> | null;
-	}>) {
-		const supplyItemId = normalizeText(usage.supply_item_id);
-		if (!supplyItemId) {
-			continue;
-		}
-
-		const transaction = normalizeRelation<{ occurred_at: string | null; transaction_type: string | null }>(usage.transaction);
-		const transactionType = normalizeText(transaction?.transaction_type);
-		const quantityDelta = parseNullableNumber(usage.quantity_delta) ?? 0;
-
-		const aggregate = usageBySupplyId.get(supplyItemId) ?? {
-			usedQuantity: 0,
-			checkoutEvents: 0,
-			restockQuantity: 0,
-			netDelta: 0,
-		};
-
-		aggregate.netDelta += quantityDelta;
-
-		if (transactionType === "Checkout" && quantityDelta < 0) {
-			aggregate.usedQuantity += Math.abs(quantityDelta);
-			aggregate.checkoutEvents += 1;
-		}
-
-		if ((transactionType === "Restock" || transactionType === "Return") && quantityDelta > 0) {
-			aggregate.restockQuantity += quantityDelta;
-		}
-
-		usageBySupplyId.set(supplyItemId, aggregate);
-	}
-
 	const rows: Array<ReportRow & { sortKey?: number | string }> = [];
 
 	for (const equipment of (equipmentQuery.data ?? []) as Array<{ id: string; equipment_name: string | null; equipment_type: string | null; manufacturer: string | null; model: string | null; serial_number: string | null; equipment_number: string | null; status: string | null; location: string | null; placed_in_service_date: string | null; notes: string | null; created_at: string | null; updated_at: string | null }>) {
@@ -2447,26 +2405,14 @@ async function runEmsReport(
 		}
 		const supplyStatusValue = normalizeText(supply.status) || "Unknown";
 		const normalizedSupplyStatus = supplyStatusValue.toLowerCase();
-		const categoryValue = normalizeText(supply.item_category) || "Supply";
 		const quantityOnHand = parseNullableNumber(supply.quantity_on_hand) ?? 0;
 		const reorderThreshold = parseNullableNumber(supply.reorder_threshold) ?? 0;
 		const criticalThreshold = parseNullableNumber(supply.critical_threshold);
-		const targetQuantity = parseNullableNumber(supply.target_quantity);
 		const stockLevel = classifySupplyStockLevel({
 			quantityOnHand,
 			reorderThreshold,
 			criticalThreshold,
 		});
-		const usageAggregate = usageBySupplyId.get(supply.id) ?? {
-			usedQuantity: 0,
-			checkoutEvents: 0,
-			restockQuantity: 0,
-			netDelta: 0,
-		};
-		const averageUsagePerDay = usageAggregate.usedQuantity > 0
-			? usageAggregate.usedQuantity / Math.max(1, Math.ceil((new Date(toExclusiveIso).getTime() - new Date(fromIso).getTime()) / 86400000))
-			: 0;
-		const estimatedDaysRemaining = averageUsagePerDay > 0 ? quantityOnHand / averageUsagePerDay : null;
 		if (supplyIdFilter && supplyIdFilter !== "all" && supply.id !== supplyIdFilter) {
 			continue;
 		}
@@ -2482,7 +2428,6 @@ async function runEmsReport(
 				source_id: supply.id,
 				member_name: "-",
 				item_name: normalizeText(supply.item_name) || "Unknown Supply",
-				category_name: categoryValue,
 				status: supplyStatusValue,
 				stock_level: stockLevel.replaceAll("_", " ").replace(/\b\w/g, (character) => character.toUpperCase()),
 				quantity_on_hand: formatQuantity(quantityOnHand),
