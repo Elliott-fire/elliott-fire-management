@@ -576,17 +576,17 @@ export default function CalendarWorkspace({
   }, [activities, today]);
 
   const selectedDateKey = toDateKey(selectedDate);
-  const selectedDayActivities = activitiesByDateKey.get(selectedDateKey) ?? [];
+  const selectedDayActivities = useMemo(() => activitiesByDateKey.get(selectedDateKey) ?? [], [activitiesByDateKey, selectedDateKey]);
   const selectedActivity = selectedDayActivities.find((activity) => activity.id === selectedActivityId) ?? null;
 
   useEffect(() => {
     if (selectedDayActivities.length === 0) {
-      setSelectedActivityId(null);
+      // Keep the selected activity synchronized when the chosen date has no activities.\n      // eslint-disable-next-line react-hooks/set-state-in-effect\n      setSelectedActivityId(null);
       return;
     }
 
     if (!selectedActivityId || !selectedDayActivities.some((activity) => activity.id === selectedActivityId)) {
-      setSelectedActivityId(selectedDayActivities[0].id);
+      // Select the first activity when the selected date changes or the previous item disappears.\n      // eslint-disable-next-line react-hooks/set-state-in-effect\n      setSelectedActivityId(selectedDayActivities[0].id);
     }
   }, [selectedActivityId, selectedDayActivities]);
 
