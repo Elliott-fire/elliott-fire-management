@@ -24,7 +24,7 @@ export default function RedOakEmsCompetencyPrintable({ rows }: { rows: ReportRow
       {rows.map((row, rowIndex) => {
         const results = skillResults(row);
         const getSkill = (key: string) => results.find((item) => item.skill_key === key);
-        return <article key={rowIndex} className="mx-auto max-w-[8.5in] bg-white p-6 text-[10pt] text-black" style={{ pageBreakAfter: rowIndex < rows.length - 1 ? "always" : "auto" }}>
+        return <article key={rowIndex} className="mx-0 w-full max-w-none bg-white p-4 text-[10pt] text-black" style={{ pageBreakAfter: rowIndex < rows.length - 1 ? "always" : "auto" }}>
           <header className="text-center">
             <h1 className="text-xl font-bold">RED OAK FIRE DEPARTMENT</h1>
             <h2 className="text-lg font-bold">EMS SKILLS COMPETENCY VERIFICATION</h2>
