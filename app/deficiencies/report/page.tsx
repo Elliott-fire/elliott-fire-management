@@ -1420,12 +1420,22 @@ function ReportDeficiencyPageContent() {
                 </select>
               </label>
 
-              {((Boolean(inventoryItemId) && normalizedInventoryCategory !== "pagers") || (!inventoryItemId && Boolean(formState.apparatusId && formState.apparatusId !== STATION_SUPPLY_OPTION.id))) && (
-                <label className="flex items-center gap-2 rounded-xl border border-red-500/20 bg-red-500/[0.06] px-4 py-3 text-sm text-zinc-200 md:col-span-2">
-                  <input type="checkbox" checked={markOutOfService} onChange={(event) => setMarkOutOfService(event.target.checked)} />
-                  Mark the affected item Out of Service when this deficiency is submitted
+              <div className="rounded-xl border border-red-500/20 bg-red-500/[0.06] px-4 py-3 md:col-span-2">
+                <label className="flex items-center gap-2 text-sm font-semibold text-zinc-100">
+                  <input
+                    type="checkbox"
+                    checked={markOutOfService}
+                    disabled={!((Boolean(inventoryItemId) && normalizedInventoryCategory !== "pagers") || (!inventoryItemId && Boolean(formState.apparatusId && formState.apparatusId !== STATION_SUPPLY_OPTION.id)))}
+                    onChange={(event) => setMarkOutOfService(event.target.checked)}
+                  />
+                  Mark Out of Service
                 </label>
-              )}
+                <p className="mt-1 pl-6 text-xs text-zinc-400">
+                  {((Boolean(inventoryItemId) && normalizedInventoryCategory !== "pagers") || (!inventoryItemId && Boolean(formState.apparatusId && formState.apparatusId !== STATION_SUPPLY_OPTION.id)))
+                    ? "Selecting this will immediately mark the affected apparatus or equipment Out of Service when you submit the deficiency."
+                    : "Select an apparatus or an assigned equipment item to enable this option. Station supplies and pagers cannot be marked out of service from this form."}
+                </p>
+              </div>
 
               <label className="block md:col-span-2">
                 <span className="mb-2 block text-sm font-semibold text-zinc-200">Description</span>
