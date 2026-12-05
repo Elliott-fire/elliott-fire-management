@@ -959,14 +959,23 @@ async function runDeficiencyReport(
 		comingSoon: false,
 		source: {
 			key: source.key,
-			name: source.name,
-			description: source.description,
+			name: includeSupplies ? "EMS Supplies" : source.name,
+			description: includeSupplies ? "Current EMS supply inventory and stock levels." : source.description,
 		},
 		departmentName: context.departmentName,
 		generatedAt: new Date().toISOString(),
 		period,
-		filtersApplied: buildAppliedFilters(source, request.filters, request.searchTerm),
-		columns: source.columns,
+		filtersApplied: buildAppliedFilters(source, request.filters, request.searchTerm).filter((filter) => !includeSupplies || !["report_scope", "report_type"].includes(filter.key)),
+		columns: includeSupplies
+			? [
+				{ key: "item_name", label: "Supply Item" },
+				{ key: "status", label: "Status" },
+				{ key: "stock_level", label: "Stock Level" },
+				{ key: "quantity_on_hand", label: "On Hand" },
+				{ key: "reorder_threshold", label: "Reorder At" },
+				{ key: "critical_threshold", label: "Critical Level" },
+			]
+			: source.columns,
 		rows: pagedRows,
 		totalRows: rows.length,
 		page,
@@ -2471,22 +2480,14 @@ async function runEmsReport(
 			rows.push({
 				record_type: "Supply",
 				source_id: supply.id,
-				used_in_period: usageAggregate.usedQuantity,
-				checkout_events_in_period: usageAggregate.checkoutEvents,
 				member_name: "-",
 				item_name: normalizeText(supply.item_name) || "Unknown Supply",
 				category_name: categoryValue,
-				status: `${supplyStatusValue} (${stockLevel.replaceAll("_", " ")})`,
-				date: formatDateOnlyLabel(supply.updated_at ?? supply.created_at ?? null),
-				location: normalizeText(supply.location) || "-",
-				hours: `${formatQuantity(quantityOnHand)} on hand | used ${formatQuantity(usageAggregate.usedQuantity)} in period`,
-				expires_at: [
-					`reorder ${formatQuantity(reorderThreshold)}`,
-					`critical ${criticalThreshold === null ? "-" : formatQuantity(criticalThreshold)}`,
-					targetQuantity === null ? null : `target ${formatQuantity(targetQuantity)}`,
-					usageAggregate.checkoutEvents > 0 ? `avg/day ${formatQuantity(averageUsagePerDay)}` : null,
-					estimatedDaysRemaining === null ? null : `est days left ${formatQuantity(estimatedDaysRemaining)}`,
-				].filter(Boolean).join(" | "),
+				status: supplyStatusValue,
+				stock_level: stockLevel.replaceAll("_", " ").replace(/\b\w/g, (character) => character.toUpperCase()),
+				quantity_on_hand: formatQuantity(quantityOnHand),
+				reorder_threshold: formatQuantity(reorderThreshold),
+				critical_threshold: criticalThreshold === null ? "—" : formatQuantity(criticalThreshold),
 				sortKey: getComparableTimestamp(supply.updated_at || supply.created_at) ?? 0,
 			});
 		}
@@ -2590,7 +2591,7 @@ async function runEmsReport(
 
 	const filteredRows = rows
 		.filter((row) => {
-			if (!isWithinUtcRange(String(row.date ?? ""), fromIso, toExclusiveIso) && row.date !== "-" && row.date !== "No Expiration") {
+			if (!includeSupplies && !isWithinUtcRange(String(row.date ?? ""), fromIso, toExclusiveIso) && row.date !== "-" && row.date !== "No Expiration") {
 				return false;
 			}
 			return true;
@@ -2637,35 +2638,40 @@ async function runEmsReport(
 		return total;
 	}, 0);
 
-	const summary = [
-		...(includeSupplies
-			? [
-				{ label: "Supply Items", value: String(filteredSupplyRows.length) },
-				{ label: "Low/Critical/Out", value: String(lowOrWorseSupplyCount) },
-				{ label: "Total Used In Period", value: formatQuantity(totalUsedInPeriod) },
-				{ label: "Checkout Events In Period", value: String(totalCheckoutEventsInPeriod) },
-			]
-			: [
-				{ label: "Records", value: String(filteredRows.length) },
-				{ label: "Training Hours", value: `${formatHoursValue(totalHours)} hrs` },
-			]
-		),
-	];
+	const outOfStockSupplyCount = filteredSupplyRows.filter((row) => String(row.stock_level ?? "").toLowerCase() === "out of stock").length;
+	const summary = includeSupplies
+		? [
+			{ label: "Supply Items", value: String(filteredSupplyRows.length) },
+			{ label: "Out of Stock", value: String(outOfStockSupplyCount) },
+		]
+		: [
+			{ label: "Records", value: String(filteredRows.length) },
+			{ label: "Training Hours", value: `${formatHoursValue(totalHours)} hrs` },
+		];
 
 	const pageSize = request.pageSize === 0 ? Number.MAX_SAFE_INTEGER : Math.max(1, Math.min(Number(request.pageSize) || 50, 200));
 	const page = Math.max(1, Number(request.page) || 1);
 	const offset = (page - 1) * pageSize;
-	const pagedRows = filteredRows.slice(offset, offset + pageSize).map((row) => ({
-		record_type: row.record_type,
-		member_name: row.member_name,
-		item_name: row.item_name,
-		category_name: row.category_name,
-		status: row.status,
-		date: row.date,
-		location: row.location,
-		hours: row.hours,
-		expires_at: row.expires_at,
-	}));
+	const pagedRows = filteredRows.slice(offset, offset + pageSize).map((row) => includeSupplies
+		? {
+			item_name: row.item_name,
+			status: row.status,
+			stock_level: row.stock_level,
+			quantity_on_hand: row.quantity_on_hand,
+			reorder_threshold: row.reorder_threshold,
+			critical_threshold: row.critical_threshold,
+		}
+		: {
+			record_type: row.record_type,
+			member_name: row.member_name,
+			item_name: row.item_name,
+			category_name: row.category_name,
+			status: row.status,
+			date: row.date,
+			location: row.location,
+			hours: row.hours,
+			expires_at: row.expires_at,
+		});
 
 	return {
 		ok: true,
@@ -2680,10 +2686,8 @@ async function runEmsReport(
 		period: {
 			from: request.dateRange.from,
 			to: request.dateRange.to,
-			label: formatReportPeriodLabel(request.dateRange.from, request.dateRange.to),
-			basisLabel: includeSupplies
-				? "Supply Usage Date (Checkout/Restock/Return Transaction Occurred At)"
-				: "EMS Activity Date",
+			label: includeSupplies ? "Current Inventory" : formatReportPeriodLabel(request.dateRange.from, request.dateRange.to),
+			basisLabel: includeSupplies ? "Current Stock Snapshot" : "EMS Activity Date",
 		},
 		filtersApplied: buildAppliedFilters(source, request.filters, request.searchTerm),
 		summary,
