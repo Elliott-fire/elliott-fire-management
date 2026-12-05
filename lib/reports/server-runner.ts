@@ -142,6 +142,7 @@ type TrainingAssignmentRow = {
 type TrainingCategoryRow = {
 	id: string;
 	name: string | null;
+	compliance_bucket?: string | null;
 };
 
 type TrainingRecord = {
@@ -5374,7 +5375,7 @@ async function runTrainingReport(
 		categoryIds.length > 0
 			? context.supabase
 					.from("training_categories")
-					.select("id, name")
+					.select("id, name, compliance_bucket")
 					.eq("department_id", context.departmentId)
 					.in("id", categoryIds)
 			: Promise.resolve({ data: [] as unknown[], error: null }),
@@ -5576,7 +5577,10 @@ async function runTrainingReport(
 		current.totalHours += record.hours;
 		current.recordCount += 1;
 
-		const bucket = getTrainingComplianceBucketByCategoryId(record.categoryId, categoryNameByIdForBuckets);
+		const categoryBucketById = new Map(
+			((categoriesQuery.data ?? []) as TrainingCategoryRow[]).map((category) => [category.id, category.compliance_bucket]),
+		);
+		const bucket = getTrainingComplianceBucketByCategoryId(record.categoryId, categoryNameByIdForBuckets, categoryBucketById);
 		if (bucket === "fire_annual") current.fireHours += record.hours;
 		else if (bucket === "ems_ce") current.emsHours += record.hours;
 		else current.otherHours += record.hours;
