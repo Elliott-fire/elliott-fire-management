@@ -60,6 +60,7 @@ type CalendarWorkspaceProps = {
   canManageCalendar: boolean;
   initialActivities: CalendarActivity[];
   memberOptions: MemberOption[];
+  forceMobile?: boolean;
 };
 
 type ActivityFormState = {
@@ -516,6 +517,7 @@ export default function CalendarWorkspace({
   canManageCalendar,
   initialActivities,
   memberOptions,
+  forceMobile = false,
 }: CalendarWorkspaceProps) {
   const canManageActivities = canManageCalendar;
 
@@ -775,7 +777,7 @@ export default function CalendarWorkspace({
 
   return (
     <>
-      <div className="hidden space-y-8 md:block">
+      <div className={forceMobile ? "hidden" : "hidden space-y-8 md:block"}>
         <div>
           <p className="text-[11px] font-semibold uppercase tracking-[0.28em] text-red-500">
             Calendar Quick Tab
@@ -1095,7 +1097,7 @@ export default function CalendarWorkspace({
         </section>
       </div>
 
-      <div className="space-y-5 md:hidden">
+      <div className={forceMobile ? "space-y-5" : "space-y-5 md:hidden"}>
         <div className="flex items-start justify-between gap-3">
           <div>
             <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-red-500">Department Calendar</p>
