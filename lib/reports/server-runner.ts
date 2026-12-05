@@ -1,6 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { department } from "@/lib/department";
-import { createSupabaseAdminClient } from "@/lib/supabase-admin";
 import {
 	calculateEmsReadiness,
 	type EmsManualAllocation,
@@ -5534,8 +5533,7 @@ async function runTrainingReport(
 	const memberDirectoryById = new Map<string, string>();
 
 	if (filteredMemberIds.length > 0) {
-		const admin = createSupabaseAdminClient();
-		const memberDirectoryQuery = await admin
+		const memberDirectoryQuery = await context.supabase
 			.from("members")
 			.select("id, first_name, last_name")
 			.eq("department_id", context.departmentId)
