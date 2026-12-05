@@ -80,7 +80,15 @@ export default function Header({ translucent = false }: HeaderProps) {
   const [notifications, setNotifications] = useState<NotificationRow[]>([]);
   const alertsRef = useRef<HTMLDivElement | null>(null);
 
-  const now = new Date();
+  const [currentTime, setCurrentTime] = useState<Date | null>(null);
+
+  useEffect(() => {
+    const updateClock = () => setCurrentTime(new Date());
+    updateClock();
+
+    const intervalId = window.setInterval(updateClock, 60_000);
+    return () => window.clearInterval(intervalId);
+  }, []);
 
   const metadata = user?.user_metadata;
   const firstName = typeof metadata?.first_name === "string" ? metadata.first_name : "";
@@ -260,17 +268,21 @@ export default function Header({ translucent = false }: HeaderProps) {
     router.refresh();
   }
 
-  const date = now.toLocaleDateString("en-US", {
-    weekday: "long",
-    month: "long",
-    day: "numeric",
-    year: "numeric",
-  });
+  const date = currentTime
+    ? currentTime.toLocaleDateString("en-US", {
+        weekday: "long",
+        month: "long",
+        day: "numeric",
+        year: "numeric",
+      })
+    : "";
 
-  const time = now.toLocaleTimeString("en-US", {
-    hour: "numeric",
-    minute: "2-digit",
-  });
+  const time = currentTime
+    ? currentTime.toLocaleTimeString("en-US", {
+        hour: "numeric",
+        minute: "2-digit",
+      })
+    : "";
   const pageTitle = getPageTitle(pathname);
 
   return (
