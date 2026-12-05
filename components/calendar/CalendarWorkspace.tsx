@@ -775,7 +775,7 @@ export default function CalendarWorkspace({
 
   return (
     <>
-      <div className="space-y-8">
+      <div className="hidden space-y-8 md:block">
         <div>
           <p className="text-[11px] font-semibold uppercase tracking-[0.28em] text-red-500">
             Calendar Quick Tab
@@ -1093,6 +1093,108 @@ export default function CalendarWorkspace({
             </div>
           </div>
         </section>
+      </div>
+
+      <div className="space-y-5 md:hidden">
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-red-500">Department Calendar</p>
+            <h1 className="mt-1 text-3xl font-black tracking-tight text-white">Calendar</h1>
+            <p className="mt-1 text-sm text-neutral-400">Department activities and events</p>
+          </div>
+          {canManageActivities ? (
+            <button type="button" onClick={() => openCreateModal(selectedDate)} className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-xl border border-red-500/50 bg-red-500/10 px-3 py-2 text-sm font-bold text-red-100">
+              <Plus className="h-4 w-4" /> Add Activity
+            </button>
+          ) : null}
+        </div>
+
+        <section className="rounded-2xl border border-white/10 bg-[#111111] p-3">
+          <div className="flex items-center justify-between gap-2">
+            <button type="button" aria-label="Previous month" onClick={() => setDisplayMonth(new Date(displayMonth.getFullYear(), displayMonth.getMonth() - 1, 1))} className="flex h-10 w-10 items-center justify-center rounded-xl border border-white/10 bg-[#1a1a1a] text-white">
+              <ChevronLeft className="h-5 w-5" />
+            </button>
+            <div className="text-center">
+              <h2 className="text-lg font-black text-white">{formatMonthTitle(displayMonth)}</h2>
+              <button type="button" onClick={() => { const nextToday = startOfDay(new Date()); setDisplayMonth(startOfMonth(nextToday)); setSelectedDate(nextToday); }} className="mt-0.5 text-xs font-bold text-red-300">Go to Today</button>
+            </div>
+            <button type="button" aria-label="Next month" onClick={() => setDisplayMonth(new Date(displayMonth.getFullYear(), displayMonth.getMonth() + 1, 1))} className="flex h-10 w-10 items-center justify-center rounded-xl border border-white/10 bg-[#1a1a1a] text-white">
+              <ChevronRight className="h-5 w-5" />
+            </button>
+          </div>
+          <div className="mt-3 grid grid-cols-7 gap-1 text-center text-[10px] font-bold uppercase text-neutral-500">
+            {["S", "M", "T", "W", "T", "F", "S"].map((label, index) => <div key={label + index} className="py-1">{label}</div>)}
+          </div>
+          <div className="mt-1 grid grid-cols-7 gap-1">
+            {calendarDays.map((day) => {
+              const key = toDateKey(day);
+              const dayActivities = activitiesByDateKey.get(key) ?? [];
+              const isCurrentMonth = day.getMonth() === displayMonth.getMonth();
+              const isToday = sameDay(day, today);
+              const isSelected = sameDay(day, selectedDate);
+              return (
+                <button key={key} type="button" aria-label={`${formatActivityDate(day.toISOString())}, ${dayActivities.length} activities`} aria-pressed={isSelected} onClick={() => setSelectedDate(startOfDay(day))} className={`flex min-h-11 flex-col items-center justify-center rounded-xl border py-1 text-sm font-bold ${isSelected ? "border-red-500 bg-red-500/20 text-white" : isToday ? "border-red-500/40 bg-[#241313] text-red-200" : "border-transparent text-neutral-200"} ${isCurrentMonth ? "" : "opacity-35"}`}>
+                  <span>{day.getDate()}</span>
+                  <span className="mt-0.5 flex h-1.5 items-center justify-center gap-0.5">
+                    {dayActivities.slice(0, 3).map((activity) => <span key={activity.id} className="h-1 w-1 rounded-full bg-red-400" />)}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+
+        <section className="rounded-2xl border border-white/10 bg-[#111111] p-4">
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-red-400">Selected Day</p>
+              <h2 className="mt-1 text-lg font-black text-white">{formatDayHeading(selectedDate)}</h2>
+            </div>
+            {canManageActivities ? (
+              <button type="button" onClick={() => openCreateModal(selectedDate)} className="flex h-10 w-10 items-center justify-center rounded-xl border border-white/10 bg-[#1a1a1a] text-red-200" aria-label="Add activity on selected day">
+                <Plus className="h-5 w-5" />
+              </button>
+            ) : null}
+          </div>
+          <div className="mt-4 space-y-2">
+            {selectedDayActivities.length === 0 ? (
+              <div className="rounded-xl border border-dashed border-white/15 px-4 py-7 text-center text-sm text-neutral-400">No activities scheduled for this day.</div>
+            ) : selectedDayActivities.map((activity) => (
+              <button key={activity.id} type="button" onClick={() => setSelectedActivityId(activity.id)} className={`w-full rounded-xl border p-3 text-left ${selectedActivityId === activity.id ? "border-red-500/50 bg-red-500/10" : "border-white/10 bg-[#171717]"}`}>
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="text-xs font-semibold text-neutral-400">{activity.allDay ? "All Day" : formatTime(activity.startAt)}</p>
+                    <p className="mt-1 break-words text-sm font-bold text-white">{activity.title}</p>
+                  </div>
+                  <span className={`shrink-0 rounded-full border px-2 py-1 text-[10px] font-semibold ${activityTypeClasses(activity.activityType)}`}>{activity.activityType}</span>
+                </div>
+                {activity.location ? <p className="mt-2 text-xs text-neutral-400">{activity.location}</p> : null}
+              </button>
+            ))}
+          </div>
+        </section>
+
+        {selectedActivity ? (
+          <section className="rounded-2xl border border-white/10 bg-[#111111] p-4">
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <span className={`rounded-full border px-2 py-1 text-[10px] font-semibold ${activityTypeClasses(selectedActivity.activityType)}`}>{selectedActivity.activityType}</span>
+                <h3 className="mt-3 break-words text-xl font-black text-white">{selectedActivity.title}</h3>
+                <p className="mt-1 text-xs text-neutral-400">{selectedActivity.allDay ? "All Day" : `${formatTime(selectedActivity.startAt)}${selectedActivity.endAt ? ` – ${formatTime(selectedActivity.endAt)}` : ""}`}</p>
+              </div>
+              <span className={`rounded-full border px-2 py-1 text-[10px] font-semibold ${statusClasses(selectedActivity.status)}`}>{selectedActivity.status}</span>
+            </div>
+            {selectedActivity.location ? <p className="mt-3 text-sm text-neutral-300">{selectedActivity.location}</p> : null}
+            {selectedActivity.assignedMemberName ? <p className="mt-1 text-sm text-neutral-300">Assigned to: {selectedActivity.assignedMemberName}</p> : null}
+            <p className="mt-3 whitespace-pre-wrap text-sm leading-6 text-neutral-300">{selectedActivity.description?.trim() || "No additional details provided."}</p>
+            {canManageActivities ? (
+              <div className="mt-4 flex gap-2 border-t border-white/10 pt-3">
+                <button type="button" onClick={() => openEditModal(selectedActivity)} className="min-h-10 flex-1 rounded-xl border border-white/10 bg-[#1a1a1a] px-3 text-sm font-semibold text-white">Edit Activity</button>
+                <button type="button" onClick={() => void handleDeleteActivity(selectedActivity)} className="min-h-10 rounded-xl border border-red-500/30 bg-red-500/10 px-3 text-sm font-semibold text-red-100">Delete</button>
+              </div>
+            ) : null}
+          </section>
+        ) : null}
       </div>
 
       <ActivityModal
