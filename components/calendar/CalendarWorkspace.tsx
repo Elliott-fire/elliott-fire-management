@@ -346,8 +346,8 @@ function ActivityModal({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 px-4 py-6">
-      <div className="w-full max-w-3xl rounded-2xl border border-white/10 bg-[#2E2E2E] p-6 shadow-[0_30px_90px_rgba(0,0,0,0.5)]">
+    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto overscroll-contain bg-black/70 px-3 py-3 sm:items-center sm:px-4 sm:py-6">
+      <div className="my-auto max-h-[calc(100dvh-1.5rem)] w-full max-w-3xl overflow-y-auto overscroll-contain rounded-2xl border border-white/10 bg-[#2E2E2E] p-4 shadow-[0_30px_90px_rgba(0,0,0,0.5)] sm:max-h-[calc(100dvh-3rem)] sm:p-6">
         <div className="flex items-start justify-between gap-4">
           <div>
             <h3 className="text-2xl font-black tracking-tight text-white">
@@ -576,16 +576,20 @@ export default function CalendarWorkspace({
   }, [activities, today]);
 
   const selectedDateKey = toDateKey(selectedDate);
-  const selectedDayActivities = activitiesByDateKey.get(selectedDateKey) ?? [];
+  const selectedDayActivities = useMemo(() => activitiesByDateKey.get(selectedDateKey) ?? [], [activitiesByDateKey, selectedDateKey]);
   const selectedActivity = selectedDayActivities.find((activity) => activity.id === selectedActivityId) ?? null;
 
   useEffect(() => {
     if (selectedDayActivities.length === 0) {
+      // Keep the selected activity synchronized when the chosen date has no activities.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setSelectedActivityId(null);
       return;
     }
 
     if (!selectedActivityId || !selectedDayActivities.some((activity) => activity.id === selectedActivityId)) {
+      // Select the first activity when the selected date changes or the previous item disappears.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setSelectedActivityId(selectedDayActivities[0].id);
     }
   }, [selectedActivityId, selectedDayActivities]);
