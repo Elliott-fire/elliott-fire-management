@@ -5,7 +5,7 @@ import { getCurrentMember } from "@/lib/current-member";
 import { hasDepartmentPermission } from "@/lib/member-permissions";
 import { createSupabaseServerClient } from "@/lib/supabase-server";
 
-export default async function CalendarPage() {
+export async function CalendarPageContent({ mobile = false }: { mobile?: boolean } = {}) {
   const supabase = await createSupabaseServerClient();
   const currentMember = await getCurrentMember(supabase);
 
@@ -77,12 +77,9 @@ export default async function CalendarPage() {
     updatedAt: typeof activity.updated_at === "string" ? activity.updated_at : null,
   }));
 
-  return (
-    <PageLayout
-      environmentBackgroundUrl="/branding/images/calendarpage.png"
-      environmentBackgroundPosition="left center"
-    >
+  const calendar = (
       <CalendarWorkspace
+        forceMobile={mobile}
         currentMember={{
           id: currentMember.id,
           departmentId: currentMember.departmentId,
@@ -93,6 +90,22 @@ export default async function CalendarPage() {
         initialActivities={activities}
         memberOptions={memberOptions}
       />
+  );
+
+  if (mobile) {
+    return <div className="min-h-screen bg-[#0b0c0e] px-3 py-4 text-white">{calendar}</div>;
+  }
+
+  return (
+    <PageLayout
+      environmentBackgroundUrl="/branding/images/calendarpage.png"
+      environmentBackgroundPosition="left center"
+    >
+      {calendar}
     </PageLayout>
   );
+}
+
+export default function CalendarPage() {
+  return CalendarPageContent();
 }
