@@ -2257,7 +2257,7 @@ async function runEmsReport(
 		};
 	}
 
-	const [equipmentQuery, suppliesQuery, supplyUsageQuery, certificationQuery, membersQuery, trainingCategoriesQuery, attendanceQuery, outsideQuery] = await Promise.all([
+	const [equipmentQuery, suppliesQuery, certificationQuery, membersQuery, trainingCategoriesQuery, attendanceQuery, outsideQuery] = await Promise.all([
 		context.supabase
 			.from("ems_equipment")
 			.select("id, equipment_name, equipment_type, manufacturer, model, serial_number, equipment_number, status, location, placed_in_service_date, notes, created_at, updated_at")
@@ -2268,12 +2268,6 @@ async function runEmsReport(
 			.select("id, item_name, item_category, unit_of_measure, custom_unit_of_measure, quantity_on_hand, reorder_threshold, critical_threshold, target_quantity, location, notes, status, qr_identifier, created_at, updated_at")
 			.eq("department_id", context.departmentId)
 			.order("item_name", { ascending: true }),
-		context.supabase
-			.from("ems_supply_transaction_items")
-			.select("supply_item_id, quantity_delta, transaction:ems_supply_transactions!inner(occurred_at, transaction_type)")
-			.eq("department_id", context.departmentId)
-			.gte("transaction.occurred_at", fromIso)
-			.lt("transaction.occurred_at", toExclusiveIso),
 		context.supabase
 			.from("member_certifications")
 			.select("id, member_id, certification_id, certificate_number, issued_at, expires_at, notes")
@@ -2302,12 +2296,11 @@ async function runEmsReport(
 			.eq("status", "approved"),
 	]);
 
-	if (equipmentQuery.error || suppliesQuery.error || supplyUsageQuery.error || certificationQuery.error || membersQuery.error || trainingCategoriesQuery.error || attendanceQuery.error || outsideQuery.error) {
+	if (equipmentQuery.error || suppliesQuery.error || certificationQuery.error || membersQuery.error || trainingCategoriesQuery.error || attendanceQuery.error || outsideQuery.error) {
 		return buildError(
 			"QUERY_ERROR",
 			equipmentQuery.error?.message ||
 				suppliesQuery.error?.message ||
-				supplyUsageQuery.error?.message ||
 				certificationQuery.error?.message ||
 				membersQuery.error?.message ||
 				trainingCategoriesQuery.error?.message ||
@@ -2360,48 +2353,6 @@ async function runEmsReport(
 
 	const eventById = new Map((eventQuery.data ?? []).map((row) => [row.id, row]));
 
-	const usageBySupplyId = new Map<string, {
-		usedQuantity: number;
-		checkoutEvents: number;
-		restockQuantity: number;
-		netDelta: number;
-	}>();
-
-	for (const usage of (supplyUsageQuery.data ?? []) as Array<{
-		supply_item_id: string;
-		quantity_delta: number | string | null;
-		transaction: { occurred_at: string | null; transaction_type: string | null } | Array<{ occurred_at: string | null; transaction_type: string | null }> | null;
-	}>) {
-		const supplyItemId = normalizeText(usage.supply_item_id);
-		if (!supplyItemId) {
-			continue;
-		}
-
-		const transaction = normalizeRelation<{ occurred_at: string | null; transaction_type: string | null }>(usage.transaction);
-		const transactionType = normalizeText(transaction?.transaction_type);
-		const quantityDelta = parseNullableNumber(usage.quantity_delta) ?? 0;
-
-		const aggregate = usageBySupplyId.get(supplyItemId) ?? {
-			usedQuantity: 0,
-			checkoutEvents: 0,
-			restockQuantity: 0,
-			netDelta: 0,
-		};
-
-		aggregate.netDelta += quantityDelta;
-
-		if (transactionType === "Checkout" && quantityDelta < 0) {
-			aggregate.usedQuantity += Math.abs(quantityDelta);
-			aggregate.checkoutEvents += 1;
-		}
-
-		if ((transactionType === "Restock" || transactionType === "Return") && quantityDelta > 0) {
-			aggregate.restockQuantity += quantityDelta;
-		}
-
-		usageBySupplyId.set(supplyItemId, aggregate);
-	}
-
 	const rows: Array<ReportRow & { sortKey?: number | string }> = [];
 
 	for (const equipment of (equipmentQuery.data ?? []) as Array<{ id: string; equipment_name: string | null; equipment_type: string | null; manufacturer: string | null; model: string | null; serial_number: string | null; equipment_number: string | null; status: string | null; location: string | null; placed_in_service_date: string | null; notes: string | null; created_at: string | null; updated_at: string | null }>) {
@@ -2438,26 +2389,14 @@ async function runEmsReport(
 		}
 		const supplyStatusValue = normalizeText(supply.status) || "Unknown";
 		const normalizedSupplyStatus = supplyStatusValue.toLowerCase();
-		const categoryValue = normalizeText(supply.item_category) || "Supply";
 		const quantityOnHand = parseNullableNumber(supply.quantity_on_hand) ?? 0;
 		const reorderThreshold = parseNullableNumber(supply.reorder_threshold) ?? 0;
 		const criticalThreshold = parseNullableNumber(supply.critical_threshold);
-		const targetQuantity = parseNullableNumber(supply.target_quantity);
 		const stockLevel = classifySupplyStockLevel({
 			quantityOnHand,
 			reorderThreshold,
 			criticalThreshold,
 		});
-		const usageAggregate = usageBySupplyId.get(supply.id) ?? {
-			usedQuantity: 0,
-			checkoutEvents: 0,
-			restockQuantity: 0,
-			netDelta: 0,
-		};
-		const averageUsagePerDay = usageAggregate.usedQuantity > 0
-			? usageAggregate.usedQuantity / Math.max(1, Math.ceil((new Date(toExclusiveIso).getTime() - new Date(fromIso).getTime()) / 86400000))
-			: 0;
-		const estimatedDaysRemaining = averageUsagePerDay > 0 ? quantityOnHand / averageUsagePerDay : null;
 		if (supplyIdFilter && supplyIdFilter !== "all" && supply.id !== supplyIdFilter) {
 			continue;
 		}
@@ -2471,22 +2410,13 @@ async function runEmsReport(
 			rows.push({
 				record_type: "Supply",
 				source_id: supply.id,
-				used_in_period: usageAggregate.usedQuantity,
-				checkout_events_in_period: usageAggregate.checkoutEvents,
 				member_name: "-",
 				item_name: normalizeText(supply.item_name) || "Unknown Supply",
-				category_name: categoryValue,
-				status: `${supplyStatusValue} (${stockLevel.replaceAll("_", " ")})`,
-				date: formatDateOnlyLabel(supply.updated_at ?? supply.created_at ?? null),
-				location: normalizeText(supply.location) || "-",
-				hours: `${formatQuantity(quantityOnHand)} on hand | used ${formatQuantity(usageAggregate.usedQuantity)} in period`,
-				expires_at: [
-					`reorder ${formatQuantity(reorderThreshold)}`,
-					`critical ${criticalThreshold === null ? "-" : formatQuantity(criticalThreshold)}`,
-					targetQuantity === null ? null : `target ${formatQuantity(targetQuantity)}`,
-					usageAggregate.checkoutEvents > 0 ? `avg/day ${formatQuantity(averageUsagePerDay)}` : null,
-					estimatedDaysRemaining === null ? null : `est days left ${formatQuantity(estimatedDaysRemaining)}`,
-				].filter(Boolean).join(" | "),
+				status: supplyStatusValue,
+				stock_level: stockLevel.replaceAll("_", " ").replace(/\b\w/g, (character) => character.toUpperCase()),
+				quantity_on_hand: formatQuantity(quantityOnHand),
+				reorder_threshold: formatQuantity(reorderThreshold),
+				critical_threshold: criticalThreshold === null ? "—" : formatQuantity(criticalThreshold),
 				sortKey: getComparableTimestamp(supply.updated_at || supply.created_at) ?? 0,
 			});
 		}
@@ -2590,7 +2520,7 @@ async function runEmsReport(
 
 	const filteredRows = rows
 		.filter((row) => {
-			if (!isWithinUtcRange(String(row.date ?? ""), fromIso, toExclusiveIso) && row.date !== "-" && row.date !== "No Expiration") {
+			if (!includeSupplies && !isWithinUtcRange(String(row.date ?? ""), fromIso, toExclusiveIso) && row.date !== "-" && row.date !== "No Expiration") {
 				return false;
 			}
 			return true;
@@ -2610,84 +2540,71 @@ async function runEmsReport(
 	}, 0);
 
 	const filteredSupplyRows = filteredRows.filter((row) => row.record_type === "Supply");
-	const lowOrWorseSupplyCount = filteredSupplyRows.filter((row) => {
-		const normalizedStatus = String(row.status ?? "").toLowerCase();
-		return normalizedStatus.includes("low") || normalizedStatus.includes("critical") || normalizedStatus.includes("out of stock");
-	}).length;
-	const totalUsedInPeriod = filteredSupplyRows.reduce((total, row) => {
-		if (typeof row.used_in_period === "number") {
-			return total + row.used_in_period;
-		}
 
-		if (typeof row.hours !== "string") {
-			return total;
-		}
-		const match = row.hours.match(/used\s+(-?\d+(?:\.\d+)?)/i);
-		if (!match) {
-			return total;
-		}
-		const parsed = Number.parseFloat(match[1]);
-		return Number.isFinite(parsed) ? total + parsed : total;
-	}, 0);
-	const totalCheckoutEventsInPeriod = filteredSupplyRows.reduce((total, row) => {
-		if (typeof row.checkout_events_in_period === "number") {
-			return total + row.checkout_events_in_period;
-		}
-
-		return total;
-	}, 0);
-
-	const summary = [
-		...(includeSupplies
-			? [
-				{ label: "Supply Items", value: String(filteredSupplyRows.length) },
-				{ label: "Low/Critical/Out", value: String(lowOrWorseSupplyCount) },
-				{ label: "Total Used In Period", value: formatQuantity(totalUsedInPeriod) },
-				{ label: "Checkout Events In Period", value: String(totalCheckoutEventsInPeriod) },
-			]
-			: [
-				{ label: "Records", value: String(filteredRows.length) },
-				{ label: "Training Hours", value: `${formatHoursValue(totalHours)} hrs` },
-			]
-		),
-	];
+	const outOfStockSupplyCount = filteredSupplyRows.filter((row) => String(row.stock_level ?? "").toLowerCase() === "out of stock").length;
+	const summary = includeSupplies
+		? [
+			{ label: "Supply Items", value: String(filteredSupplyRows.length) },
+			{ label: "Out of Stock", value: String(outOfStockSupplyCount) },
+		]
+		: [
+			{ label: "Records", value: String(filteredRows.length) },
+			{ label: "Training Hours", value: `${formatHoursValue(totalHours)} hrs` },
+		];
 
 	const pageSize = request.pageSize === 0 ? Number.MAX_SAFE_INTEGER : Math.max(1, Math.min(Number(request.pageSize) || 50, 200));
 	const page = Math.max(1, Number(request.page) || 1);
 	const offset = (page - 1) * pageSize;
-	const pagedRows = filteredRows.slice(offset, offset + pageSize).map((row) => ({
-		record_type: row.record_type,
-		member_name: row.member_name,
-		item_name: row.item_name,
-		category_name: row.category_name,
-		status: row.status,
-		date: row.date,
-		location: row.location,
-		hours: row.hours,
-		expires_at: row.expires_at,
-	}));
+	const pagedRows: ReportRow[] = includeSupplies
+		? filteredRows.slice(offset, offset + pageSize).map((row) => ({
+			record_type: "Supply",
+			item_name: row.item_name,
+			status: row.status,
+			stock_level: row.stock_level,
+			quantity_on_hand: row.quantity_on_hand,
+			reorder_threshold: row.reorder_threshold,
+			critical_threshold: row.critical_threshold,
+		}))
+		: filteredRows.slice(offset, offset + pageSize).map((row) => ({
+			record_type: row.record_type,
+			member_name: row.member_name,
+			item_name: row.item_name,
+			category_name: row.category_name,
+			status: row.status,
+			date: row.date,
+			location: row.location,
+			hours: row.hours,
+			expires_at: row.expires_at,
+		}));
 
 	return {
 		ok: true,
 		comingSoon: false,
 		source: {
 			key: source.key,
-			name: source.name,
-			description: source.description,
+			name: includeSupplies ? "EMS Supplies" : source.name,
+			description: includeSupplies ? "Current EMS supply inventory and stock levels." : source.description,
 		},
 		departmentName: context.departmentName,
 		generatedAt: new Date().toISOString(),
 		period: {
 			from: request.dateRange.from,
 			to: request.dateRange.to,
-			label: formatReportPeriodLabel(request.dateRange.from, request.dateRange.to),
-			basisLabel: includeSupplies
-				? "Supply Usage Date (Checkout/Restock/Return Transaction Occurred At)"
-				: "EMS Activity Date",
+			label: includeSupplies ? "Current Inventory" : formatReportPeriodLabel(request.dateRange.from, request.dateRange.to),
+			basisLabel: includeSupplies ? "Current Stock Snapshot" : "EMS Activity Date",
 		},
-		filtersApplied: buildAppliedFilters(source, request.filters, request.searchTerm),
+		filtersApplied: buildAppliedFilters(source, request.filters, request.searchTerm).filter((filter) => !includeSupplies || !["Report Type", "Report Scope"].includes(filter.label)),
 		summary,
-		columns: source.columns,
+		columns: includeSupplies
+			? [
+				{ key: "item_name", label: "Supply Item" },
+				{ key: "status", label: "Status" },
+				{ key: "stock_level", label: "Stock Level" },
+				{ key: "quantity_on_hand", label: "On Hand" },
+				{ key: "reorder_threshold", label: "Reorder At" },
+				{ key: "critical_threshold", label: "Critical Level" },
+			]
+			: source.columns,
 		rows: pagedRows,
 		totalRows: filteredRows.length,
 		page,
