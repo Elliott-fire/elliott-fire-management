@@ -2611,32 +2611,6 @@ async function runEmsReport(
 	}, 0);
 
 	const filteredSupplyRows = filteredRows.filter((row) => row.record_type === "Supply");
-	const lowOrWorseSupplyCount = filteredSupplyRows.filter((row) => {
-		const normalizedStatus = String(row.status ?? "").toLowerCase();
-		return normalizedStatus.includes("low") || normalizedStatus.includes("critical") || normalizedStatus.includes("out of stock");
-	}).length;
-	const totalUsedInPeriod = filteredSupplyRows.reduce((total, row) => {
-		if (typeof row.used_in_period === "number") {
-			return total + row.used_in_period;
-		}
-
-		if (typeof row.hours !== "string") {
-			return total;
-		}
-		const match = row.hours.match(/used\s+(-?\d+(?:\.\d+)?)/i);
-		if (!match) {
-			return total;
-		}
-		const parsed = Number.parseFloat(match[1]);
-		return Number.isFinite(parsed) ? total + parsed : total;
-	}, 0);
-	const totalCheckoutEventsInPeriod = filteredSupplyRows.reduce((total, row) => {
-		if (typeof row.checkout_events_in_period === "number") {
-			return total + row.checkout_events_in_period;
-		}
-
-		return total;
-	}, 0);
 
 	const outOfStockSupplyCount = filteredSupplyRows.filter((row) => String(row.stock_level ?? "").toLowerCase() === "out of stock").length;
 	const summary = includeSupplies
