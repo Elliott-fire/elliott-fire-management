@@ -2555,8 +2555,8 @@ async function runEmsReport(
 	const pageSize = request.pageSize === 0 ? Number.MAX_SAFE_INTEGER : Math.max(1, Math.min(Number(request.pageSize) || 50, 200));
 	const page = Math.max(1, Number(request.page) || 1);
 	const offset = (page - 1) * pageSize;
-	const pagedRows = filteredRows.slice(offset, offset + pageSize).map((row) => includeSupplies
-		? {
+	const pagedRows: ReportRow[] = includeSupplies
+		? filteredRows.slice(offset, offset + pageSize).map((row) => ({
 			record_type: "Supply",
 			item_name: row.item_name,
 			status: row.status,
@@ -2564,8 +2564,8 @@ async function runEmsReport(
 			quantity_on_hand: row.quantity_on_hand,
 			reorder_threshold: row.reorder_threshold,
 			critical_threshold: row.critical_threshold,
-		}
-		: {
+		}))
+		: filteredRows.slice(offset, offset + pageSize).map((row) => ({
 			record_type: row.record_type,
 			member_name: row.member_name,
 			item_name: row.item_name,
@@ -2575,7 +2575,7 @@ async function runEmsReport(
 			location: row.location,
 			hours: row.hours,
 			expires_at: row.expires_at,
-		});
+		}));
 
 	return {
 		ok: true,
