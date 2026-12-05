@@ -5848,7 +5848,11 @@ export async function runReport(
 		return runMeetingReport(request, context, source);
 	}
 
-	if (source.key === "iso-ppc") {\n\t\treturn runIsoPpcReport(request, context, source, utcBounds.fromIso, utcBounds.toExclusiveIso);\n\t}\n\n\tif (source.key === "training") {
+	if (source.key === "iso-ppc") {
+		return runIsoPpcReport(request, context, source, utcBounds.fromIso, utcBounds.toExclusiveIso);
+	}
+
+	if (source.key === "training") {
 		return runTrainingReport(
 			request,
 			context,
