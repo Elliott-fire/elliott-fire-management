@@ -5547,6 +5547,9 @@ async function runTrainingReport(
 	const categoryNameByIdForBuckets = new Map(
 		((categoriesQuery.data ?? []) as TrainingCategoryRow[]).map((category) => [category.id, normalizeText(category.name) || "Uncategorized"]),
 	);
+	const categoryBucketById = new Map(
+		((categoriesQuery.data ?? []) as TrainingCategoryRow[]).map((category) => [category.id, category.compliance_bucket]),
+	);
 
 	for (const [memberId, memberName] of memberDirectoryById) {
 		if (memberFilter && memberFilter !== "all" && memberId !== memberFilter) continue;
@@ -5577,9 +5580,6 @@ async function runTrainingReport(
 		current.totalHours += record.hours;
 		current.recordCount += 1;
 
-		const categoryBucketById = new Map(
-			((categoriesQuery.data ?? []) as TrainingCategoryRow[]).map((category) => [category.id, category.compliance_bucket]),
-		);
 		const bucket = getTrainingComplianceBucketByCategoryId(record.categoryId, categoryNameByIdForBuckets, categoryBucketById);
 		if (bucket === "fire_annual") current.fireHours += record.hours;
 		else if (bucket === "ems_ce") current.emsHours += record.hours;
