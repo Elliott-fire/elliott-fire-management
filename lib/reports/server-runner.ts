@@ -5527,29 +5527,10 @@ async function runTrainingReport(
 		});
 
 	const totalHours = filteredRecords.reduce((total, record) => total + record.hours, 0);
-	const filteredMemberIds = Array.from(new Set(filteredRecords.map((record) => record.memberId).filter(Boolean)));
 	const memberDirectoryById = new Map<string, string>();
-
-	if (filteredMemberIds.length > 0) {
-		const memberDirectoryQuery = await context.supabase
-			.from("members")
-			.select("id, first_name, last_name")
-			.eq("department_id", context.departmentId)
-			.in("id", filteredMemberIds);
-
-		if (memberDirectoryQuery.error) {
-			return buildError(
-				"QUERY_ERROR",
-				memberDirectoryQuery.error.message || "Unable to resolve Training member names.",
-			);
-		}
-
-		for (const member of (memberDirectoryQuery.data ?? []) as MemberNameRow[]) {
-			const memberName = `${normalizeText(member.first_name)} ${normalizeText(member.last_name)}`.trim();
-			if (memberName) {
-				memberDirectoryById.set(member.id, memberName);
-			}
-		}
+	for (const member of (membersQuery.data ?? []) as MemberNameRow[]) {
+		const memberName = `${normalizeText(member.first_name)} ${normalizeText(member.last_name)}`.trim();
+		if (memberName) memberDirectoryById.set(member.id, memberName);
 	}
 
 	const memberBreakdownById = new Map<string, {
@@ -5562,10 +5543,17 @@ async function runTrainingReport(
 		otherHours: number;
 	}>();
 
-	const categoryBucketByMember = new Map<string, Map<string, number>>();
 	const categoryNameByIdForBuckets = new Map(
 		((categoriesQuery.data ?? []) as TrainingCategoryRow[]).map((category) => [category.id, normalizeText(category.name) || "Uncategorized"]),
 	);
+
+	for (const [memberId, memberName] of memberDirectoryById) {
+		if (memberFilter && memberFilter !== "all" && memberId !== memberFilter) continue;
+		memberBreakdownById.set(memberId, {
+			memberId, memberName, totalHours: 0, recordCount: 0,
+			fireHours: 0, emsHours: 0, otherHours: 0,
+		});
+	}
 
 	for (const record of filteredRecords) {
 		const memberName = memberDirectoryById.get(record.memberId);
@@ -5594,9 +5582,6 @@ async function runTrainingReport(
 		else current.otherHours += record.hours;
 		memberBreakdownById.set(record.memberId, current);
 
-		const byCategory = categoryBucketByMember.get(record.memberId) ?? new Map<string, number>();
-		byCategory.set(record.categoryName, (byCategory.get(record.categoryName) ?? 0) + record.hours);
-		categoryBucketByMember.set(record.memberId, byCategory);
 	}
 
 	const memberBreakdown = Array.from(memberBreakdownById.values()).sort((left, right) => {
