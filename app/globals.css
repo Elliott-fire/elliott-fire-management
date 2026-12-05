@@ -69,11 +69,11 @@ body {
   background: linear-gradient(90deg, #d4d4d8, #e4e4e7);
 }
 
-/* Reports print as standalone department documents, not screenshots of the app. */
+/* Reports print as standalone department documents, using the full printable page. */
 @media print {
   @page {
-    size: letter landscape;
-    margin: 0.55in;
+    size: 11in 8.5in;
+    margin: 0.45in;
   }
 
   body:has(.report-results-scrollbar) {
@@ -87,48 +87,54 @@ body {
     visibility: hidden !important;
   }
 
-  body:has(.report-results-scrollbar) section.hidden[class~="print:block"],
-  body:has(.report-results-scrollbar) section.hidden[class~="print:block"] * {
+  body:has(.report-results-scrollbar) .report-print-document,
+  body:has(.report-results-scrollbar) .report-print-document * {
     visibility: visible !important;
   }
 
-  body:has(.report-results-scrollbar) section.hidden[class~="print:block"] {
+  body:has(.report-results-scrollbar) .report-print-document {
     display: block !important;
     position: absolute !important;
-    inset: 0 auto auto 0 !important;
-    width: 100% !important;
+    top: 0 !important;
+    left: 0 !important;
+    width: 10.1in !important;
+    max-width: none !important;
+    min-width: 0 !important;
+    box-sizing: border-box !important;
     padding: 0 !important;
     margin: 0 !important;
     color: #111 !important;
     background: #fff !important;
     font-family: Arial, Helvetica, sans-serif !important;
-    font-size: 9pt !important;
+    font-size: 8.5pt !important;
   }
 
-  body:has(.report-results-scrollbar) section.hidden[class~="print:block"] h1 {
-    margin: 0 0 12pt !important;
-    padding: 0 0 8pt !important;
-    border-bottom: 3px solid #b91c1c !important;
+  body:has(.report-results-scrollbar) .report-print-document h1 {
+    margin: 0 0 10pt !important;
+    padding: 0 0 7pt !important;
+    border-bottom: 2px solid #b91c1c !important;
     color: #111 !important;
-    font-size: 21pt !important;
-    line-height: 1.2 !important;
-    letter-spacing: -0.3pt !important;
+    font-size: 20pt !important;
+    line-height: 1.15 !important;
+    letter-spacing: -0.25pt !important;
   }
 
-  body:has(.report-results-scrollbar) section.hidden[class~="print:block"] p {
-    margin: 3pt 0 !important;
+  body:has(.report-results-scrollbar) .report-print-document p {
+    margin: 2.5pt 0 !important;
     color: #333 !important;
-    font-size: 9pt !important;
-    line-height: 1.35 !important;
+    font-size: 8.5pt !important;
+    line-height: 1.25 !important;
   }
 
   body:has(.report-results-scrollbar) .report-print-table {
+    display: table !important;
     width: 100% !important;
-    table-layout: fixed !important;
+    max-width: 100% !important;
+    table-layout: auto !important;
     border-collapse: collapse !important;
-    margin-top: 14pt !important;
+    margin: 10pt 0 0 !important;
     color: #111 !important;
-    font-size: 8pt !important;
+    font-size: 7.5pt !important;
   }
 
   body:has(.report-results-scrollbar) .report-print-table thead {
@@ -136,7 +142,7 @@ body {
   }
 
   body:has(.report-results-scrollbar) .report-print-table th {
-    padding: 6pt 5pt !important;
+    padding: 5pt 4pt !important;
     border: 1px solid #777 !important;
     background: #ececec !important;
     color: #111 !important;
@@ -144,19 +150,23 @@ body {
     vertical-align: top !important;
     font-size: 7.5pt !important;
     font-weight: 700 !important;
-    line-height: 1.25 !important;
-    overflow-wrap: anywhere !important;
+    line-height: 1.2 !important;
+    white-space: normal !important;
+    overflow-wrap: break-word !important;
+    word-break: normal !important;
   }
 
   body:has(.report-results-scrollbar) .report-print-table td {
-    padding: 6pt 5pt !important;
+    padding: 4.5pt 4pt !important;
     border: 1px solid #aaa !important;
     color: #222 !important;
     text-align: left !important;
     vertical-align: top !important;
-    line-height: 1.3 !important;
-    overflow-wrap: anywhere !important;
+    line-height: 1.2 !important;
+    white-space: normal !important;
+    overflow-wrap: break-word !important;
     word-break: normal !important;
+    hyphens: auto !important;
   }
 
   body:has(.report-results-scrollbar) .report-print-table tr {
