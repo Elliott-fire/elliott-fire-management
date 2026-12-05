@@ -581,12 +581,16 @@ export default function CalendarWorkspace({
 
   useEffect(() => {
     if (selectedDayActivities.length === 0) {
-      // Keep the selected activity synchronized when the chosen date has no activities.\n      // eslint-disable-next-line react-hooks/set-state-in-effect\n      setSelectedActivityId(null);
+      // Keep the selected activity synchronized when the chosen date has no activities.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setSelectedActivityId(null);
       return;
     }
 
     if (!selectedActivityId || !selectedDayActivities.some((activity) => activity.id === selectedActivityId)) {
-      // Select the first activity when the selected date changes or the previous item disappears.\n      // eslint-disable-next-line react-hooks/set-state-in-effect\n      setSelectedActivityId(selectedDayActivities[0].id);
+      // Select the first activity when the selected date changes or the previous item disappears.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setSelectedActivityId(selectedDayActivities[0].id);
     }
   }, [selectedActivityId, selectedDayActivities]);
 
