@@ -25,7 +25,7 @@ Total score is 100% and uses four weighted buckets:
 
 ## Safety Precedence (OOS Gate)
 
-Numerical score does not override safety status.
+Safety status and numerical readiness are both enforced.
 
 Out of Service is triggered by any of the following:
 
@@ -33,7 +33,9 @@ Out of Service is triggered by any of the following:
 - Active Critical condition in Condition / Safety
 - Critical required equipment missing or unusable
 
-When OOS gate is true, readiness status is Out of Service even if numerical score is high.
+When the apparatus record is explicitly marked Out of Service, its overall numerical readiness score is 0% and it contributes 0% to the department apparatus composite. This applies even if its component configuration is incomplete; the component bucket values remain available as diagnostics where calculable.
+
+An active Critical condition or unusable critical required item also triggers Out of Service status. Those safety gates retain their existing bucket-based numerical deductions; they do not automatically invoke the explicit-status zero-score override.
 
 ## Deficiency Priority Mapping (Apparatus Condition / Safety only)
 

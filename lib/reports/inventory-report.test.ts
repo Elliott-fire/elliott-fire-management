@@ -177,7 +177,7 @@ test("reporting a pager deficiency does not change pager status", () => {
   );
 
   // The auto "Out of Service" status update block must not include pagers.
-  const statusUpdateBlock = reportPage.match(/if \(\(([^)]*Deficiency[^)]*)\) && inventoryItemId\) \{/);
+  const statusUpdateBlock = reportPage.match(/if \(deficiencyCausedOutOfService && \(([\s\S]*?)\) && inventoryItemId\) \{/);
   assert.ok(statusUpdateBlock);
   assert.doesNotMatch(statusUpdateBlock[1], /isPagerDeficiency/);
 });

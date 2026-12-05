@@ -615,7 +615,7 @@ test("C12. Mixed apparatus rows keep explicit non-conflated states", () => {
   assert.equal(getStatusLabelForReadinessRow(rows[1]), "Configuration Required");
 
   assert.equal(rows[2].readinessState, "evaluation_error");
-  assert.equal(rows[2].readiness.scorePercent, null);
+  assert.equal(rows[2].readiness.scorePercent, 0);
   assert.equal(getStatusLabelForReadinessRow(rows[2]), "Out of Service");
 });
 
@@ -1028,14 +1028,36 @@ test("Q. Score never exceeds 100", () => {
   assert.ok((result.scorePercent ?? 0) <= 100);
 });
 
-test("Q2. OOS gate remains independent of numeric readiness", () => {
+test("Q2. Explicitly out-of-service apparatus contributes zero readiness", () => {
   const input = buildBaseInput();
   input.explicitOutOfService = true;
 
   const result = calculateOverallApparatusReadiness(input);
-  assert.equal(result.scorePercent, 100);
+  assert.equal(result.isScoreAvailable, true);
+  assert.equal(result.scorePercent, 0);
+  assert.equal(result.remainingPercent, 100);
   assert.equal(result.isOutOfService, true);
   assert.equal(result.status, "out_of_service");
+});
+
+test("Q3. Explicitly out-of-service apparatus scores zero even when configuration is incomplete", () => {
+  const result = calculateOverallApparatusReadiness({
+    now: new Date("2026-08-18T12:00:00.000Z"),
+    explicitOutOfService: true,
+    apparatusCheck: {
+      lastCompletedAt: null,
+      intervalDays: null,
+      scoreProfile: null,
+    },
+    conditionDeficiencies: [],
+    maintenanceRequirements: [],
+    equipmentRequirements: [],
+  });
+
+  assert.equal(result.isScoreAvailable, true);
+  assert.equal(result.scorePercent, 0);
+  assert.equal(result.status, "out_of_service");
+  assert.equal(result.bucketScores.apparatusChecks, null);
 });
 
 test("R. Same issue is not double-counted between Condition and Equipment", () => {

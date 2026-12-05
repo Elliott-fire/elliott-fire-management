@@ -526,21 +526,27 @@ export function calculateOverallApparatusReadiness(input: ApparatusReadinessInpu
     conditionResult.hasCriticalGate ||
     equipmentResult.hasCriticalEquipmentGate;
 
+  // An apparatus explicitly marked Out of Service contributes zero to the
+  // department readiness score, even when its component evaluation is incomplete.
+  // Bucket scores remain visible as diagnostics and are not overwritten.
   const isScoreAvailable =
-    checksResult.score !== null &&
-    maintenanceResult.score !== null &&
-    equipmentResult.score !== null;
+    input.explicitOutOfService ||
+    (checksResult.score !== null &&
+      maintenanceResult.score !== null &&
+      equipmentResult.score !== null);
 
-  const totalScore = isScoreAvailable
-    ? clamp(
-        checksResult.score! +
-          conditionResult.score +
-          maintenanceResult.score! +
-          equipmentResult.score!,
-        0,
-        100
-      )
-    : null;
+  const totalScore = input.explicitOutOfService
+    ? 0
+    : isScoreAvailable
+      ? clamp(
+          checksResult.score! +
+            conditionResult.score +
+            maintenanceResult.score! +
+            equipmentResult.score!,
+          0,
+          100
+        )
+      : null;
 
   const roundedScore = totalScore === null ? null : Math.round(totalScore * 100) / 100;
   const remainingPercent = roundedScore === null ? null : Math.max(0, 100 - roundedScore);
