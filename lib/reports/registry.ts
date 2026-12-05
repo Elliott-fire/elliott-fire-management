@@ -48,6 +48,23 @@ export const REPORT_SOURCES: ReportSourceConfig[] = [
 		],
 	},
 	{
+		key: "iso-ppc",
+		name: "ISO / PPC Documentation Compliance",
+		description: "ISO training classifications, member-hours, facility credit, and annual documentation summary.",
+		availability: "available",
+		filters: [],
+		columns: [
+			{ key: "member_name", label: "Member" },
+			{ key: "training_facilities", label: "Training Facilities" },
+			{ key: "company_training", label: "Company Training" },
+			{ key: "officer_training", label: "Officer Training" },
+			{ key: "driver_operator", label: "Driver / Operator" },
+			{ key: "hazmat", label: "Hazmat" },
+			{ key: "recruit", label: "Recruit" },
+			{ key: "building_familiarization", label: "Building Familiarization" },
+		],
+	},
+	{
 		key: "training",
 		name: "Training",
 		description: "Department training totals and member-by-member annual hours for audits and leadership review.",
