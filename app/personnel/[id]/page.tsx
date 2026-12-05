@@ -1215,7 +1215,7 @@ export default async function PersonnelProfilePage({
           </div>
         ) : (
           <div
-            className="mt-5 max-h-[600px] overflow-auto overscroll-contain rounded-xl border border-neutral-800 bg-[#111111] md:max-h-[220px]"
+            className="mt-5 max-h-[60vh] overflow-auto overscroll-contain rounded-xl border border-neutral-800 bg-[#111111] md:max-h-[336px]"
             role="region"
             aria-labelledby="training-history-heading"
             tabIndex={0}
