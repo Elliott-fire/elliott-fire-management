@@ -2266,7 +2266,7 @@ async function runEmsReport(
 		};
 	}
 
-	const [equipmentQuery, suppliesQuery, supplyUsageQuery, certificationQuery, membersQuery, trainingCategoriesQuery, attendanceQuery, outsideQuery] = await Promise.all([
+	const [equipmentQuery, suppliesQuery, certificationQuery, membersQuery, trainingCategoriesQuery, attendanceQuery, outsideQuery] = await Promise.all([
 		context.supabase
 			.from("ems_equipment")
 			.select("id, equipment_name, equipment_type, manufacturer, model, serial_number, equipment_number, status, location, placed_in_service_date, notes, created_at, updated_at")
@@ -2277,12 +2277,6 @@ async function runEmsReport(
 			.select("id, item_name, item_category, unit_of_measure, custom_unit_of_measure, quantity_on_hand, reorder_threshold, critical_threshold, target_quantity, location, notes, status, qr_identifier, created_at, updated_at")
 			.eq("department_id", context.departmentId)
 			.order("item_name", { ascending: true }),
-		context.supabase
-			.from("ems_supply_transaction_items")
-			.select("supply_item_id, quantity_delta, transaction:ems_supply_transactions!inner(occurred_at, transaction_type)")
-			.eq("department_id", context.departmentId)
-			.gte("transaction.occurred_at", fromIso)
-			.lt("transaction.occurred_at", toExclusiveIso),
 		context.supabase
 			.from("member_certifications")
 			.select("id, member_id, certification_id, certificate_number, issued_at, expires_at, notes")
@@ -2311,12 +2305,11 @@ async function runEmsReport(
 			.eq("status", "approved"),
 	]);
 
-	if (equipmentQuery.error || suppliesQuery.error || supplyUsageQuery.error || certificationQuery.error || membersQuery.error || trainingCategoriesQuery.error || attendanceQuery.error || outsideQuery.error) {
+	if (equipmentQuery.error || suppliesQuery.error || certificationQuery.error || membersQuery.error || trainingCategoriesQuery.error || attendanceQuery.error || outsideQuery.error) {
 		return buildError(
 			"QUERY_ERROR",
 			equipmentQuery.error?.message ||
 				suppliesQuery.error?.message ||
-				supplyUsageQuery.error?.message ||
 				certificationQuery.error?.message ||
 				membersQuery.error?.message ||
 				trainingCategoriesQuery.error?.message ||
