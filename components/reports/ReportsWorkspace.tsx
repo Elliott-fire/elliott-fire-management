@@ -958,7 +958,7 @@ export default function ReportsWorkspace({
 			return;
 		}
 
-		if (isCustomDateRange && (!dateRange.from || !dateRange.to)) {
+		if (!(selectedSource.key === "ems" && emsReportTypeValue === "supplies") && isCustomDateRange && (!dateRange.from || !dateRange.to)) {
 			setError({
 				ok: false,
 				errorCode: "INVALID_DATE_RANGE",
