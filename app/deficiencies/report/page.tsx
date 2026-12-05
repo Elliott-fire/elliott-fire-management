@@ -576,6 +576,8 @@ function ReportDeficiencyPageContent() {
   const backHref = safeReturnTo ?? "/deficiencies";
 
   useEffect(() => {
+    // Synchronize the query-string-backed label when navigation changes.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setResolvedInventoryItemLabel(inventoryItemLabel);
   }, [inventoryItemLabel]);
 
@@ -742,6 +744,8 @@ function ReportDeficiencyPageContent() {
       return;
     }
 
+    // Reset form fields when the inventory launch context changes.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setFormState((current) => ({
       ...current,
       description: "",
@@ -824,6 +828,8 @@ function ReportDeficiencyPageContent() {
       return;
     }
 
+    // Keep the apparatus fixed to the active check session.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setFormState((current) => ({
       ...current,
       apparatusId: apparatusIdParam,
@@ -967,7 +973,7 @@ function ReportDeficiencyPageContent() {
     return () => {
       isMounted = false;
     };
-  }, [isInventoryDeficiencyLaunch, normalizedInventoryCategory]);
+  }, [isInventoryDeficiencyLaunch, normalizedInventoryCategory, apparatusIdParam, inventoryItemId]);
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
