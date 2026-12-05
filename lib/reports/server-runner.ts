@@ -5634,11 +5634,6 @@ async function runTrainingReport(
 			other_hours: formatHoursValue(member.otherHours),
 		}));
 
-	const memberTotals = memberBreakdown.map((member) => [member.memberName, member.totalHours] as const);
-	const topMemberSummaries = memberTotals
-		.sort((left, right) => right[1] - left[1])
-		.slice(0, 5)
-		.map(([name, hours]) => `${name}: ${formatHoursValue(hours)} hrs`);
 	const topCategorySummaries = categoryBreakdown
 		.slice(0, 4)
 		.map((category) => `${category.categoryName}: ${formatHoursValue(category.totalHours)} hrs`);
@@ -5673,7 +5668,7 @@ async function runTrainingReport(
 		},
 		columns: source.columns,
 		rows: pagedRows,
-		totalRows: filteredRecords.length,
+		totalRows: summaryRows.length,
 		page,
 		pageSize,
 	};
