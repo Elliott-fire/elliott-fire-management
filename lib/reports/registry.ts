@@ -50,7 +50,7 @@ export const REPORT_SOURCES: ReportSourceConfig[] = [
 	{
 		key: "training",
 		name: "Training",
-		description: "Course records, attendance, and training-hour summaries.",
+		description: "Department training totals and member-by-member annual hours for audits and leadership review.",
 		availability: "available",
 		filters: [
 			{
@@ -67,14 +67,11 @@ export const REPORT_SOURCES: ReportSourceConfig[] = [
 			},
 		],
 		columns: [
-			{ key: "training_date", label: "Date" },
 			{ key: "member_name", label: "Member" },
-			{ key: "training_name", label: "Training" },
-			{ key: "category_name", label: "Category" },
-			{ key: "hours", label: "Hours" },
-			{ key: "instructor_name", label: "Instructor" },
-			{ key: "training_type", label: "Type" },
-			{ key: "source_type", label: "Source" },
+			{ key: "total_hours", label: "Total Hours" },
+			{ key: "fire_hours", label: "Fire Training" },
+			{ key: "ems_hours", label: "EMS CE" },
+			{ key: "other_hours", label: "Other" },
 		],
 	},
 	{
