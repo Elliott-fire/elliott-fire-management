@@ -5,7 +5,7 @@ import { getCurrentMember } from "@/lib/current-member";
 import { hasDepartmentPermission } from "@/lib/member-permissions";
 import { createSupabaseServerClient } from "@/lib/supabase-server";
 
-export async function CalendarPageContent({ mobile = false }: { mobile?: boolean }) {
+export async function CalendarPageContent({ mobile = false }: { mobile?: boolean } = {}) {
   const supabase = await createSupabaseServerClient();
   const currentMember = await getCurrentMember(supabase);
 
